@@ -90,12 +90,10 @@ export function transcriptRows(all: Item[], foldWork?: { running: boolean }): Sh
   return rows;
 }
 
-/** foldTurn gathers the work a turn did on the way to its last sentence (one with
- *  words: a message that is only thinking is process, not an answer) into one
- *  row, so the answer stands alone. Only what is plainly process folds: runs of
- *  tool work and the sentences before the last; a question, an approval, a plan,
- *  a steer or a notice is something to read or act on and stays where it was. A
- *  turn still running, or with no sentence to leave out, is left as it is. */
+/** foldTurn gathers tool activity and thinking-only cards before a turn's last
+ *  prose under one line. Every nonblank assistant message stays visible and in
+ *  order. Trailing work, questions, approvals, plans, steers and notices stay
+ *  where they were. A turn still running, or with no prose answer, is left as it is. */
 function foldTurn(rows: Row[]): Shown[] {
   const answers = (row: Row) => "item" in row && row.item.t === "say" && row.item.text.trim() !== "";
   const last = lastIndex(rows, answers);
@@ -117,7 +115,9 @@ function foldTurn(rows: Row[]): Shown[] {
   return out;
 }
 
-const foldable = (row: Row) => !("item" in row) ? "activity" in row : row.item.t === "say";
+const foldable = (row: Row) => !("item" in row)
+  ? "activity" in row
+  : row.item.t === "say" && !row.item.text.trim() && Boolean(row.item.reasoning?.trim());
 
 function lastIndex<T>(list: T[], fits: (x: T) => boolean): number {
   for (let i = list.length - 1; i >= 0; i--) if (fits(list[i])) return i;
@@ -132,19 +132,19 @@ export function rowIds(row: Shown): string[] {
 }
 
 /** foldStats is what a folded line says about its contents. */
-export function foldStats(rows: Row[], failed: (item: Item) => number): { calls: number; failures: number; words: number } {
+export function foldStats(rows: Row[], failed: (item: Item) => number): { calls: number; failures: number; thoughts: number } {
   let calls = 0;
   let failures = 0;
-  let words = 0;
+  let thoughts = 0;
   for (const row of rows) {
     if ("fold" in row) continue;
-    if ("item" in row && row.item.t === "say") words++;
+    if ("item" in row && row.item.t === "say" && row.item.reasoning?.trim()) thoughts++;
     for (const item of row.activity ?? []) {
       calls += item.t === "reads" ? item.tools.length : 1;
       failures += failed(item);
     }
   }
-  return { calls, failures, words };
+  return { calls, failures, thoughts };
 }
 
 function nearest(turn: Row[], i: number, fits: (item: Item) => boolean): number | undefined {

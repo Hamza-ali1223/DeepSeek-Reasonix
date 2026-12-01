@@ -65,45 +65,69 @@ describe("folding a turn's work under one line", () => {
   const folded = (items: Item[], running = false) =>
     transcriptRows(items, { running }).map((r) => ("fold" in r ? `fold(${r.fold.length})` : "item" in r ? r.item.t : "work"));
 
-  it("leaves only the last sentence outside, with the work and the earlier sentences folded", () => {
-    expect(folded([me("u", "q"), said("s1", "let me look"), ran("t1"), said("s2", "found it"), ran("t2"), said("s3", "done")])).toEqual(["user", "fold(2)", "say"]);
+  it("keeps every prose message visible and folds each intervening activity run", () => {
+    expect(folded([me("u", "q"), said("s1", "let me look"), ran("t1"), said("s2", "found it"), ran("t2"), said("s3", "done")]))
+      .toEqual(["user", "say", "fold(1)", "say", "fold(1)", "say"]);
+  });
+
+  it("keeps a substantive answer visible before its activity fold and handoff", () => {
+    const rows = transcriptRows([me("u", "q"), said("s1", "the result is 42"), ran("t1"), said("s2", "I have handed it off")], { running: false });
+    expect(rows.map((r) => "fold" in r ? "fold" : "item" in r ? `${r.item.t}:${r.item.id}` : "work")).toEqual([
+      "user:u", "say:s1", "fold", "say:s2",
+    ]);
+  });
+
+  it("folds only a populated thinking card and its activity before visible prose", () => {
+    const thought: Item = { t: "say", id: "thought", text: "", reasoning: "checking the result", done: true };
+    const rows = transcriptRows([me("u", "q"), thought, ran("t1"), said("s1", "the result is 42")], { running: false });
+    expect(rows.map((r) => "fold" in r ? "fold" : "item" in r ? `${r.item.t}:${r.item.id}` : "work")).toEqual(["user:u", "fold", "say:s1"]);
+    const fold = rows.find((r) => "fold" in r)!;
+    expect("fold" in fold && foldStats(fold.fold, () => 0)).toEqual({ calls: 1, failures: 0, thoughts: 1 });
+  });
+
+  it("does not create a thinking fold for an empty placeholder without reasoning", () => {
+    const empty: Item = { t: "say", id: "empty", text: "", done: true };
+    const rows = transcriptRows([me("u", "q"), empty, said("s1", "done")], { running: false });
+    expect(rows.map((r) => "fold" in r ? "fold" : "item" in r ? `${r.item.t}:${r.item.id}` : "work")).toEqual(["user:u", "say:empty", "say:s1"]);
   });
 
   it("folds the work a plan's card hosts and leaves the card where it was", () => {
     const plan: Item = { t: "approval", id: "p1", a: { id: "a1", tool: "exit_plan_mode", subject: "", kind: "plan" }, verdict: "start" };
     expect(folded([me("u", "q"), said("s1", "plan:"), plan, ran("t1"), ran("t2"), said("s2", "found it"), ran("t3"), said("s3", "done")]))
-      .toEqual(["user", "fold(1)", "approval", "fold(2)", "say"]);
+      .toEqual(["user", "say", "approval", "fold(1)", "say", "fold(1)", "say"]);
   });
 
   it("folds nothing when the turn is just a question and its answer", () => {
     expect(folded([me("u", "q"), said("s1", "answer")])).toEqual(["user", "say"]);
   });
 
-  it("leaves the turn alone while it is still being worked on, and folds it once it is done", () => {
+  it("leaves the turn alone while it is still being worked on, and folds activity once it is done", () => {
     const items = [me("u", "q"), said("s1", "looking"), ran("t1"), said("s2", "so far")];
     expect(folded(items, true)).toEqual(["user", "say", "say"]);
-    expect(folded(items, false)).toEqual(["user", "fold(1)", "say"]);
+    expect(folded(items, false)).toEqual(["user", "say", "fold(1)", "say"]);
   });
 
   it("only the last turn of a running transcript stays open", () => {
     const items = [me("u1", "a"), said("a1", "x"), ran("ta"), said("a2", "done a"), me("u2", "b"), said("b1", "y"), ran("tb"), said("b2", "half")];
-    expect(folded(items, true)).toEqual(["user", "fold(1)", "say", "user", "say", "say"]);
+    expect(folded(items, true)).toEqual(["user", "say", "fold(1)", "say", "user", "say", "say"]);
   });
 
   it("treats a steer as the start of what follows, and keeps it where it was said", () => {
     const steer: Item = { t: "user", id: "st", text: "also", steer: true };
-    expect(folded([me("u", "q"), said("s1", "a"), ran("t1"), steer, said("s2", "b"), said("s3", "done")])).toEqual(["user", "say", "user", "fold(1)", "say"]);
+    expect(folded([me("u", "q"), said("s1", "a"), ran("t1"), steer, said("s2", "b"), said("s3", "done")]))
+      .toEqual(["user", "say", "user", "say", "say"]);
   });
 
   it("counts calls and failures for the line that stands in for the work", () => {
     const rows = transcriptRows([me("u", "q"), said("s1", "a"), ran("t1"), ran("t2"), said("s2", "done")], { running: false });
     const fold = rows.find((r) => "fold" in r)!;
-    expect("fold" in fold && foldStats(fold.fold, () => 0)).toEqual({ calls: 2, failures: 0, words: 1 });
+    expect("fold" in fold && foldStats(fold.fold, () => 0)).toEqual({ calls: 2, failures: 0, thoughts: 0 });
   });
 
-  it("keeps the last message that has words outside when the turn ends on thinking alone, as a cancelled turn does", () => {
+  it("keeps trailing thinking visible after the last prose message", () => {
     const thinking: Item = { t: "say", id: "th", text: "", reasoning: "weighing it", done: true };
-    expect(folded([me("u", "q"), said("s1", "looking"), ran("t1"), said("s2", "the answer"), thinking])).toEqual(["user", "fold(1)", "say", "say"]);
+    expect(folded([me("u", "q"), said("s1", "looking"), ran("t1"), said("s2", "the answer"), thinking]))
+      .toEqual(["user", "say", "fold(1)", "say", "say"]);
   });
 
   it("folds nothing when the turn never got to words (cancelled while thinking, or failed before answering)", () => {
@@ -133,6 +157,7 @@ describe("which sentences repeat a speaker already on screen", () => {
   it("does not let a queued line or an empty sentence reset or stand in", () => {
     expect(names([me("u1", "a"), by("s1"), me("q", "later", true), { t: "say", id: "e", text: "", done: false }, by("s2")])).toEqual(["s2"]);
   });
+
 });
 
 describe("keeping a set when nothing in it changed", () => {

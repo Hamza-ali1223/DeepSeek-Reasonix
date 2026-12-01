@@ -5,6 +5,7 @@
 }
 
 .flow .call[data-k="say"] > .g .sym { width: 20px; height: 20px; border-radius: var(--r-xs); background: var(--accent); color: var(--accent-fg); }
+.flow .call[data-k="say"] > .c > .hl { padding-left: 29px; }
 .flow .call[data-k="say"] > .c > .hl .nm { color: var(--text); font: var(--w-med) var(--fs-ui)/1.4 var(--ui); }
 
 .flow .call[data-call] > .c { margin-bottom: 7px; padding: 7px 9px 8px; border: 1px solid var(--hair); border-radius: var(--r-md); background: var(--surface); }
