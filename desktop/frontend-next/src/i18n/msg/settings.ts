@@ -303,7 +303,7 @@ export const SETTINGS: Messages = {
   "settings.tabs_and_navigation_card": { zh: "标签与导航", en: "Tabs and navigation" },
   "settings.while_running_card": { zh: "运行中", en: "While running" },
   "settings.performance_card": { zh: "性能", en: "Performance" },
-  "settings.tool_calls_and_thinking_fold": { zh: "回复里工具调用和思考默认收起，只留最后的结论", en: "Tool calls and thinking fold by default, leaving the final answer" },
+  "settings.tool_calls_and_thinking_fold": { zh: "默认折叠工具活动和仅含思考的消息；助手正文始终显示", en: "Fold tool activity and thinking-only messages by default; keep assistant text visible" },
   "settings.show_n_files_changed_above_input": { zh: "输入框顶部显示「n 个文件已更改」", en: "Show “n files changed” at the top of the composer" },
   "settings.notice_when_feedback_adopted": { zh: "反馈被采纳、等级提升时提示你", en: "Tell you when feedback is adopted or your level rises" },
 };

@@ -1,5 +1,5 @@
-// A finished turn's work, folded under one line when the kernel's setting asks for it: the answer stays outside, the
-// line opens on click and keeps its state, a failure shows on the line, and the running turn is never folded.
+// Tool activity and thinking-only cards fold when enabled; assistant prose stays visible and ordered, the line opens
+// on click and keeps its state, a failure shows on the line, and the running turn is never folded.
 import { chromium } from "playwright";
 
 const BASE = process.env.PERF_URL ?? "http://localhost:4399/perf.html";
@@ -13,17 +13,20 @@ const check = (name, ok, detail = "") => {
 const feedTurn = (page, { fail = false, done = true } = {}) =>
   page.evaluate(async ({ fail, done }) => {
     const frame = () => new Promise((r) => requestAnimationFrame(r));
-    window.__feed({ kind: "turn_started", authoredTurn: 1, msgIndex: 0, text: "Please fix the failing test" });
-    window.__feed({ kind: "text", text: "I will read the test first." });
-    window.__feed({ kind: "message", text: "I will read the test first." });
+    window.__feed({ kind: "turn_started", authoredTurn: 1, msgIndex: 0, text: "Please fix the failing test", modelRef: "reasonix/primary" });
+    window.__feed({ kind: "reasoning", text: "I am checking the focused test.", modelRef: "reasonix/primary" });
     for (const [i, name] of ["read_file", "bash", "edit_file"].entries()) {
+      if (i === 1) {
+        window.__feed({ kind: "text", text: "The parser condition excludes the final entry.", modelRef: "reasonix/primary" });
+        window.__feed({ kind: "message", text: "The parser condition excludes the final entry.", modelRef: "reasonix/primary" });
+      }
       const tool = { id: `t${i}`, name, args: JSON.stringify({ path: `pkg/f${i}.go` }) };
       window.__feed({ kind: "tool_dispatch", tool });
       window.__feed({ kind: "tool_result", tool: { ...tool, output: fail && i === 1 ? "exit 1" : "ok", durationMs: 120, ...(fail && i === 1 ? { err: "exit status 1" } : {}) } });
       await frame();
     }
-    window.__feed({ kind: "text", text: "The cause was an off-by-one in the loop bound.\n\nI changed it and the test passes." });
-    window.__feed({ kind: "message", text: "The cause was an off-by-one in the loop bound.\n\nI changed it and the test passes." });
+    window.__feed({ kind: "text", text: "The cause was an off-by-one in the loop bound.\n\nI changed it and the test passes.", modelRef: "reasonix/primary" });
+    window.__feed({ kind: "message", text: "The cause was an off-by-one in the loop bound.\n\nI changed it and the test passes.", modelRef: "reasonix/primary" });
     if (done) window.__feed({ kind: "turn_done" });
     await frame();
   }, { fail, done });
@@ -40,27 +43,49 @@ for (const scheme of ["light", "dark"]) {
     await feedTurn(page, { fail: true });
     await page.waitForTimeout(700);
     const g = await page.evaluate(() => {
-      const fold = document.querySelector("details.work-fold");
-      const final = [...document.querySelectorAll('.call[data-k="say"]')].at(-1);
+      const folds = [...document.querySelectorAll("details.work-fold")];
+      const fold = folds[0];
+      const prose = [...document.querySelectorAll('.call[data-k="say"] .txt')];
+      const first = prose[0];
+      const final = prose.at(-1);
       const r = fold?.getBoundingClientRect();
       return {
-        folds: document.querySelectorAll("details.work-fold").length,
+        folds: folds.length,
         open: fold?.open,
-        failed: fold?.hasAttribute("data-failed"),
-        line: fold?.querySelector("summary")?.textContent ?? "",
+        failed: folds.some((item) => item.hasAttribute("data-failed")),
+        line: folds.map((item) => item.querySelector("summary")?.textContent ?? "").join(" "),
+        foldedCalls: document.querySelectorAll('.work-fold .call:not([data-k="say"])').length,
         bodyHidden: fold ? fold.querySelector(".work-fold-body").getBoundingClientRect().height === 0 || getComputedStyle(fold.querySelector(".work-fold-body")).display === "none" || !fold.open : null,
-        answerOutside: !!final && !fold?.contains(final) && final.textContent.includes("off-by-one"),
+        proseOutsideInOrder: !!first && !!final && prose.length >= 2 && prose.every((text) => !text.closest("details.work-fold"))
+          && first.textContent.includes("parser condition") && final.textContent.includes("off-by-one"),
         inside: !!r && r.left >= 0 && r.right <= innerWidth,
       };
     });
-    check(`${tag}: the finished turn has one folded line`, g.folds === 1 && g.open === false, JSON.stringify(g));
-    check(`${tag}: the answer stays outside it`, g.answerOutside);
-    check(`${tag}: the line counts the calls and marks the failure`, /3/.test(g.line) && g.failed === true, g.line);
+    check(`${tag}: the finished turn folds only its work and thoughts`, g.folds === 2 && g.open === false, JSON.stringify(g));
+    check(`${tag}: assistant prose stays outside in order`, g.proseOutsideInOrder);
+    check(`${tag}: folded summaries count all three calls and mark the failure`, g.foldedCalls === 3 && g.failed === true, g.line);
     check(`${tag}: the line fits the window`, g.inside);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${process.env.FOLD_TAG ?? "shot"}-folded-${tag.replace("/", "-")}.png` });
-    await page.locator("details.work-fold > summary").click();
+    await page.locator("details.work-fold > summary").first().click();
     await page.waitForTimeout(500);
-    check(`${tag}: a click opens it and the steps show`, await page.evaluate(() => document.querySelector("details.work-fold").open && document.querySelectorAll("details.work-fold .call").length >= 3));
+    check(`${tag}: a click opens the folded thought and activity`, await page.evaluate(() => document.querySelector("details.work-fold").open && document.querySelectorAll("details.work-fold .call").length >= 2));
+    const speaker = await page.evaluate(() => {
+      const say = document.querySelector('details.work-fold .call[data-k="say"]');
+      const icon = say?.querySelector(".g .sym");
+      const name = say?.querySelector(".hl .nm");
+      const badge = say?.querySelector(".hl .src");
+      if (!say || !icon || !name) return null;
+      const a = icon.getBoundingClientRect();
+      const b = name.getBoundingClientRect();
+      return {
+        iconDisplay: getComputedStyle(say.querySelector(".g")).display,
+        icon: { left: a.left, right: a.right, top: a.top, bottom: a.bottom },
+        name: { left: b.left, right: b.right, top: b.top, bottom: b.bottom },
+        modelBadge: !!badge,
+        overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+      };
+    });
+    check(`${tag}: the folded thought keeps a model badge without speaker overlap`, !!speaker && speaker.iconDisplay !== "none" && speaker.modelBadge && !speaker.overlap, JSON.stringify(speaker));
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${process.env.FOLD_TAG ?? "shot"}-open-${tag.replace("/", "-")}.png` });
     await page.close();
   }
@@ -74,7 +99,7 @@ for (const scheme of ["light", "dark"]) {
   check("a turn still running is never folded", (await page.locator("details.work-fold").count()) === 0);
   await page.evaluate(() => window.__feed({ kind: "turn_done" }));
   await page.waitForTimeout(500);
-  check("it folds when the turn settles", (await page.locator("details.work-fold").count()) === 1);
+  check("the work folds on either side of the visible reply when the turn settles", (await page.locator("details.work-fold").count()) === 2);
   await page.close();
 }
 {

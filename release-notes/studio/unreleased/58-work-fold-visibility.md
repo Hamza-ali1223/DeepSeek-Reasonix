@@ -1,0 +1,2 @@
+- 修复：「中间过程」折叠时仍显示助手回复；展开时，助手图标不会遮挡名称（#56）。
+- Fixed: keep assistant replies visible when Work in between is collapsed and keep the assistant icon clear of the name when it is expanded (#56).

@@ -603,7 +603,7 @@ body { background: var(--page) !important; }
 .flow .call[data-k="say"][data-quiet] > .c > .hl { display: none; }
 .flow .call[data-k="say"] > .c { padding: 0 0 var(--y-say); }
 .flow .call[data-k="say"] > .c > .hl {
-  min-height: 25px; margin-bottom: 10px; padding-left: 29px; align-items: center;
+  min-height: 25px; margin-bottom: 10px; align-items: center;
 }
 .flow .call[data-k="say"] > .c > .hl .nm {
   color: var(--text); font: var(--w-reg) var(--fs-ui)/1.4 var(--ui); letter-spacing: 0; text-transform: none;
