@@ -765,6 +765,7 @@ export function WorkbenchPanel({
               openFile(path);
               setMode("diff");
             }}
+            onMenu={offerMenu}
             onChanged={onTreeChanged}
             remote={remote}
             onOpenPage={changes.length > 0 ? openChanges : undefined}
