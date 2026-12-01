@@ -38,8 +38,9 @@ function Picture({ data, path, view }: { data: ArrayBuffer; path: string; view: 
   </>;
 }
 
-export default function DocumentPreview({ port, path, shown, refresh, onOpenExternal, onSettings, view }: {
+export default function DocumentPreview({ port, path, shown, refresh, onOpenExternal, onSettings, onQuoteSelection, view }: {
   port: AgentPort; path: string; shown: boolean; refresh: string; onOpenExternal?: () => void; onSettings?: (at?: string) => void;
+  onQuoteSelection?: (text: string, path: string) => void;
   view: DocumentViewState;
 }) {
   const { value, reload } = useDocument(port, path, shown, refresh);
@@ -76,7 +77,7 @@ export default function DocumentPreview({ port, path, shown, refresh, onOpenExte
       case "table": body = <DelimitedPreview path={path} text={text()} view={view} />; break;
       case "html": body = <StaticHtmlPreview text={text()} />; break;
       case "image": body = <Picture data={data} path={path} view={view} />; break;
-      case "office": body = <OfficePreview data={data} path={path} view={view} />; break;
+      case "office": body = <OfficePreview data={data} path={path} view={view} onQuote={onQuoteSelection} />; break;
       default: body = fallback;
     }
   }

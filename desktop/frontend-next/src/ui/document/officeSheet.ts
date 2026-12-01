@@ -104,7 +104,8 @@ const SHEET_CSS = "body{margin:0;font:13px system-ui,sans-serif;color:#1f1f1f;ba
   + "table{border-collapse:collapse;table-layout:fixed}"
   + "td,th{border:1px solid #d9d9d9;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
   + "th{background:#f3f3f3;color:#666;font-weight:normal;position:sticky;top:0}"
-  + "tbody th{position:sticky;left:0}";
+  + "tbody th{position:sticky;left:0}"
+  + "td.sel{background:#c7ddff!important;outline:1px solid #3276c4}";
 
 export async function readWorkbook(data: ArrayBuffer): Promise<SheetView[]> {
   const { default: ExcelJS } = await import("exceljs");

@@ -675,7 +675,7 @@ export function WorkbenchPanel({
                     onOpenExternal={!remote && port.opensFiles() && /\.(pdf|html?|svg|docx?|xlsx?|pptx?)$/i.test(filePath) ? () => {
                       const path = grantedFile ? `${grantedFile.root}/${grantedFile.rel}` : filePath;
                       void port.openDocument(path).catch((e) => setFailed(reason(e)));
-                    } : undefined} onSettings={onSettings} />
+                    } : undefined} onSettings={onSettings} onQuoteSelection={onQuoteSelection} />
                   {failed && <div className="workbench-error" role="alert">{failed}</div>}
                 </Suspense>
               ) : mode === "preview" ? (

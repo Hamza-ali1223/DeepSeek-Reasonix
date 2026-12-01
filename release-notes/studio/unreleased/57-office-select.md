@@ -1,0 +1,2 @@
+- 新功能：在 Office 预览中选择 Word 文字或 Excel 单元格后，可将选中的内容和所在位置一起引用到对话中（#10）。
+- Added: select Word text or Excel cells in the Office preview and quote the selection in the conversation with its source location (#10).

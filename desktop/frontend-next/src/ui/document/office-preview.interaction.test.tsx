@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import ExcelJS from "exceljs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MockPort } from "../../port/mock";
+import { Composer } from "../Composer";
+import type { Quote } from "../cards/SayCard";
+import { useState } from "react";
 import { setPreviewsOffice } from "../../state/prefs";
 import DocumentPreview from "./DocumentPreview";
 import { previewKind } from "./registry";
@@ -38,6 +41,40 @@ it("renders a workbook in a sandboxed frame", async () => {
   expect(frame.getAttribute("srcdoc")).toContain("Content-Security-Policy");
 });
 
+it("sends selected worksheet cells with their source position through the composer", async () => {
+  const { port } = officePort(await sheetBytes());
+  const onSubmit = vi.fn().mockResolvedValue(true);
+  function Harness() {
+    const [quote, setQuote] = useState<Quote>({ text: "", n: 0 });
+    return <>
+      <DocumentPreview port={port} path="budget.xlsx" shown refresh="" view={{}} onQuoteSelection={(text, source) => setQuote((q) => ({ text, source, n: q.n + 1 }))} />
+      <Composer port={port} status={null} running={false} quote={quote} onSubmit={onSubmit} onChanged={vi.fn()} onError={vi.fn()} />
+    </>;
+  }
+  render(<Harness />);
+  const frame = await screen.findByTitle("Office 文档预览", undefined, { timeout: 5000 }) as HTMLIFrameElement;
+  expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
+  expect(frame.getAttribute("sandbox")).not.toContain("allow-scripts");
+  const inner = frame.contentDocument!;
+  inner.body.innerHTML = '<table><tbody><tr><td data-cell="A1">区域</td><td data-cell="B1">1100</td></tr></tbody></table>';
+  fireEvent.load(frame);
+  const down = new inner.defaultView!.MouseEvent("pointerdown", { bubbles: true, button: 0, buttons: 1, cancelable: true });
+  inner.querySelector('[data-cell="A1"]')!.dispatchEvent(down);
+  expect(down.defaultPrevented).toBe(true);
+  const pointer = (type: string, target: Element, buttons: number) => target.dispatchEvent(new inner.defaultView!.MouseEvent(type, { bubbles: true, button: 0, buttons }));
+  pointer("pointermove", inner.querySelector('[data-cell="B1"]')!, 1);
+  fireEvent.click(await screen.findByRole("button", { name: /加入对话/ }));
+  expect(await screen.findByText(/引用 budget\.xlsx/)).toBeTruthy();
+  const box = screen.getByRole("combobox", { name: "任务输入" }) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: "review these cells" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+  const sent = onSubmit.mock.calls[0]![0] as string;
+  expect(sent).toContain("[Quoting text selected in the workspace file budget.xlsx (sheet \"Q3\", cells A1:B1).]");
+  expect(sent).toContain("> 区域\t1100");
+  expect(sent).toContain("review these cells");
+});
+
 it("with the setting off reads no content, and turning it on loads the preview", async () => {
   setPreviewsOffice(false);
   const { port, content } = officePort(await sheetBytes());
@@ -61,6 +98,22 @@ async function twoSheets(): Promise<ArrayBuffer> {
   book.addWorksheet("明细").addRow(["请求", 12480]);
   return new Uint8Array((await book.xlsx.writeBuffer()) as ArrayBuffer).slice().buffer;
 }
+
+it("clears a selected range before switching worksheet source", async () => {
+  const { port } = officePort(await twoSheets());
+  render(<DocumentPreview port={port} path="budget.xlsx" shown refresh="" view={{}} onQuoteSelection={vi.fn()} />);
+  const frame = await screen.findByTitle("Office 文档预览", undefined, { timeout: 5000 }) as HTMLIFrameElement;
+  const inner = frame.contentDocument!;
+  inner.body.innerHTML = '<table><tbody><tr><td data-cell="A1">old sheet</td></tr></tbody></table>';
+  fireEvent.load(frame);
+  const cell = inner.querySelector('[data-cell="A1"]')!;
+  cell.dispatchEvent(new inner.defaultView!.MouseEvent("pointerdown", { bubbles: true, button: 0, buttons: 1, cancelable: true }));
+  const quote = screen.getByRole("button", { name: /加入对话/ }) as HTMLButtonElement;
+  await waitFor(() => expect(quote.disabled).toBe(false));
+  fireEvent.click(screen.getByRole("tab", { name: "明细" }));
+  await waitFor(() => expect((screen.getByRole("button", { name: /加入对话/ }) as HTMLButtonElement).disabled).toBe(true));
+  expect(quote.disabled).toBe(true);
+});
 
 it("keeps the read-only note at the top and switches sheets from the bottom", async () => {
   const { port } = officePort(await twoSheets());
