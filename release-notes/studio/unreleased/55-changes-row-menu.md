@@ -1,0 +1,2 @@
+- 新功能：在工作台「改动」列表中右键单击文件或文件夹，即可打开与「文件」树相同的菜单，复制路径或引用、加入对话，或在系统文件管理器中显示 (#9)。
+- Added: right-click a file or folder in the Workbench Changes tree to use the same menu as the Files tree. Copy its path or reference, add it to the conversation, or reveal it in the system file manager (#9).
