@@ -9,7 +9,7 @@ name: Fork release (Windows and Linux)
 #   - the Studio updater signs only the Windows amd64 installer and Linux amd64
 #     Debian package with dedicated fork Minisign secrets.
 #
-# fork-auto-release.yml tags every push to studio and dispatches this workflow.
+# fork-auto-release.yml tags opt-in release merges to studio and dispatches this workflow.
 
 on:
   push:

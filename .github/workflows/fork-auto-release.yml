@@ -1,14 +1,14 @@
 name: Fork auto-release
 
-# Every push to studio (a merged PR, or a direct push) bumps the fork version
-# and starts fork-release.yml for the new tag.
+# A push to studio holds by default (ships with the next release) unless the
+# merged PR carries an explicit release label:
+#   - `release:patch` -> cuts the next patch release (`fork-vX.Y.(Z+1)`)
+#   - `release:minor` -> cuts the next minor release (`fork-vX.(Y+1).0`)
+#   - `release:major` -> cuts the next major release (`fork-v(X+1).0.0`)
 #
-# The bump is a patch by default. Label the merged PR `release:minor` or
-# `release:major` for a bigger step, or run this workflow by hand and choose.
-#
-# A pull labelled `release:ships-with-next-release` cuts no release of its own: it
-# ships with the next one and appears in that release's changelog. When one push
-# carries several pulls, the hold applies only if every one of them asks for it.
+# Without one of those labels (or with `release:ships-with-next-release`), no
+# tag is cut: the change rides along and appears in the next release's changelog.
+# You can also run this workflow manually via workflow_dispatch and pick a bump.
 # A push that changes only text the release does not ship is skipped.
 #
 # The tag is pushed with GITHUB_TOKEN, and a tag pushed that way never starts
@@ -62,19 +62,17 @@ jobs:
             pulls="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
               --jq '[.[].labels[].name] | join(",")' || true)"
             echo "labels on the merged pulls: ${pulls:-none}"
-            counts="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
-              --jq '"\(length) \([.[] | select([.labels[].name] | index(env.HOLD) != null)] | length)"' || true)"
-            total="${counts%% *}"
-            held="${counts##* }"
-            # Every pull in the push has to ask, so one hold never silences a
-            # release that another pull in the same push was merged for.
-            if [ "${total:-0}" -gt 0 ] && [ "${total:-0}" = "${held:-0}" ]; then hold=true; fi
             case ",${pulls}," in
               *,release:major,*) bump=major ;;
               *,release:minor,*) bump=minor ;;
-              *) bump=patch ;;
+              *,release:patch,*) bump=patch ;;
+              *) bump="" ;;
             esac
-            if [ "$hold" = true ] && [ "$bump" != "patch" ]; then
+            if [ -z "$bump" ]; then
+              hold=true
+              echo "::notice::no release:patch, release:minor, or release:major label on the merged pull; holding for the next release"
+            elif [[ ",${pulls}," == *",${HOLD},"* ]]; then
+              hold=true
               echo "::notice::${HOLD} and release:${bump} are both set; the hold wins and no release is cut"
             fi
           fi
@@ -90,7 +88,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$HOLD" = "true" ]; then
-            echo "::notice::held by release:ships-with-next-release; no tag is cut here, it ships with the next release"
+            echo "::notice::held for next release; no tag is cut here"
             echo "tag=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
