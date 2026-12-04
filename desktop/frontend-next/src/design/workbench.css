@@ -1,5 +1,45 @@
 .workbench { background: var(--raised); }
-.pane:has(> .pbody[data-dock]) > .scroll[data-pane="browser"] .workbench { border-color: var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-float); }
+.pane:has(> .pbody[data-dock]) > .scroll[data-pane="browser"] .workbench { border: 0; border-radius: 0; box-shadow: none; }
+.app[data-browser="off"] .pane:has(> .pbody[data-dock]) > .scroll[data-pane="browser"]:has(> .workbench[data-empty]) { pointer-events: none; transition-delay: 0s; }
+.app[data-browser="on"] .pane:not([data-browser-size="full"]):has(> .pbody[data-dock]):has(> .scroll[data-pane="browser"] > .workbench[data-empty]) { --dock-w: 0px; }
+.app[data-browser="on"] .pane:not([data-browser-size="full"]):has(> .pbody[data-dock]):has(> .scroll[data-pane="browser"] > .workbench[data-empty]) > .gutter-r { display: none; }
+.app[data-browser="on"] .pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"]:has(> .workbench[data-empty]) {
+  position: absolute; grid-area: auto; top: 10px; right: 14px; left: auto; width: min(360px, calc(100% - 28px)); height: auto; max-height: calc(100% - 24px);
+  z-index: 14; visibility: visible; padding: 0; border-left: 0; background: transparent; overflow: visible;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] {
+  height: auto; border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-float);
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-tabs {
+  height: 40px; align-items: center; padding: 0 10px 0 12px;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-tabs > .workbench-files[data-action="workbench.files"] {
+  height: 28px; padding: 0 6px; align-self: center; border-radius: var(--r-sm);
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-tabs > :is(.workbench-new, [data-action="browser.full"]) {
+  display: none;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-tab[data-new] {
+  display: none;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-body {
+  flex: none; overflow-y: auto; max-height: calc(100vh - 120px);
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-launcher {
+  margin: 0; width: 100%; box-sizing: border-box; padding: 14px 16px 16px; gap: 10px;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-launcher .workbench-launcher-title {
+  margin: 0 0 4px; font-size: var(--fs-meta); font-weight: var(--w-med); color: var(--muted); text-align: left; padding-left: 2px;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-launcher > button {
+  height: auto; min-height: 54px; padding: 11px 14px; gap: 12px; align-items: center;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-launcher > button > span {
+  gap: 3px;
+}
+.pane:not([data-browser-size="full"]):has(> .pbody[data-dock]) > .scroll[data-pane="browser"] > .workbench[data-empty] .workbench-launcher > button i {
+  line-height: 1.4;
+}
 
 .workbench-tabs, .pane:has(> .pbody[data-dock]) > .scroll[data-pane="browser"] .workbench-tabs {
   height: 42px; box-sizing: border-box; padding: 0 6px 0 8px; gap: 2px; align-items: flex-end;
@@ -75,7 +115,7 @@
 .workbench-launcher { margin: auto; width: min(100%, 380px); padding: 24px 20px; justify-items: stretch; align-content: center; gap: 8px; }
 .workbench-launcher .workbench-launcher-title { margin: 0 0 6px; color: var(--text); font: var(--w-semi) var(--fs-lead)/1.4 var(--ui); text-align: center; }
 .workbench-launcher > button {
-  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 12px; height: auto; min-height: 54px; padding: 11px 14px; box-sizing: border-box;
   border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); color: var(--text); text-align: start; cursor: pointer;
 }
 .workbench-launcher > button:hover { background: var(--overlay); }
