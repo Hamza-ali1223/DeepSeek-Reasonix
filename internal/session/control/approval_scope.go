@@ -15,3 +15,9 @@ func (c *Controller) approvalScope(name string) string {
 	}
 	return tool.ApprovalScopeOf(t)
 }
+
+// keepsOwnGrants reports a card whose answer is recorded elsewhere, so one yes
+// cannot stand in for the next card of the same tool.
+func keepsOwnGrants(tool string) bool {
+	return tool == SettingApprovalTool || tool == SettingElevatedApprovalTool
+}

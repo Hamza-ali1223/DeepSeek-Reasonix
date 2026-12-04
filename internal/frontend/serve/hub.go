@@ -336,13 +336,9 @@ func (h *Hub) openBound(ctx context.Context, req OpenRequest, inherited *agentco
 		return nil, err
 	}
 	binding := inherited
-	// The transcript is read once here to learn its composition. The same load
-	// is handed to the binding step below, so opening a session does not read a
-	// long log twice around an assembly that already takes seconds.
 	var opened *loadedSession
 	if req.SessionPath != "" {
-		opened, err = loadOpenComposition(root, req.SessionPath)
-		if err != nil {
+		if opened, err = loadOpenComposition(root, req.SessionPath); err != nil {
 			return nil, err
 		}
 		binding = opened.bindingOf()

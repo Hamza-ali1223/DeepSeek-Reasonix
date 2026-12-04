@@ -1,6 +1,10 @@
 package sessionstore
 
-import "reasonix/internal/contract/provider"
+import (
+	"slices"
+
+	"reasonix/internal/contract/provider"
+)
 
 // Turn-owned receipt attachment. A receipt recorded before its turn's user
 // message lands has no home in the transcript: appending it would take the
@@ -59,7 +63,7 @@ func (s *Session) attachReceiptsLocked(target int, receipts []*provider.Decision
 	}
 	if len(added) > 0 {
 		current := s.Messages[target].DecisionReceipts
-		s.Messages[target].DecisionReceipts = append(current[:len(current):len(current)], added...)
+		s.Messages[target].DecisionReceipts = append(slices.Clip(current), added...)
 		s.rewriteVersion++
 		s.version++
 	}
