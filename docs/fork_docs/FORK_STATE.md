@@ -14,8 +14,8 @@ whether `studio` is healthy. Change this file in the pull that changes one of th
 
 ## 1. What ships
 
-Every push to `studio` tags `fork-v<MAJOR>.<MINOR>.<PATCH>` and publishes a full release marked latest
-(`.github/workflows/fork-auto-release.yml`). A push touching only `**.md`, `docs/**` or issue templates releases nothing.
+Releases are opt-in (`.github/workflows/fork-auto-release.yml`): merges with `release:patch`, `release:minor`, or
+`release:major` (or manual dispatch) tag `fork-v<MAJOR>.<MINOR>.<PATCH>` and publish latest. Unlabelled merges hold.
 
 | Artifact | Contents |
 | --- | --- |
@@ -29,8 +29,8 @@ Every push to `studio` tags `fork-v<MAJOR>.<MINOR>.<PATCH>` and publishes a full
    macOS remain manual; see `STUDIO_UPDATE_CONTRACT.md`.
 2. CLI binaries remain unsigned (`.github/workflows/fork-release.yml`).
 3. Existing installations need one manual install of an updater-enabled fork release before signed updates work.
-4. The bump is a patch by default; `release:minor` and `release:major` on the merged pull size it, and
-   `release:ships-with-next-release` holds a small change for the next release instead of cutting its own.
+4. Releases are opt-in: merges without a release label (or with `release:ships-with-next-release`) hold for the next
+   release; `release:patch`, `release:minor`, and `release:major` on the merged pull cut that version step.
 
 ## 2. Known broken
 

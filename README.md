@@ -70,13 +70,14 @@ issues are no longer triaged and no further upstream releases will be made.
 - **The code is upstream's, as written.** Changes here are fixes and additions on top
   of it rather than a rewrite, so the guides and docs still describe what you run —
   the first such change is rendering `svg` fences in Studio.
-- **Windows builds ship today.** A merge to `studio` publishes a
+- **Windows builds ship today.** Opt-in releases from `studio` publish a
   [`fork-v*` release](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases)
   with the CLI (`windows/amd64` and `windows/arm64`), plus the Studio installer and
   portable zip, with `SHA256SUMS`.
-- **A small change can ride the next release.** A pull request labelled
-  `release:ships-with-next-release` cuts no release of its own: it ships with the
-  next one and appears in that release's changelog.
+- **Releases are opt-in by label.** Pull requests merged without a release label
+  cut no release of their own — they accumulate and ship in the next release's
+  changelog. Add `release:patch`, `release:minor`, or `release:major` before
+  merging when you want that merge to cut a release.
 - **macOS and Linux come from source.** No prebuilt fork packages for those platforms
   yet. Build them with the steps under [Build from source](#build-from-source); the
   same code produces Studio there too.
