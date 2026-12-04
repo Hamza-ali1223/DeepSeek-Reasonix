@@ -81,8 +81,8 @@ for (const scheme of ["light", "dark"]) {
     }
 
     await page.evaluate(() => document.querySelector('[data-action="chrome.settings"]')?.click());
-    await page.waitForSelector(".prefs-nav button");
-    await page.evaluate(() => [...document.querySelectorAll(".prefs-nav button")].find((b) => b.textContent.trim().startsWith("会话"))?.click());
+    await page.waitForSelector('[data-action="settings.section"][data-value="session"]');
+    await page.evaluate(() => document.querySelector('[data-action="settings.section"][data-value="session"]')?.click());
     await page.waitForSelector("#set-session-ref", { timeout: 8000 });
     const s = await page.evaluate(() => {
       const g = document.getElementById("set-session-ref");
