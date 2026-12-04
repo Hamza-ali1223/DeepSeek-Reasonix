@@ -467,6 +467,7 @@ export const KERNEL: Messages = {
   "kernel.the_file_is_not_editable": { zh: "该文件不是可编辑文本或超过大小限制", en: "The file is not editable text or exceeds the size limit" },
   "kernel.the_file_is_not_valid": { zh: "文件不是有效的 UTF-8 文本", en: "The file is not valid UTF-8 text." },
   "kernel.the_file_operation_failed_try": { zh: "文件操作失败，请重试", en: "The file operation failed; try again" },
+  "kernel.the_file_is_already_there": { zh: "文件已存在，无法按新建保存", en: "The file is already there and cannot be saved as a new file" },
   "kernel.the_file_save_request_is": { zh: "文件保存请求格式不正确", en: "The file save request is malformed" },
   "kernel.the_file_was_not_found": { zh: "找不到该文件，它可能已被移动或删除", en: "The file was not found; it may have been moved or deleted" },
   "kernel.the_fixed_prefix_fills_the": { zh: "固定前缀已占满检查点上限，这次折叠省下的空间太少，没有采用", en: "The fixed prefix fills the checkpoint limit and this fold saved too little, so it was not used" },
