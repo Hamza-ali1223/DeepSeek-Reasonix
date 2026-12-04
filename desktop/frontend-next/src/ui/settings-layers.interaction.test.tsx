@@ -9,7 +9,7 @@ import type { AgentPort, PluginPlan, SessionStatus } from "../port/port";
 import { MockPort } from "../port/mock";
 import { MockHub } from "../port/mock_hub";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 function draw(at?: string, port = new MockPort() as unknown as AgentPort) {
   const onClose = vi.fn();

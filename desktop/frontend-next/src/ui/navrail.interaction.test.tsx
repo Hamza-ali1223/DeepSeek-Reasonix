@@ -176,7 +176,11 @@ it.each(["on", "off"])("reaches usage, account, and settings with the rail %s", 
   const entries = mode === "on" ? navEl()! : document.querySelector<HTMLElement>(".railfoot")!;
   const account = mode === "on" ? [["账号", "account", "chrome.account"]] : [];
   if (mode === "off") expect(entries.querySelector('[data-action="chrome.account"]')).toBeNull();
-  for (const [label, section, action] of [["用量", "storage"], ...account, ["设置", "session", "chrome.settings"]]) {
+  // 用量 opens the solo spend page (not remembered); 账号 opens a regular
+  // settings section (remembered), so plain 设置 returns to account with the
+  // rail on and lands on 常用 on a first visit with the rail off.
+  const settingsLanding = mode === "on" ? "account" : "common";
+  for (const [label, section, action] of [["用量", "storage"], ...account, ["设置", settingsLanding, "chrome.settings"]]) {
     const menuEntry = mode === "off" && label === "用量";
     if (menuEntry) await userEvent.click(screen.getByRole("button", { name: "侧栏入口" }));
     const button = within(menuEntry ? screen.getByRole("menu") : entries).getByRole(menuEntry ? "menuitem" : "button", { name: new RegExp(`^${label}`) });
