@@ -7,8 +7,8 @@ import type { Section } from "../ui/prefsnav";
 const KEY = "rx-settings-page";
 
 const SECTIONS: readonly Section[] = [
-  "common", "display", "controls", "session", "persona", "model", "providers",
-  "tools", "peers", "ext", "network", "remote", "memory", "usage", "storage",
+  "common", "display", "controls", "session", "planner", "persona", "model", "providers",
+  "tools", "peers", "hooks", "ext", "network", "remote", "memory", "usage", "storage",
   "account", "versions", "appearance", "advanced",
 ];
 
