@@ -86,12 +86,6 @@ func (c *Controller) ApproveFrom(id string, allow, session, persist bool, via *p
 	pending.reply <- approvalReply{allow: allow, session: session, persist: persist} // buffered, never blocks
 }
 
-// keepsOwnGrants reports a card whose answer is recorded elsewhere, so one yes
-// cannot stand in for the next card of the same tool.
-func keepsOwnGrants(tool string) bool {
-	return tool == SettingApprovalTool || tool == SettingElevatedApprovalTool
-}
-
 // ResolvePlanDecision answers the Plan card without collapsing revise and exit
 // into the generic approval boolean used by older clients.
 func (c *Controller) ResolvePlanDecision(id string, action PlanDecisionAction) error {
