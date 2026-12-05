@@ -4,9 +4,8 @@ package i18n
 // as English unless a phrase genuinely demands re-ordering — call sites pass
 // arguments positionally and won't reshuffle.
 var Chinese = Messages{
-	WelcomeTitleFmt: "欢迎使用 %s",
-	NoConfigYet:     "还没有配置 — 现在来设置一下吧。",
-
+	WelcomeTitleFmt:    "欢迎使用 %s",
+	NoConfigYet:        "还没有配置 — 现在来设置一下吧。",
 	PickWorkspaceTitle: "选择工作目录 · 也可以在这里新建一个",
 	TrayOpen:           "打开 Reasonix Studio",
 	TrayCloseToTray:    "关掉窗口也继续跑",
@@ -201,6 +200,7 @@ var Chinese = Messages{
 	QueueMessages:                   queueZH,
 	ResumePickerMessages:            resumePickerZH,
 	GoalMessages:                    goalZH,
+	ColdResumeMessages:              coldResumeZH,
 	UsageMessages:                   usageZH,
 	SettingMessages:                 settingZH,
 	ApprovalNeededFmt:               "需要审批：%s",

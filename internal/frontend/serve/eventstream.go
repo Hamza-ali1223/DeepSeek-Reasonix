@@ -165,6 +165,21 @@ func (l *replayLog) reset() {
 	l.bytes = 0
 }
 
+// retainAfter drops frames at or before seq, preserving frames emitted while
+// binding the next session so an attaching client still receives its notices.
+func (l *replayLog) retainAfter(seq int64) {
+	var kept []replayFrame
+	var bytes int
+	for _, f := range l.frames {
+		if f.seq > seq {
+			kept = append(kept, f)
+			bytes += len(f.data)
+		}
+	}
+	l.frames = kept
+	l.bytes = bytes
+}
+
 // subscriber is one client's outbound queue, drained onto ch by a single pump
 // goroutine — which is what lets Emit stay non-blocking however slowly the
 // client reads. Over budget it sheds the oldest droppable frame first, since

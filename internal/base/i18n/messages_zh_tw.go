@@ -4,9 +4,8 @@ package i18n
 // as English unless a phrase genuinely demands re-ordering — call sites pass
 // arguments positionally and won't reshuffle.
 var ChineseTraditional = Messages{
-	WelcomeTitleFmt: "歡迎使用 %s",
-	NoConfigYet:     "還沒有設定 — 現在來設定一下吧。",
-
+	WelcomeTitleFmt:    "歡迎使用 %s",
+	NoConfigYet:        "還沒有設定 — 現在來設定一下吧。",
 	PickWorkspaceTitle: "選擇工作目錄 · 也可以在這裡新建一個",
 	TrayOpen:           "打開 Reasonix Studio",
 	TrayCloseToTray:    "關掉視窗也繼續跑",
@@ -202,6 +201,7 @@ var ChineseTraditional = Messages{
 	QueueMessages:                   queueZHTW,
 	ResumePickerMessages:            resumePickerZHTW,
 	GoalMessages:                    goalZHTW,
+	ColdResumeMessages:              coldResumeZHTW,
 	UsageMessages:                   usageZHTW,
 	SettingMessages:                 settingZHTW,
 	ApprovalNeededFmt:               "需要核准：%s",
