@@ -144,6 +144,7 @@ func (s *Server) resumeIntoLoaded(path string, opened *loadedSession) (int, erro
 	if hook := resumeBindHookForTest; hook != nil {
 		hook()
 	}
+	beforeResume := s.bc.Watermark()
 	if err := s.resumeCompositionInto(loaded, realPath); err != nil {
 		// The turn in flight owns the session it is writing to. Binding another
 		// one under it is how the running conversation's output lands in the
@@ -177,8 +178,19 @@ func (s *Server) resumeIntoLoaded(path string, opened *loadedSession) (int, erro
 	} else {
 		s.adoptSessionModelLocked(realPath)
 	}
-	s.resetSessionView()
+	s.resetSessionViewSince(beforeResume)
 	return http.StatusNoContent, nil
+}
+
+// resetSessionViewSince retires the previous conversation's view while keeping
+// notices emitted after seq while binding the resumed session.
+func (s *Server) resetSessionViewSince(seq int64) {
+	s.bc.ResetSessionSince(seq)
+	if ctrl, ok := s.ctl().(*control.Controller); ok {
+		if owner := ctrl.RuntimeOwner(); owner != nil && owner.Notices != nil {
+			owner.Notices.Reset()
+		}
+	}
 }
 
 func prepareResumeSessionPath(dir, path string) (string, error) {

@@ -7,13 +7,26 @@ import { promptOpen, withoutRetiredSurfaces } from "./prompts";
 // so the record can already hold a call the live side holds open; the merge
 // goes by identity, the record winning where it is complete and the live card
 // where it is not.
+// A trailing cold-resume notice is not in the JSONL record; keep it across the
+// initial /history rebuild while nothing has been sent or folded after it.
+function trailingColdResumeId(items: readonly Item[]): string | undefined {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.t === "user" || it.t === "compaction") return undefined;
+    if (it.t === "notice" && it.code === "cold_resume") return it.id;
+  }
+  return undefined;
+}
+
 export function rebuild(s: SessionState, ev: { items: Item[]; plan?: PlanStep[]; executions: Executions }): SessionState {
-  // Extensions and open prompts are not in the record; both belong to this
-  // pane until it is rebound, running or not.
+  // Extensions, open prompts, and a trailing cold-resume notice are not in the
+  // record; each belongs to this pane until it is rebound, running or not.
+  const coldId = trailingColdResumeId(s.items);
   const tail = s.items.filter(
     (i) =>
       i.t === "extension" ||
       promptOpen(i) ||
+      (coldId !== undefined && i.id === coldId) ||
       (s.running && ((i.t === "say" && !i.done) || (i.t === "tool" && i.running))),
   );
   const calls = new Map<string, Extract<Item, { t: "tool" }>>();

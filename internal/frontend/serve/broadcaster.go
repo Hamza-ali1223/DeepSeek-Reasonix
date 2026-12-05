@@ -92,6 +92,21 @@ func (b *Broadcaster) ResetSession() {
 	b.mu.Unlock()
 }
 
+// ResetSessionSince retires the previous session's ledger and drops replay
+// frames at or before seq, preserving notices emitted while binding the next.
+func (b *Broadcaster) ResetSessionSince(seq int64) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	b.ledger = pricing.NewLedger()
+	b.workMs = 0
+	b.coldStart = nil
+	b.replay.retainAfter(seq)
+	b.initialNoticesReplayed = false
+	b.mu.Unlock()
+}
+
 // SessionCostQuote returns the current aggregate quote without repricing.
 func (b *Broadcaster) SessionCostQuote() pricing.CostQuote {
 	if b == nil {

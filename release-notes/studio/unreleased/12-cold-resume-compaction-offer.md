@@ -1,0 +1,2 @@
+- 新功能：在缓存已过期的旧会话续聊且下次请求需重发超过 60k tokens 时，提示并可选地提供「立即压缩」按钮（TUI 提示 `/compact`），由用户决定是否压缩 (#12)。
+- Added: resuming an idle session whose provider cache has likely expired now offers an optional Compact now action in Studio (and a `/compact` hint in the TUI) when the next uncached request is at least 60k tokens (#12).
