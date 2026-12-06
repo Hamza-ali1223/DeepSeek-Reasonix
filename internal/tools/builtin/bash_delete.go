@@ -282,15 +282,25 @@ func (b bash) classifyDeleteTarget(target, workspaceDir string) (string, deleteC
 	if within(workspace, resolved) {
 		return resolved, deleteInside
 	}
-	roots := b.sb.WriteRoots
-	if len(roots) == 0 {
-		roots = []string{workspace}
+	writeRoots := b.sb.WriteRoots
+	if len(writeRoots) == 0 {
+		writeRoots = []string{workspace}
+	}
+	deleteRoots := b.deleteRoots
+	if deleteRoots == nil {
+		deleteRoots = writeRoots
 	}
 	if temp := b.sessionTemp.Dir(); temp != "" {
-		roots = append(append([]string(nil), roots...), temp)
+		writeRoots = append(append([]string(nil), writeRoots...), temp)
+		deleteRoots = append(append([]string(nil), deleteRoots...), temp)
+	}
+	for _, root := range realRoots(writeRoots) {
+		if withinFold(resolved, root) {
+			return "", deleteProtected
+		}
 	}
 	inside := false
-	for _, root := range realRoots(roots) {
+	for _, root := range realRoots(deleteRoots) {
 		if withinFold(resolved, root) {
 			return "", deleteProtected
 		}

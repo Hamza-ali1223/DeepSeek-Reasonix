@@ -50,11 +50,12 @@ var (
 // directory shared across Bash calls (see package sessiontemp). A Manager on
 // the execution context overrides this for sub-agent isolation.
 type bash struct {
-	sb      sandbox.Spec
-	shell   sandbox.Shell
-	guard   SessionDataGuard
-	workDir string
-	timeout time.Duration
+	sb          sandbox.Spec
+	deleteRoots []string
+	shell       sandbox.Shell
+	guard       SessionDataGuard
+	workDir     string
+	timeout     time.Duration
 	// terminal, when non-nil, runs foreground commands in a host-owned terminal
 	// (ACP terminal/*). Only consulted when the local OS sandbox is not
 	// enforcing — a host terminal cannot honor the confinement configuration —

@@ -25,6 +25,7 @@ import (
 // the controller.
 type toolEnvironment struct {
 	writeRoots      []string
+	deleteRoots     []string
 	forbidReadRoots []string
 	readRoots       []string // non-nil confines the read tools to these directories
 	network         bool
@@ -59,8 +60,10 @@ func resolveToolEnvironment(opts Options, cfg *config.Config, roots config.Roots
 		sessionTemp:     opts.SessionTemp,
 	}
 	env.writeRoots = appendUniquePaths(cfg.WriteRootsForRoot(root), additionalDirs...)
+	env.deleteRoots = appendUniquePaths(cfg.DeleteRootsForRoot(root), additionalDirs...)
 	if opts.WorkspaceOnly {
 		env.writeRoots = []string{root}
+		env.deleteRoots = []string{root}
 	}
 	if opts.Observe != nil {
 		env.readRoots = []string{root}
