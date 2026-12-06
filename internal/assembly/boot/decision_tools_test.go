@@ -18,6 +18,9 @@ func TestDecisionRuntimeToolsRespectEnabledList(t *testing.T) {
 		_, check := reg.Get("decision_check")
 		_, update := reg.Get("decision_update")
 		_, deliver := reg.Get("decision_deliver")
+		if (decisionReporter(reg) != nil) != deliver {
+			t.Fatal("controller reporting bypassed enabled tools")
+		}
 		if compare != (len(enabled) == 0) || check != (len(enabled) == 0 || enabled[0] == "decision_check") || update != (len(enabled) == 0 || enabled[0] == "decision_update") || deliver != (len(enabled) == 0 || enabled[0] == "decision_deliver") {
 			t.Fatalf("enabled %v: compare=%v check=%v", enabled, compare, check)
 		}
