@@ -180,10 +180,15 @@ func exactWindow(app App, ids []int) (Window, error) {
 				return w, nil
 			}
 		}
-		return Window{}, fail(CodeNoWindow, "window does not belong to this application")
+		return Window{}, fail(CodeNoWindow, "window %d does not belong to %s", ids[0], ShownBundle(app.Bundle))
 	}
-	if len(app.Windows) != 1 {
-		return Window{}, fail(CodeNoWindow, "select an exact window id; application has %d windows", len(app.Windows))
+	if len(app.Windows) == 0 {
+		return Window{}, fail(CodeNoWindow, "%s has no targetable window", ShownBundle(app.Bundle))
+	}
+	if len(app.Windows) > 1 {
+		f := fail(CodeAmbiguousWindow, "%s has %d windows; repeat the call with window set to one of them", ShownBundle(app.Bundle), len(app.Windows))
+		f.Candidates = slices.Clone(app.Windows)
+		return Window{}, f
 	}
 	return app.Windows[0], nil
 }

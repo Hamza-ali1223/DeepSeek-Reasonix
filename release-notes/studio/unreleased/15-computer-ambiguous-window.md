@@ -1,0 +1,2 @@
+- 改进：当目标应用打开多个窗口且未指定 `window` 时，电脑操作工具改为返回 `computer.ambiguous_window_target` 并列出候选窗口（ID、标题与尺寸），便于直接指定窗口重试 (#15)。
+- Improved: when a target application has multiple open windows and no `window` id is supplied, computer-use calls now refuse with `computer.ambiguous_window_target` and list the candidate windows (id, escaped title, and dimensions) so the caller can target the intended window directly (#15).
