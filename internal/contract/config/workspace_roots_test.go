@@ -219,6 +219,39 @@ func TestExtraRootsAreWriteRootsButNotGuardExemptions(t *testing.T) {
 	}
 }
 
+func TestWriteCardRootsAreWriteRootsButNotDeleteRoots(t *testing.T) {
+	cfg, home, _, primary, extraFolder := rootsFixture(t)
+	cardDir, explicitDir := extraFolder(), extraFolder()
+	cardReal, err := cfg.VetExtraRoot(primary, cardDir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	explicitReal, err := cfg.VetExtraRoot(primary, explicitDir, []string{cardReal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := NewProjectGrantStore(home).Update(primary, func(g ProjectGrant) (ProjectGrant, error) {
+		g.AllowWrite = append(g.AllowWrite, explicitReal)
+		g.WriteCardRoots = append(g.WriteCardRoots, cardReal, explicitReal)
+		return g, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := RootsForHome(home).LoadForRootReadOnly(primary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(loaded.WriteRootsForRoot(primary), cardReal) {
+		t.Fatal("write-card folder missing from WriteRootsForRoot")
+	}
+	if slices.Contains(loaded.DeleteRootsForRoot(primary), cardReal) {
+		t.Fatal("write-card folder must not be in DeleteRootsForRoot")
+	}
+	if !slices.Contains(loaded.DeleteRootsForRoot(primary), explicitReal) {
+		t.Fatal("explicit AllowWrite folder must stay in DeleteRootsForRoot even if also listed in WriteCardRoots")
+	}
+}
+
 func TestVetExtraRootRefusesAMovedStateRoot(t *testing.T) {
 	cfg, _, _, primary, extraFolder := rootsFixture(t)
 	moved := extraFolder()

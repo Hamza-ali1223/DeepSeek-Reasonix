@@ -75,6 +75,17 @@ func BindSessionTemp(tl tool.Tool, m *sessiontemp.Manager) (tool.Tool, bool) {
 	}
 }
 
+// BindDeleteRoots narrows which roots exempt recursive deletes in bash without
+// changing its OS-sandbox write roots.
+func BindDeleteRoots(tl tool.Tool, roots []string) (tool.Tool, bool) {
+	b, ok := tl.(bash)
+	if !ok {
+		return nil, false
+	}
+	b.deleteRoots = roots
+	return b, true
+}
+
 // ConfineWebFetch returns the web_fetch built-in bound to Reasonix proxy
 // settings while preserving its SSRF-guarded dialer.
 func ConfineWebFetch(proxySpec netclient.ProxySpec) tool.Tool {

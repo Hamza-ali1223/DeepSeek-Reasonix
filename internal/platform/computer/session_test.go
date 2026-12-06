@@ -244,7 +244,7 @@ func TestCUARefCannotCrossSessions(t *testing.T) {
 func TestCUAExplicitWindowDoesNotSelectAnotherWindow(t *testing.T) {
 	t.Setenv("REASONIX_CUA_TWO_WINDOWS", "1")
 	s := fakeSession(t)
-	if _, err := s.Snapshot(t.Context(), "com.example.Notes"); CodeOf(err) != CodeNoWindow {
+	if _, err := s.Snapshot(t.Context(), "com.example.Notes"); CodeOf(err) != CodeAmbiguousWindow {
 		t.Fatal(err)
 	}
 	if _, err := s.Snapshot(t.Context(), "com.example.Notes", 2); err != nil {
