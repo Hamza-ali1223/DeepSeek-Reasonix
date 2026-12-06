@@ -168,6 +168,8 @@ type projectScopeReport struct {
 	admitted []ProjectProgram
 	// extraRoots are the granted folders that passed vetting at this load.
 	extraRoots []string
+	// writeCardRoots are the extraRoots recorded only from a write card.
+	writeCardRoots []string
 }
 
 // ExtraRoots lists the user-granted extra workspace folders as vetted at this
@@ -336,22 +338,39 @@ func (c *Config) applyWorkspaceGrants(r Roots, ws string) {
 			c.Sandbox.AllowWrite = appendMissing(c.Sandbox.AllowWrite, entry)
 			continue
 		}
-		resolved, err := c.VetExtraRoot(ws, entry, c.projectScope.extraRoots)
-		if err != nil {
-			var refusal *WorkspaceRootError
-			code := "unreadable"
-			if errors.As(err, &refusal) {
-				code = string(refusal.Code)
-			}
-			c.ignoreProject("workspace_roots["+code+"]", entry, ProjectRootRefused)
-			continue
+		if resolved, ok := c.vetGrantedExtraRoot(ws, entry); ok {
+			c.projectScope.extraRoots = appendMissing(c.projectScope.extraRoots, resolved)
 		}
-		if !samePath(resolved, entry) {
-			c.ignoreProject("workspace_roots[moved_to "+resolved+"]", entry, ProjectRootRefused)
-			continue
-		}
-		c.projectScope.extraRoots = appendMissing(c.projectScope.extraRoots, resolved)
 	}
+	for _, entry := range grant.WriteCardRoots {
+		if !filepath.IsAbs(entry) {
+			continue
+		}
+		resolved, ok := c.vetGrantedExtraRoot(ws, entry)
+		if !ok || slices.Contains(c.projectScope.extraRoots, resolved) {
+			continue
+		}
+		c.projectScope.extraRoots = append(c.projectScope.extraRoots, resolved)
+		c.projectScope.writeCardRoots = append(c.projectScope.writeCardRoots, resolved)
+	}
+}
+
+func (c *Config) vetGrantedExtraRoot(ws, entry string) (string, bool) {
+	resolved, err := c.VetExtraRoot(ws, entry, c.projectScope.extraRoots)
+	if err != nil {
+		var refusal *WorkspaceRootError
+		code := "unreadable"
+		if errors.As(err, &refusal) {
+			code = string(refusal.Code)
+		}
+		c.ignoreProject("workspace_roots["+code+"]", entry, ProjectRootRefused)
+		return "", false
+	}
+	if !samePath(resolved, entry) {
+		c.ignoreProject("workspace_roots[moved_to "+resolved+"]", entry, ProjectRootRefused)
+		return "", false
+	}
+	return resolved, true
 }
 
 func (h heldScope) narrowSandbox(c *Config, ws string) {

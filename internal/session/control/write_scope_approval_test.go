@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"reasonix/internal/base/testenv"
+	"reasonix/internal/contract/config"
 	"reasonix/internal/contract/event"
 	"reasonix/internal/contract/tool"
 	"reasonix/internal/safety/permission"
@@ -168,6 +169,35 @@ func TestWriteScopeAlwaysRecordsTheFolderForThisProjectAndAllowsItNow(t *testing
 	}
 	if !h.approver().WriteScopeSessionAllowed(context.Background(), tool.WriteScopeRequest{Path: filepath.Join(dir, "b"), Dir: dir}) {
 		t.Fatal("the running session should honour a folder it just recorded, before any rebuild")
+	}
+	grant, err := config.NewProjectGrantStore(config.Roots{}.Home()).Grant(h.primary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(grant.WriteCardRoots, dir) || slices.Contains(grant.AllowWrite, dir) {
+		t.Fatalf("grant = %+v; want %s recorded in WriteCardRoots only", grant, dir)
+	}
+	if err := h.c.RemoveWorkspaceRoot(dir); err != nil {
+		t.Fatal(err)
+	}
+	if roots, _ := h.c.WorkspaceRoots(); len(roots.Extra) != 0 {
+		t.Fatalf("write-card root survived removal: %+v", roots)
+	}
+}
+
+func TestAddWorkspaceRootUpgradesWriteCardProvenance(t *testing.T) {
+	h := newScopeHarness(t)
+	dir := h.folder()
+	h.ask(t, dir, "a.txt", func(id string) { h.c.Approve(id, true, false, true) })
+	if _, err := h.c.AddWorkspaceRoot(dir); err != nil {
+		t.Fatal(err)
+	}
+	grant, err := config.NewProjectGrantStore(config.Roots{}.Home()).Grant(h.primary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(grant.AllowWrite, dir) || slices.Contains(grant.WriteCardRoots, dir) {
+		t.Fatalf("grant = %+v; want explicit AddWorkspaceRoot to upgrade %s out of WriteCardRoots", grant, dir)
 	}
 }
 
