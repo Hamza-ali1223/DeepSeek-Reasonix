@@ -29,6 +29,7 @@ belongs in this folder, so the shared tree stays portable back upstream.
 | `PLANNER_CACHE_HIT_CONTRACT.md` | What Studio's cache-hit reading counts, and what a low reading does not establish |
 | `COMPUTER_AMBIGUOUS_WINDOW_CONTRACT.md` | How ambiguous multi-window computer targets refuse with candidate windows |
 | `WRITE_SCOPE_DELETE_PROVENANCE_CONTRACT.md` | How write-card folder provenance is stored and why recursive deletes inside those folders still ask |
+| `PERSISTENT_DECISION_ENGINE_CONTRACT.md` | How workspace-scoped decision snapshots, capability tools, and checked report delivery behave and fail |
 
 ## Rules a new file here is most likely to break
 
