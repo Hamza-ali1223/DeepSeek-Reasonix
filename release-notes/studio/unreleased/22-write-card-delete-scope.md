@@ -1,0 +1,2 @@
+- 修复：从文件写入确认卡片选择「记录到项目」的文件夹不再豁免其内部的递归删除（`rm -rf` 仍会弹出删除确认卡片）；在 `[sandbox] allow_write` 或工作区文件夹设置中显式配置的目录保持不变 (#22)。
+- Fixed: folders recorded for a project from a file-write approval card no longer exempt recursive deletes inside them (`rm -rf` still raises the delete approval card); folders explicitly configured in `[sandbox] allow_write` or workspace folder settings are unchanged (#22).
