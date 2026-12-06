@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"reasonix/internal/base/hostwrite"
@@ -36,6 +37,20 @@ const (
 func (c *Config) WriteRootsForRoot(fallbackRoot string) []string {
 	roots := c.writeRootsBeforeExtras(fallbackRoot)
 	for _, extra := range c.projectScope.extraRoots {
+		roots = appendMissing(roots, extra)
+	}
+	return roots
+}
+
+// DeleteRootsForRoot is the roots inside which recursive shell deletes run
+// without a delete card: the workspace, allow_write, and explicit extra roots,
+// excluding folders recorded only from a write card.
+func (c *Config) DeleteRootsForRoot(fallbackRoot string) []string {
+	roots := c.writeRootsBeforeExtras(fallbackRoot)
+	for _, extra := range c.projectScope.extraRoots {
+		if slices.Contains(c.projectScope.writeCardRoots, extra) {
+			continue
+		}
 		roots = appendMissing(roots, extra)
 	}
 	return roots
