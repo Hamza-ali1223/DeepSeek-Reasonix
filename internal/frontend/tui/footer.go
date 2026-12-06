@@ -147,6 +147,14 @@ func (m *model) stateText() string {
 		tag = " · " + termrender.Dim(i18n.M.MouseCaptureTag)
 	}
 	switch {
+	case m.setup != nil:
+		return footerValue(i18n.M.SetupTitle)
+	case m.quick != nil:
+		return footerValue(m.quick.title)
+	case m.skills != nil:
+		return footerValue(i18n.M.SkillPickTitle)
+	case m.mcp != nil:
+		return footerValue(i18n.M.McpPanelTitle)
 	case m.flashText() != "":
 		return termrender.Green(m.flashText()) + tag
 	case open != nil && open.Kind == ItemAsk:
