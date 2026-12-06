@@ -79,6 +79,7 @@ type mcpPanel struct {
 	input     *mcpInput
 	review    *mcpReview
 	removeAsk string
+	directAdd bool
 }
 
 type mcpMsg struct {

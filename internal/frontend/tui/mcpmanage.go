@@ -112,12 +112,39 @@ type mcpRemovedMsg struct {
 	err     error
 }
 
+func (m *model) mcpSlash(display string) (tea.Cmd, bool) {
+	if display == "/mcp" {
+		m.composer.Reset()
+		m.tr.AddEcho(display)
+		return tea.Batch(m.commit(), m.openMCP()), true
+	}
+	if display != "/mcp add" && !strings.HasPrefix(display, "/mcp add ") {
+		return nil, false
+	}
+	arg := strings.TrimSpace(strings.TrimPrefix(display, "/mcp add"))
+	m.composer.Reset()
+	m.tr.AddEcho(display)
+	if arg == "" {
+		m.mcp = &mcpPanel{input: &mcpInput{}, directAdd: true}
+		return m.commit(), true
+	}
+	m.mcp = &mcpPanel{input: &mcpInput{text: arg}, busy: true, directAdd: true}
+	return tea.Batch(m.commit(), func() tea.Msg {
+		draft, err := m.client.ParseMCP(m.ctx, arg)
+		return mcpParsedMsg{draft: draft, err: err}
+	}), true
+}
+
 // mcpInputKey takes the keys while a server is being described.
 func (m *model) mcpInputKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	p := m.mcp
 	switch k := msg.String(); k {
 	case "esc", "ctrl+c":
-		p.input = nil
+		if p.directAdd {
+			m.mcp = nil
+		} else {
+			p.input = nil
+		}
 	case "enter":
 		text := strings.TrimSpace(p.input.text)
 		if text == "" {
@@ -157,7 +184,11 @@ func (m *model) onMCPParsed(msg mcpParsedMsg) tea.Cmd {
 	}
 	p.busy = false
 	if msg.err != nil || len(msg.draft.Servers) == 0 {
-		p.input = nil
+		if p.directAdd {
+			m.mcp = nil
+		} else {
+			p.input = nil
+		}
 		reason := "no server found"
 		if msg.err != nil {
 			reason = msg.err.Error()
@@ -178,7 +209,11 @@ func (m *model) mcpReviewKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	scope := map[string]string{"y": "user", "l": "local", "p": "project"}[msg.String()]
 	if scope == "" {
 		if k := msg.String(); k == "n" || k == "esc" || k == "ctrl+c" || k == "q" {
-			p.review = nil
+			if p.directAdd {
+				m.mcp = nil
+			} else {
+				p.review = nil
+			}
 		}
 		return nil, true
 	}
@@ -186,7 +221,7 @@ func (m *model) mcpReviewKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	draft := p.review.draft
-	p.review, p.busy = nil, true
+	p.review, p.busy, p.directAdd = nil, true, false
 	return func() tea.Msg {
 		var out mcpInstalledMsg
 		for _, s := range draft.Servers {

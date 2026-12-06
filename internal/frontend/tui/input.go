@@ -368,10 +368,8 @@ func (m *model) send(steer bool) tea.Cmd {
 	if cmd, ok := m.modelSlash(display); ok {
 		return cmd
 	}
-	if display == "/mcp" {
-		m.composer.Reset()
-		m.tr.AddEcho(display)
-		return tea.Batch(m.commit(), m.openMCP())
+	if cmd, ok := m.mcpSlash(display); ok {
+		return cmd
 	}
 	if cmd, ok := m.miscSlash(display); ok {
 		return cmd
