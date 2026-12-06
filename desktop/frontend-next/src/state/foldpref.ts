@@ -1,9 +1,21 @@
-import { createContext, useRef, useSyncExternalStore } from "react";
+import { createContext, useContext, useRef, useSyncExternalStore } from "react";
 import type { Item } from "./session_types";
-import { foldModes, onFoldModesChange, showsThinkingPreview, type Fold, type FoldMode, type FoldModes } from "./prefs";
+import { foldModes, onFoldModesChange, receiptPrefOf, showsThinkingPreview, type Fold, type FoldMode, type FoldModes, type ReceiptPref, type ReceiptState } from "./prefs";
 
 export function useFoldModes(): FoldModes {
   return useSyncExternalStore(onFoldModesChange, foldModes, foldModes);
+}
+
+export const ReceiptPrefContext = createContext<ReceiptPref>(receiptPrefOf());
+
+export function useReceiptState(pref?: ReceiptPref): ReceiptState {
+  const own = useContext(ReceiptPrefContext);
+  const source = pref ?? own;
+  return useSyncExternalStore(source.subscribe, source.state, source.state);
+}
+
+export function useShowsReceipt(pref?: ReceiptPref): boolean {
+  return useReceiptState(pref) === "on";
 }
 
 export function useThinkingPreview(): boolean {

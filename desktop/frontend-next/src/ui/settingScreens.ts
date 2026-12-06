@@ -43,6 +43,7 @@ export const SETTING_SCREEN: Record<string, string> = {
   "ui.show_changed_files": "display:changed-files",
   "ui.feedback_level_notices": "display:feedback-level-notices",
   "ui.fold_turn_work": "display:fold-work",
+  "ui.show_receipt": "session:receipt",
   "agent.turn_narration": "session:turn-narration",
   "auto_archive.enabled": "storage:auto-archive",
   "auto_archive.days": "storage:auto-archive",

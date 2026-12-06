@@ -20,6 +20,7 @@ import { SayCard, type ReplyActions } from "./cards/SayCard";
 import { DeliveryCard } from "./document/DeliveryCard";
 import { deliveriesByReply } from "./document/deliveries";
 import { CompactionCard } from "./cards/CompactionCard";
+import { ReceiptSlot } from "./cards/ReceiptCard";
 import { WorkedLine } from "./cards/WorkedLine";
 import { ReadsCard } from "./cards/ReadsCard";
 import { UserCard } from "./cards/UserCard";
@@ -783,11 +784,11 @@ const Row = memo(function Row({
       return it.ask.questions.some(q => q.surface) ? <SurfaceCard item={it} onAnswer={onAnswer} port={port} /> : it.ask.origin ? <ElicitCard item={it} onAnswer={onAnswer} /> : <AskCard item={it} onAnswer={onAnswer} onEngage={port?.engageQuestion?.bind(port)} refine={port?.refinePrompt?.bind(port)} />;
     case "compaction":
       return <CompactionCard c={it.c} done={it.done} />;
-
     case "remember":
       return <RememberCard m={it.m} forgotten={it.forgotten} onForget={(name) => onForget(it.id, name)} />;
     case "worked":
       return <WorkedLine ms={it.ms} startedAt={it.startedAt} />;
+    case "receipt": return <ReceiptSlot r={it.r} />;
     case "extension":
       return <ExtensionCard ext={it.ext} onInvoke={onExtInvoke} onSubmit={onExtSubmit} />;
     case "notice":

@@ -870,4 +870,5 @@ export const KERNEL: Messages = {
   "kernel.you_do_not_have_access": { zh: "没有访问此文件的权限", en: "You do not have access to this file." },
   "kernel.you_have_not_trusted_this": { zh: "这个工作区还没有被你信任，不能从这里推送", en: "You have not trusted this workspace, so nothing can be pushed from it" },
   "kernel.you_stopped_this_call_what": { zh: "你停止了这条调用，它在外部已经做了什么无法确定", en: "You stopped this call; what it had already done outside the workspace is unknown" },
+  "kernel.receipt_save_failed": { zh: "交付验收卡片的设置未能保存：{detail}", en: "The receipt card setting was not saved: {detail}" },
 };

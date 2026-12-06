@@ -42,6 +42,14 @@ export function saidBy(it: Item): string[] {
       return [it.m.title, it.m.description, it.m.body];
     case "worked":
       return [];
+    case "receipt":
+      return [
+        ...(it.r.changes ?? []).map((c) => c.path),
+        ...(it.r.verifications ?? []).map((v) => v.command),
+        ...(it.r.gaps ?? []).flatMap((g) => [g.kind, g.detail ?? ""]),
+        ...(it.r.unverified ?? []),
+        ...(it.r.risks ?? []),
+      ];
     case "extension":
       return [it.ext.pluginId, it.ext.card?.title ?? "", it.ext.card?.text ?? "", it.ext.card?.markdown ?? "",
         it.ext.notification?.title ?? "", it.ext.notification?.body ?? "", it.ext.status?.label ?? ""];
@@ -80,6 +88,7 @@ export interface FindMode {
   regex?: boolean;
   caseSensitive?: boolean;
   scope?: FindScope;
+  receipts?: boolean;
 }
 
 export type FindScope = "all" | "user" | "reply" | "tool";
@@ -173,6 +182,7 @@ export function search(items: Item[], query: string, mode: FindMode = {}): Hit[]
   const deadline = Date.now() + BUDGET_MS;
   for (let row = 0; row < items.length; row++) {
     if (Date.now() > deadline) break;
+    if (items[row].t === "receipt" && !mode.receipts) continue;
     if (!inScope(items[row], mode.scope)) continue;
     const hay = finder.verbatim ? exactHaystack(items[row]) : haystack(items[row]);
     for (let m = finder.match(hay, 0); m; m = afterMatch(finder, hay, m)) {
