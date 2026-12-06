@@ -45,9 +45,10 @@ type controllerDeps struct {
 	// evaluator is the bounded Goal completion evaluator consulted when the
 	// working model submits no update_goal report. nil fails closed: the goal
 	// pauses instead of defaulting to continue.
-	evaluator goaleval.Evaluator
-	refiner   *promptrefine.Refiner
-	committer CommitDrafter
+	evaluator        goaleval.Evaluator
+	refiner          *promptrefine.Refiner
+	committer        CommitDrafter
+	decisionReporter DecisionReporter
 	// commitMu serialises commits so two confirmations cannot interleave.
 	commitMu sync.Mutex
 	// repos keeps the workspace's repositories until its structure changes.
@@ -169,6 +170,7 @@ func newControllerDeps(opts Options, sink event.Sink, usageTee *goalUsageTee, ru
 		evaluator:           opts.GoalEvaluator,
 		refiner:             opts.PromptRefiner,
 		committer:           opts.CommitMessenger,
+		decisionReporter:    opts.DecisionReporter,
 		goalUsageTee:        usageTee,
 		sink:                sink,
 		policy:              opts.Policy,

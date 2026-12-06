@@ -8,6 +8,12 @@ import (
 	"reasonix/internal/ext/hook"
 )
 
+func (s *Server) registerHookRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /hooks", s.hooks)
+	mux.HandleFunc("POST /hooks", s.saveHooks)
+	mux.HandleFunc("POST /hooks/dry-run", s.dryRunHook)
+}
+
 // hookEntry is one configured rule. Blocking and issues are computed here rather
 // than in the client: whether exit 2 stops the agent is a property of the event,
 // and the client must not have its own opinion about it.
