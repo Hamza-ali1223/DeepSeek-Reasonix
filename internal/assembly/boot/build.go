@@ -599,6 +599,7 @@ func (b *builder) controllerOptions(runner agent.Runner, executor *agent.Agent, 
 		TaskStore:             opts.TaskStore,
 		WorkspaceLease:        b.session.lease,
 		Registry:              t.reg,
+		DecisionReporter:      decisionReporter(t.reg),
 		PluginCtx:             b.ctx,
 		MCPDefaultCallTimeout: specOptions.DefaultCallTimeout,
 		MCPConfigureSpec: func(spec *plugin.Spec) {

@@ -243,3 +243,36 @@ describe("attachment refusals", () => {
     expect(reason(coded("kernel words", "attachment.from_the_future"))).toBe("kernel words");
   });
 });
+
+describe("decision report refusals", () => {
+  it("translates every decision.* code in both languages", () => {
+    for (const code of [
+      "decision.duplicate_field",
+      "decision.failed",
+      "decision.json_depth_limit",
+      "decision.json_invalid",
+      "decision.report_input_limit",
+      "decision.report_output_limit",
+      "decision.request_read_failed",
+      "decision.runtime_changed",
+      "decision.schema_invalid",
+      "decision.snapshot_arguments_invalid",
+      "decision.snapshot_corrupt",
+      "decision.snapshot_expired",
+      "decision.snapshot_not_found",
+      "decision.store_open_failed",
+      "decision.store_read_failed",
+      "decision.store_version_unsupported",
+      "decision.timeout",
+      "decision.unavailable",
+    ]) {
+      localStorage.setItem(STORAGE, "zh"); boot();
+      const chinese = reason(coded("fixture fallback", code));
+      expect(chinese).not.toBe("fixture fallback");
+      localStorage.setItem(STORAGE, "en"); boot();
+      const english = reason(coded("fixture fallback", code));
+      expect(english).not.toBe("fixture fallback");
+      expect(english).not.toBe(chinese);
+    }
+  });
+});

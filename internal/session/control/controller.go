@@ -303,12 +303,11 @@ type Options struct {
 	// SubagentGate is the shared gate every headless-only sub-agent surface
 	// reads; nil disables gating there. The approval-mode setters Update it so
 	// a runtime switch reaches sub-agents, not only the executor's own gate.
-	SubagentGate *SharedHeadlessGate
-	Label        string
-	ModelRef     string
-	Effort       string                // resolved effective provider effort; not a request-scoped override
-	ModelModes   []config.ModelMode    // optional modes the session's model declares
-	ModelEntry   *config.ProviderEntry // the resolved entry the session was built on; nil leaves ModelFace unanswered
+	SubagentGate    *SharedHeadlessGate
+	Label, ModelRef string
+	Effort          string                // resolved effective provider effort; not a request-scoped override
+	ModelModes      []config.ModelMode    // optional modes the session's model declares
+	ModelEntry      *config.ProviderEntry // the resolved entry the session was built on; nil leaves ModelFace unanswered
 	// ProviderFingerprint identifies resolved provider build inputs; empty fails closed.
 	ProviderFingerprint string
 	SystemPrompt        string
@@ -340,6 +339,7 @@ type Options struct {
 	ReadOnlySkillRunner skill.SubagentRunner
 	SkillProfile        skill.ProfileResolver
 	Hooks               *hook.Runner
+	DecisionReporter    DecisionReporter
 	Memory              *memory.Set
 	Cleanup             func()
 	// Balance reads the active provider's optional wallet endpoint; nil or an empty

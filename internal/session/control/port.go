@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"encoding/json"
 	"reasonix/internal/base/workspacefile"
 	"reasonix/internal/state/sessionstore"
 
@@ -567,7 +568,12 @@ type SurfaceHistory interface {
 	ExtensionSurfaces() []event.ExtensionSurfacePayload
 }
 
+type DecisionReports interface {
+	DeliverDecision(context.Context, json.RawMessage) (json.RawMessage, error)
+}
+
 type SessionAPI interface {
+	DecisionReports
 	AgentCompositions
 	ProcessView
 	AgentPresetManagement
@@ -637,6 +643,7 @@ type AgentPresetManagement interface {
 // the full port, so frontend migrations to the interfaces are mechanical and can
 // never silently drift from the implementation.
 var (
+	_ DecisionReports    = (*Controller)(nil)
 	_ EditorAPI          = (*Controller)(nil)
 	_ Lifecycle          = (*Controller)(nil)
 	_ TurnControl        = (*Controller)(nil)
