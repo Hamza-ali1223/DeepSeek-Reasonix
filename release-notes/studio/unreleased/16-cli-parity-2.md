@@ -1,0 +1,2 @@
+- 改进：补齐终端界面第二批 1.x 命令对等——`/mcp add`（支持直接运行或带声明参数）可直接打开带脱敏预览与风险确认的添加向导，底部状态栏在模态面板（`/setup`、`/model`、`/provider`、`/skills`、`/mcp`）打开时显示对应标签，并补充模型目录对象封包解析的单元与端到端测试 (#16)。
+- Improved: completed the second batch of 1.x TUI command parity — `/mcp add` (bare or inline with a declaration) now opens the redacted preview and risk-review wizard directly, the footer displays the active modal panel label (`/setup`, `/model`, `/provider`, `/skills`, `/mcp`), and unit plus in-process kernel E2E tests cover model catalogue object-envelope decoding (#16).
