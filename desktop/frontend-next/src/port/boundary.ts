@@ -385,6 +385,11 @@ export interface SessionRefSettings {
   path: string;
 }
 
+export interface ReceiptSettings {
+  show: boolean;
+  path: string;
+}
+
 export interface ProgressWatchSettings {
   pause: boolean;
   rounds: number;

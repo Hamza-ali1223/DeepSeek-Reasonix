@@ -639,6 +639,7 @@ const SAID: Record<string, string> = {
   "changed_files.save_failed": "kernel.the_file_changes_display_setting",
   "feedback_level_notices.save_failed": "kernel.the_level_notice_setting_was",
   "fold_work.save_failed": "kernel.the_fold_the_work_setting",
+  "receipt.save_failed": "kernel.receipt_save_failed",
   "turn_narration.save_failed": "kernel.the_narration_setting_was_not",
   "web_access.editing_disabled": "kernel.editing_the_web_search_and",
   "web_access.save_failed": "kernel.the_web_search_and_fetch",

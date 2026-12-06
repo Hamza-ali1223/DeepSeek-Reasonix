@@ -691,6 +691,7 @@ export interface WireEvent {
   workspaceLease?: WorkspaceLease;
   streamAttempt?: StreamAttempt;
   completion?: CompletionSummary;
+  receipt?: Receipt;
   graph?: GraphDelta;
   decisionReceipt?: DecisionReceipt;
   err?: string;
@@ -758,4 +759,32 @@ export type TrajectoryAvailability = "complete" | "truncated" | "not_recorded";
 export interface TrajectoryRead {
   availability: TrajectoryAvailability;
   events: WireEvent[];
+}
+
+export interface Receipt {
+  verdict: string;
+  changes?: ReceiptChange[];
+  verifications?: ReceiptVerification[];
+  gaps?: ReceiptGap[];
+  risks?: string[];
+  unverified?: string[];
+  saysSomething?: boolean;
+  severity?: "notice" | "warn";
+}
+
+export interface ReceiptChange {
+  path: string;
+  reviewed: boolean;
+}
+
+export interface ReceiptVerification {
+  command: string;
+  passed: boolean;
+  stale?: boolean;
+  inconclusive?: boolean;
+}
+
+export interface ReceiptGap {
+  kind: string;
+  detail?: string;
 }

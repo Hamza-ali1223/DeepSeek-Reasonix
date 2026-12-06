@@ -928,3 +928,19 @@ it("projects only the host's accepted planner selection into the composer", () =
   expect(reduce(accepted, { kind: "phase", code: "planner.approved", msgIndex: 2, plannerSelection: "choice-1" })).toBe(accepted);
   expect(reduce(accepted, { kind: "phase", code: "planner.executor_starting" }).plannerApprovedSelection).toBe("choice-1");
 });
+
+describe("the turn's verification receipt", () => {
+  const card = { saysSomething: true, verdict: "unproven", severity: "warn" as const, gaps: [{ kind: "unverified_change" }] };
+  const receipts = (s: typeof initialState) => s.items.filter((i) => i.t === "receipt");
+
+  it("closes the turn with the receipt record when the kernel says it has content", () => {
+    const s = reduce(initialState, { kind: "turn_done", receipt: card });
+    expect(receipts(s)).toHaveLength(1);
+    expect(receipts(s)[0]).toMatchObject({ t: "receipt", r: card });
+  });
+
+  it("omits the receipt when saysSomething is false", () => {
+    const s = reduce(initialState, { kind: "turn_done", receipt: { ...card, saysSomething: false } });
+    expect(receipts(s)).toEqual([]);
+  });
+});

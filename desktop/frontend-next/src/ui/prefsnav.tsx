@@ -197,6 +197,7 @@ export const SETTINGS: SettingEntry[] = [
   // Written to the user file only, and read by the running turn at its next round.
   { section: "session", anchor: "ask-timeout", title: "safety.question_wait_time", scope: "machine", apply: "immediate", keywords: ["ask", "跳过", "无人回答", "长任务", "超时", "自动继续"] },
   { section: "session", anchor: "turn-narration", title: "settings.narration_between_tool_calls", scope: "machine", apply: "immediate", keywords: ["叙述", "总结", "小轮", "工具之间", "详细", "简短", "思路", "监控", "narration"] },
+  { section: "session", anchor: "receipt", title: "settings.delivery_receipt_card", scope: "machine", apply: "immediate", keywords: ["回执", "验收", "验证", "未验证", "receipt"] },
   { section: "session", anchor: "progress-watch", title: "panels.long_stretches_without_progress", scope: "machine", apply: "immediate", keywords: ["暂停", "无进展", "空转", "卡住", "循环", "轮次", "token"] },
   { section: "session", anchor: "session-ref", title: "composer.size_of_a_referenced_conversation", scope: "machine", apply: "immediate", keywords: ["引用", "历史会话", "过往会话", "上下文", "长度", "token", "session"] },
   { section: "session", anchor: "subagent-claims", title: "session.sub_agent_write_scope", scope: "machine", apply: "runtime-rebuild", keywords: ["subagent", "子代理", "并发", "write_paths", "乐观", "optimistic", "写锁"] },
@@ -298,7 +299,7 @@ export const PAGE_CARDS: readonly PageCard[] = [
   ["model", "models.services", ["providers", "provider-health"]],
   ["model", "models.uses_and_context", ["model", "context"]],
   ["session", "settings.persona_and_presets", ["persona", "agent-presets"]],
-  ["session", "settings.plans_and_questions", ["plan-approval", "ask-timeout", "turn-narration", "progress-watch"]],
+  ["session", "settings.plans_and_questions", ["plan-approval", "ask-timeout", "turn-narration", "receipt", "progress-watch"]],
   ["planner", "settings.planner_model_summary", ["planner-model"]],
   ["planner", "settings.planner_research_section", ["planner-research-rounds", "planner-tools"]],
   ["planner", "settings.planner_consultations_section", ["planner-consultation", "planner-consultation-limit", "planner-consultation-timeout"]],

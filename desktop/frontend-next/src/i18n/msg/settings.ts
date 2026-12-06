@@ -306,4 +306,7 @@ export const SETTINGS: Messages = {
   "settings.tool_calls_and_thinking_fold": { zh: "默认折叠工具活动和仅含思考的消息；助手正文始终显示", en: "Fold tool activity and thinking-only messages by default; keep assistant text visible" },
   "settings.show_n_files_changed_above_input": { zh: "输入框顶部显示「n 个文件已更改」", en: "Show “n files changed” at the top of the composer" },
   "settings.notice_when_feedback_adopted": { zh: "反馈被采纳、等级提升时提示你", en: "Tell you when feedback is adopted or your level rises" },
+  "settings.delivery_receipt_card": { zh: "交付验收卡片", en: "Delivery receipt card" },
+  "settings.delivery_receipt_card_hint": { zh: "默认不显示；打开后，当前会话和已有会话里的卡片都会出现。终端界面读同一项设置，下次启动时生效", en: "Off by default. Turning it on shows the cards in the current session and in earlier ones. The terminal reads the same setting and picks it up the next time it starts" },
+  "settings.show_delivery_receipt_card": { zh: "显示交付验收卡片", en: "Show the delivery receipt card" },
 };

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MAX, search, stepped, type FindMode, type FindScope, type Hit } from "../state/find";
+import { useShowsReceipt } from "../state/foldpref";
+import type { ReceiptPref } from "../state/prefs";
 import type { Item } from "../state/session";
 
 const NO_HITS: Hit[] = [];
@@ -25,11 +27,12 @@ export interface Finding {
 
 /** The find bar's whole state. pulse is the window asking; only the pane that
  *  has focus answers it, so one chord does not open a bar in every session. */
-export function useFind(items: Item[], pulse: number, active: boolean, onOpen: () => void, togglePulse = 0): Finding {
+export function useFind(items: Item[], pulse: number, active: boolean, onOpen: () => void, togglePulse = 0, pref?: ReceiptPref): Finding {
   const [held, setHeld] = useState<{ q: string; i: number; focus: number; re?: boolean; cs?: boolean; sc?: FindScope } | null>(null);
+  const receipts = useShowsReceipt(pref);
   const hits = useMemo(
-    () => (held ? search(items, held.q, { regex: held.re, caseSensitive: held.cs, scope: held.sc }) : NO_HITS),
-    [items, held],
+    () => (held ? search(items, held.q, { regex: held.re, caseSensitive: held.cs, scope: held.sc, receipts }) : NO_HITS),
+    [items, held, receipts],
   );
   const i = held ? Math.min(held.i, hits.length - 1) : -1;
   const at = i >= 0 ? hits[i] : null;

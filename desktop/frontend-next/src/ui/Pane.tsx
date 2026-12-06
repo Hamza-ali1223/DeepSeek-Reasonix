@@ -74,7 +74,8 @@ import { ConnectNote } from "./ConnectNote";
 import { useStatusPoll } from "./useStatusPoll";
 import { useStatusRefresh } from "./useStatusRefresh";
 import { useCheckpointRefresh } from "./useCheckpointRefresh";
-import { LiveWork, useLiveWork } from "../state/foldpref";
+import { LiveWork, ReceiptPrefContext, useLiveWork } from "../state/foldpref";
+import { loadReceiptPref, receiptPrefOf } from "../state/prefs";
 import { loadChangedFilesPref, useShowsChangedFiles } from "../state/changedfiles";
 import { loadFoldWorkPref, useFoldsTurnWork } from "../state/foldwork";
 import { ChangedFilesPill } from "./ChangedFilesPill";
@@ -382,7 +383,9 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
   });
   useEffect(() => { void loadChangedFilesPref(port); }, [port]);
   useEffect(() => { void loadFoldWorkPref(port); }, [port]);
+  useEffect(() => { void loadReceiptPref(port, !rt.host); }, [port, rt.host]);
   const foldWork = useFoldsTurnWork(port);
+  const receiptPref = receiptPrefOf(port);
   const brought = useBroughtResults(s.items);
   const refreshTree = useCallback((git?: WorkspaceGit) => {
     void port.changes().then(setTree).catch(() => setTree(null));
@@ -447,7 +450,7 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
     onRevise: () => setAskFocus((n) => n + 1),
   });
 
-  const find = useFind(s.items, findPulse, active, useCallback(() => showView("flow"), [showView]), findTogglePulse);
+  const find = useFind(s.items, findPulse, active, useCallback(() => showView("flow"), [showView]), findTogglePulse, receiptPref);
   useHistorySearch(historyPaging, find.open, find.query);
 
   const onRunDetail = useCallback(() => showView("analysis"), [showView]);
@@ -532,6 +535,7 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
       <div className="pviews">
       <div className="worktree-stage-host" ref={setWorktreeTarget} hidden={tab !== "flow" || !worktreePhase}/>
 
+      <ReceiptPrefContext.Provider value={receiptPref}>
       <PaneShown.Provider value={shown}>
       <LiveWork.Provider value={live}>
       <ColdResumeOffer.Provider value={coldOffer}>
@@ -579,6 +583,7 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
       </ColdResumeOffer.Provider>
       </LiveWork.Provider>
       </PaneShown.Provider>
+      </ReceiptPrefContext.Provider>
       {conversationFiles.menuView}
 
       <div className="scroll" data-pane="analysis" hidden={tab !== "analysis"}>

@@ -11,6 +11,7 @@ import { AskTimeout } from "./AskTimeout";
 import { PeersSection } from "./PeersSection";
 import { PlanApproval } from "./PlanApproval";
 import { ProgressWatch } from "./ProgressWatch";
+import { ReceiptSetting } from "./ReceiptSetting";
 import { SectionCard } from "./SectionCard";
 import { SessionRef } from "./SessionRef";
 import { SubagentClaims } from "./SubagentClaims";
@@ -62,6 +63,7 @@ export function AgentSettings({ port, hub, persona, onPersona, onChanged }: Prop
         <PlanApproval port={port} />
         <AskTimeout port={port} />
         <TurnNarrationSetting port={port} />
+        <ReceiptSetting port={port} />
         <ProgressWatch port={port} />
       </SectionCard>
       <SectionCard title={t("settings.collaboration")}>

@@ -152,7 +152,7 @@ export const ACTIONS: UIAction[] = [
   { id: "chrome.changed-files", kind: "kernel-mutation", target: "none", proof: "interaction" },
   { id: "chrome.feedback-level-notices", kind: "kernel-mutation", target: "none", proof: "interaction" },
   { id: "level-up.notice-dismiss", kind: "kernel-mutation", target: "none", proof: "interaction" },
-  { id: "chrome.fold-work", kind: "kernel-mutation", target: "none", proof: "interaction" },
+  { id: "chrome.fold-work", kind: "kernel-mutation", target: "none", proof: "interaction" }, { id: "chrome.receipt", kind: "kernel-mutation", target: "none", proof: "interaction" }, { id: "chrome.receipt-line", kind: "view", target: "none", proof: "interaction" },
   { id: "chrome.turn-narration", kind: "kernel-mutation", target: "none", proof: "interaction" },
   { id: "changes.open", kind: "navigation", target: "none", proof: "interaction" },
   { id: "chrome.keep-awake", kind: "view", target: "none", proof: "interaction" },

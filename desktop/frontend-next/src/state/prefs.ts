@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { AgentPort } from "../port/port";
 
 // Per-machine interface choices. They live in localStorage rather than in the
 // kernel's settings because they govern this screen's presentation and input,
@@ -674,4 +675,91 @@ export function onLiveStreamBudgetChange(fn: () => void): () => void {
     liveStreamBudgetListeners.delete(fn);
     window.removeEventListener("storage", storage);
   };
+}
+
+// Per-port kernel receipt visibility ([ui] show_receipt); starts unknown until answered.
+const LEGACY_RECEIPT_KEY = "rx-turn-receipt";
+
+export type ReceiptState = "unknown" | "on" | "off";
+
+export interface ReceiptPref {
+  state(): ReceiptState;
+  subscribe(fn: () => void): () => void;
+  adopt(state: Exclude<ReceiptState, "unknown">): void;
+}
+
+function createReceiptPref(initial: ReceiptState): ReceiptPref {
+  let state = initial;
+  const listeners = new Set<() => void>();
+  return {
+    state: () => state,
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    adopt: (next) => {
+      if (state === next) return;
+      state = next;
+      listeners.forEach((fn) => fn());
+    },
+  };
+}
+
+const standaloneReceipt = createReceiptPref("off");
+const receiptPerPort = new WeakMap<object, ReceiptPref>();
+
+export function receiptPrefOf(port?: object): ReceiptPref {
+  if (!port) return standaloneReceipt;
+  let pref = receiptPerPort.get(port);
+  if (!pref) {
+    pref = createReceiptPref("unknown");
+    receiptPerPort.set(port, pref);
+  }
+  return pref;
+}
+
+export const showsReceipt = (port?: object): boolean => receiptPrefOf(port).state() === "on";
+
+type ReceiptPort = Pick<AgentPort, "receiptSettings" | "saveReceiptSettings">;
+
+// Carries a legacy local "on" to the local kernel once, then drops the old key.
+export async function loadReceiptPref(port: ReceiptPort, local: boolean): Promise<void> {
+  const pref = receiptPrefOf(port);
+  let legacy: string | null = null;
+  if (local) {
+    try {
+      legacy = localStorage.getItem(LEGACY_RECEIPT_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  try {
+    let state = await port.receiptSettings();
+    if (legacy === "on" && !state.show) state = await port.saveReceiptSettings(true);
+    pref.adopt(state.show ? "on" : "off");
+    if (legacy !== null) {
+      try {
+        localStorage.removeItem(LEGACY_RECEIPT_KEY);
+      } catch {
+        /* retry on next load */
+      }
+    }
+  } catch {
+    pref.adopt("off");
+  }
+}
+
+// Optimistically updates the view and rolls back if the kernel refuses the write.
+export async function saveReceiptPref(port: ReceiptPort, on: boolean): Promise<void> {
+  const pref = receiptPrefOf(port);
+  const before = pref.state() === "on" ? "on" : "off";
+  pref.adopt(on ? "on" : "off");
+  try {
+    pref.adopt((await port.saveReceiptSettings(on)).show ? "on" : "off");
+  } catch (e) {
+    pref.adopt(before);
+    throw e;
+  }
 }
