@@ -22,10 +22,9 @@ import (
 const WriteScopeApprovalTool = "write_scope"
 
 // DeleteScopeApprovalTool is the internal Tool name used when a shell command
-// recursively deletes paths outside the workspace and its granted folders; a
-// folder a write card recorded for the project is one of those folders. It is a
-// fresh human decision that offers only "this command": a folder grant would let
-// the next delete reach all of it.
+// recursively deletes paths outside the workspace and its delete roots; folders
+// recorded only from a write card still raise it. It offers only "this command":
+// a folder grant would let the next delete reach all of it.
 const DeleteScopeApprovalTool = "delete_scope"
 
 // ApproveWriteScope is the card a file tool puts up when a write lands outside
@@ -101,7 +100,7 @@ func (c *Controller) writeScopePersistable(dir string) bool {
 
 func (c *Controller) rememberWriteDir(dir string) RememberResult {
 	store := config.NewProjectGrantStore(config.Roots{}.Home())
-	resolved, err := c.AddWorkspaceRoot(dir)
+	resolved, err := c.addWorkspaceRoot(dir, true)
 	if err != nil {
 		return RememberResult{Rule: dir, Path: store.Path(), Err: err}
 	}

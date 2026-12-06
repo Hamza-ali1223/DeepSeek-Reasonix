@@ -47,6 +47,11 @@ func (c *Controller) WorkspaceRoots() (WorkspaceRoots, error) {
 			out.Extra = append(out.Extra, dir)
 		}
 	}
+	for _, dir := range grant.WriteCardRoots {
+		if filepath.IsAbs(dir) && !slices.Contains(out.Extra, dir) {
+			out.Extra = append(out.Extra, dir)
+		}
+	}
 	return out, nil
 }
 
@@ -76,6 +81,10 @@ func (c *Controller) ReadableExtraRoots() ([]string, error) {
 // resolved path it recorded. The grant lives in the user's home, so a checkout
 // cannot add roots to itself. The caller rebuilds the runtime to apply it.
 func (c *Controller) AddWorkspaceRoot(dir string) (string, error) {
+	return c.addWorkspaceRoot(dir, false)
+}
+
+func (c *Controller) addWorkspaceRoot(dir string, fromWriteCard bool) (string, error) {
 	primary := c.WorkspaceRoot()
 	if primary == "" {
 		return "", fmt.Errorf("%w: no workspace is open", config.ErrProjectGrantsUnavailable)
@@ -89,9 +98,16 @@ func (c *Controller) AddWorkspaceRoot(dir string) (string, error) {
 		return "", err
 	}
 	err = config.NewProjectGrantStore(config.Roots{}.Home()).Update(primary, func(g config.ProjectGrant) (config.ProjectGrant, error) {
+		if fromWriteCard {
+			if !slices.Contains(g.AllowWrite, resolved) && !slices.Contains(g.WriteCardRoots, resolved) {
+				g.WriteCardRoots = append(g.WriteCardRoots, resolved)
+			}
+			return g, nil
+		}
 		if !slices.Contains(g.AllowWrite, resolved) {
 			g.AllowWrite = append(g.AllowWrite, resolved)
 		}
+		g.WriteCardRoots = slices.DeleteFunc(g.WriteCardRoots, func(saved string) bool { return samePath(saved, dir) || samePath(saved, resolved) })
 		return g, nil
 	})
 	return resolved, err
@@ -105,8 +121,10 @@ func (c *Controller) RemoveWorkspaceRoot(dir string) error {
 		return fmt.Errorf("%w: workspace and folder are required", config.ErrProjectGrantsUnavailable)
 	}
 	resolved := resolvedOrSelf(dir)
+	matches := func(saved string) bool { return samePath(saved, dir) || samePath(saved, resolved) }
 	return config.NewProjectGrantStore(config.Roots{}.Home()).Update(primary, func(g config.ProjectGrant) (config.ProjectGrant, error) {
-		g.AllowWrite = slices.DeleteFunc(g.AllowWrite, func(saved string) bool { return samePath(saved, dir) || samePath(saved, resolved) })
+		g.AllowWrite = slices.DeleteFunc(g.AllowWrite, matches)
+		g.WriteCardRoots = slices.DeleteFunc(g.WriteCardRoots, matches)
 		return g, nil
 	})
 }
