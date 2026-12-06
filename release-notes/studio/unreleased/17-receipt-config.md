@@ -1,0 +1,2 @@
+- 新增：将交付验收卡片的显示开关设为内核共享配置（`[ui] show_receipt`，默认关闭）。隐藏时，有未验证项或风险的回合会在对话末尾显示单行提示并可展开，干净回合不额外占位；可在 Studio 的「设置 → 会话」中随时切换，并与终端界面共享同一配置 (#17)。
+- Added: delivery receipt card visibility is now a shared kernel setting (`[ui] show_receipt`, off by default). When hidden, turns with unproven gaps or risks show an expandable single-line hint while clean turns draw nothing extra; toggle it in Studio under Settings → Session and the TUI reads the same setting (#17).
