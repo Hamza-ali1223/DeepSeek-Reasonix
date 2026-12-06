@@ -1,0 +1,2 @@
+- 新增：为决策对比引擎接入按工作区隔离的 SQLite 持久快照存储（支持版本更新溯源与过期/篡改校验），并在会话控制器与 HTTP 端（`POST /decision/deliver`）提供经校核的纯文本决策报告投递与完整双语错误码（#14）。
+- Added: workspace-scoped SQLite snapshot persistence for the decision engine (supporting immutable version updates, expiry, and checksum validation) plus checked plain-text report delivery over the session controller and HTTP (`POST /decision/deliver`) with full bilingual refusal codes (#14).
