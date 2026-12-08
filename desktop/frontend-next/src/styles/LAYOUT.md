@@ -142,6 +142,10 @@ the picker and keyboard navigation.
     settings; the sidebar's quick entries are drawn only while the rail is not.
   - A run of replies from one model is headed once (`data-quiet`); a change of model, or a user message, brings the
     header back.
+  - An assistant reply leads with `OrbitalMark` (`22px`), whose `--orb-*` stops derive from `--accent` via `color-mix()`.
+    Light themes lift foreground stops toward `#ffffff` so dark accents like `#252725` stay legible on the dark tile.
+  - When a reply carries a model ref, `.say-dock` joins `reasonix` (`--raised`) and `.src` (recessed mono) in one framed
+    bar; without a model ref, the dock drops its frame so the brand label sits bare.
 - Only identity is left on the top bar — which project, which session. The goal
   and the measurements moved to the run header.
 - A card the bar opens is a `[role="dialog"]`, and a dialog opts out whole:
@@ -1275,9 +1279,9 @@ A sub-agent row, by the list's own width:
   glow. Its brief highlight changes the image filter; the Studio subtitle uses
   the shared display and title size tokens and the shipped mono face.
 - Sidebar and onboarding use the same 118 by 24 wordmark and stacked Studio
-  subtitle. A -14px margin offsets the asset's transparent left padding; dark
-  surfaces invert the image to white. The empty-session symbol inherits theme
-  colour and stays still across remounts; `RMark` remains the run indicator.
+  subtitle. Dark surfaces invert the image to white. The empty-session
+  `OrbitalMark` (`52px`) reads theme tokens and stays still across remounts;
+  `RMark` remains the run indicator.
 - The subtitle is a tracked, uppercased line: chrome that looks the same in any
   theme. It is a sentence, not a badge.
 - The progress line says only how much of the opening is left; once the sequence
@@ -1699,7 +1703,7 @@ A sub-agent row, by the list's own width:
 
 ## Brand lockup
 
-- The mark at the top of the rail is one row: the wordmark and a compact outlined uppercase badge ("STUDIO" by CSS; the text and the aria label are unchanged), vertically centred on each other, gap 8px.
+- The mark at the top of the rail is one row: a `20px` `OrbitalMark`, the wordmark, and a compact outlined uppercase badge ("STUDIO" by CSS; the text and aria label are unchanged), vertically centred on each other, gap 6px.
 - The badge has a transparent fill, a 1px `--hair` border and `--muted` text, so it reads as a label and not as a notice; its outer size is unchanged.
 - The badge is hidden at 760px and below. The wordmark box is cropped to its drawn width so the badge sits next to the letters, not next to the asset's padding.
 
@@ -1780,3 +1784,48 @@ A sub-agent row, by the list's own width:
   sits outside everything a formula draws, and the gap between blocks is
   unchanged to the eye. Padding on one side only leaves the other flush with
   the clip.
+
+## Transcript scanability and expandable composer
+
+- Activity rows keep their library icons and distinguish read from non-read tools
+  through `.kind[data-cat]` colour alone: read/plan stay `--faint`, while `write`
+  uses `--warn-ink`, `bash` uses `--accent-ink`, `net` uses `--net-ink`, `mcp`
+  and `deleg` use `--label-agent`, and `mem` uses `--ok-ink`.
+- MCP rows inside `.activity-body` tint their server badge `.src` with
+  `--label-agent-wash` and `--label-agent` so external server calls stand apart
+  from local disk steps at a glance.
+- Fenced code blocks use `overflow: clip` on `.code-wrap` instead of `hidden` so
+  the opaque `.code-hd` bar stays sticky at `top: 0` while scrolling long blocks
+  and keeps language, line count, download and copy controls reachable without
+  backdrop blur layers.
+- Expanded thinking (`.think .tk`) draws a 2px left guide rail aligned with
+  `.activity-body` (accent-tinted while `data-live`) and masks the top edge of
+  the live 6-line window so streaming thoughts fade instead of hard-clipping.
+- The composer places its expand/collapse button (`.compose-expand`) inside
+  `.fmain` at `inset-inline-end: 12px`, reserving `padding-inline-end: 32px` on
+  the textarea and mirror so upper strips never collide; expanded height scales
+  by `var(--zoom, 1)` and resets on send or session switch.
+- Focusing `.compose` uses `--focus` at rest while `@layer design` preserves the
+  status borders for running (`--net`), halted (`--accent`), and file-drop
+  intake (`--accent`, `--halo`, `--ok`).
+- Expanded tool diffs (`.flow .tool-disclosure .dif`) follow `--prose-code-fs` /
+  `--prose-code-lh` with clear `+`/`-` washes and a 2px edge bar, rendered
+  exclusively through `DiffView`.
+
+## Living orbital lens, surgical context tray, and cockpit shortcuts
+
+- `OrbitalMark` accepts a live `data-state` (`thinking`, `write`, `bash`, `mcp`,
+  `waiting`) passed only to the active reply row: it reuses shared `m-spin` and
+  `m-pulse`, overrides inherited `:root` `--orb-*` stops cleanly in every theme,
+  pauses in `.pane[data-off]`, and stops on reduced motion or reduced effects.
+- The composer context tray (`.shots`) keeps horizontal scroll containment and
+  renders quote chips with kernel-owned localized `chipName` labels, inline pin
+  and remove buttons, a single-line preview, and a body-portaled popover clamped
+  by `beside` + `pinToViewport`; pinned-only trays never submit an empty prompt.
+- Selecting text in settled replies, thinking blocks, tool outputs, or diffs
+  raises `.sel-tools` via `useSelectionBar` with Quote (`Ctrl L`) and Copy
+  (`Ctrl C`) chips; `Ctrl+L` stages the selection using structured DOM metadata,
+  ignoring streaming replies, user bubbles, open dialogs, and other inputs.
+- `KeysSheet` exports one localized shortcut catalog shared by Settings and the
+  `App`-level native `<dialog>` toggled by `Ctrl+/`; `Ctrl+Shift+X` toggles
+  composer expansion, while `Rail` continues to own `Ctrl/⌘ + ↑/↓` turn stepping.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { effectsMode, onEffectsChange, type EffectsMode } from "../state/prefs";
+import { effectsMode, onEffectsChange, onReadingRhythmChange, readingRhythm, type EffectsMode } from "../state/prefs";
 import { adopt as adoptLang } from "../i18n";
 import type { Appearance as Look, ThemePack } from "../port/port";
 import type { HubPort, RuntimeView } from "../port/hub";
@@ -45,6 +45,7 @@ export function usePaint(hub: HubPort, runtimes: RuntimeView[], running: boolean
   // 空串是「跟随语言」：中文界面本来就该比西文粗一档，样式表按 :lang 给默认。
   const [weight, setWeight] = useState(() => localStorage.getItem("rx-weight") ?? "");
   const effects = useSyncExternalStore(onEffectsChange, effectsMode);
+  const rhythm = useSyncExternalStore(onReadingRhythmChange, readingRhythm);
   const [pack, setPack] = useState<ThemePack | null>(null);
   const [look, setLook] = useState<Look>({});
 
@@ -152,6 +153,11 @@ export function usePaint(hub: HubPort, runtimes: RuntimeView[], running: boolean
     if (effects === "reduced") document.documentElement.dataset.effects = effects;
     else delete document.documentElement.dataset.effects;
   }, [effects]);
+
+  useEffect(() => {
+    if (rhythm === "compact" || rhythm === "relaxed") document.documentElement.dataset.rhythm = rhythm;
+    else delete document.documentElement.dataset.rhythm;
+  }, [rhythm]);
 
   return { theme, setTheme, scheme, contrast, setContrast, weight, setWeight, effects, look, onLook, pack, reloadThemes };
 }

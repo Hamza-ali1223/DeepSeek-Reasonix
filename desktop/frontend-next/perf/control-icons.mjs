@@ -105,7 +105,7 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${base}?pref=zh&ws=2&sess=6&turns=2`, { waitUntil: "networkidle" });
     const label = `${colorScheme}/${width}/library`;
-    const toolIcons = page.locator(".sym svg");
+    const toolIcons = page.locator(".sym:not([data-brand]) svg");
     assert.ok(await toolIcons.count() > 0, `${label}: transcript icons exist`);
     assert.ok(await toolIcons.evaluateAll((icons) => icons.every((icon) => icon.classList.contains("lucide"))), `${label}: tool cards use library icons`);
     await page.locator('.model-picker').click();

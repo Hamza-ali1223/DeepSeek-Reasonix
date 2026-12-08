@@ -17,6 +17,7 @@ import { revealNested } from "./cards/nestreveal";
 import { SurfaceCard, surfaceTool } from "./surface/SurfaceCard";
 import { ElicitCard } from "./cards/ElicitCard";
 import { SayCard, type ReplyActions } from "./cards/SayCard";
+import type { OrbitalLive, OrbitalState } from "./orbitalLive";
 import { DeliveryCard } from "./document/DeliveryCard";
 import { deliveriesByReply } from "./document/deliveries";
 import { CompactionCard } from "./cards/CompactionCard";
@@ -88,6 +89,7 @@ interface Props {
   onSuggest?: (text: string) => void;
   foldWork?: boolean;
   turnRunning?: boolean;
+  orbital?: OrbitalLive;
   scope?: string;
   checkpoints: Map<string, Checkpoint>;
   onPrepareRewind: (turn: number, scope: RewindScope) => Promise<RewindPlan>;
@@ -104,7 +106,7 @@ interface Props {
   brought?: { ids: string[]; bring: (id: string) => void; dismiss: (id: string) => void };
 }
 
-export function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = {}, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, turnRunning = false, scope = "" }: Props) {
+export function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = {}, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, turnRunning = false, orbital, scope = "" }: Props) {
   // A block the selection touches must not leave the DOM. Unmounting the node a
   // selection is anchored to makes the browser remap that selection onto
   // whatever is still mounted — which reads as "I selected up there and the
@@ -505,10 +507,11 @@ export function Transcript({ items: every, port, historyPaging, entering, onEnte
             keep={held.get(i)}
             foldWork={foldWork}
             tail={turnRunning && i === blocks.length - 1}
+            orbital={i === blocks.length - 1 ? orbital : undefined}
             {...rowProps}
           />
         ))}
-        {live && <Row it={live} {...rowProps} cp={checkpoints.get(live.id)} />}
+        {live && <Row it={live} {...rowProps} cp={checkpoints.get(live.id)} orbState={orbital && orbital.state !== "idle" ? orbital.state : "thinking"} />}
         {every.filter((it) => it.t === "user" && it.pending && it.queued === "steer").map((it) => <Row key={it.id} it={it} {...rowProps} />)}
         {brought && <BroughtResults items={items} ids={brought.ids} onDismiss={brought.dismiss} takeovers={takeovers} onExtInvoke={onExtInvoke} onPrepareFileRevert={onPrepareFileRevert} onCommitFileRevert={onCommitFileRevert} />}
         {waiting.ttftSince && <Await since={waiting.ttftSince} retry={waiting.retry} />}
@@ -531,20 +534,17 @@ const Block = memo(function Block({
   keep,
   foldWork,
   tail,
+  orbital,
   ...rowProps
 }: {
   items: Item[];
   checkpoints: Map<string, Checkpoint>;
   watch: (el: Element, cb: (near: boolean) => void) => () => void;
   eager: boolean;
-  // The selection reaches into this block, so it stays in the DOM however far
-  // off-screen it scrolls: whole when a selection end is inside it, as plain
-  // text when the selection only passes through.
   keep: Held | undefined;
-  // Whether a settled turn's work is folded under one line (the kernel's [ui] fold_turn_work).
   foldWork: boolean;
-  // This block holds the end of a turn that is still being worked on, which stays open.
   tail: boolean;
+  orbital?: OrbitalLive;
 } & RowHandlers) {
   const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(eager);
@@ -585,6 +585,7 @@ const Block = memo(function Block({
           it={row.item}
           {...rowProps}
           cp={checkpoints.get(row.item.id)}
+          orbState={orbital?.activeSayId === row.item.id ? orbital.state : undefined}
           settled={!row.activity?.some((item) => item.t === "tool" && item.running)}
           afterAnswer={row.activity || deliveries.has(row.item.id) ? <>{delivery(row.item.id)}{row.activity && <WorkLanes items={row.activity} port={rowProps.port} draw={(work) => <ActivityGroup items={work} checkpoints={checkpoints} opened={opened} onOpened={setOpened} {...rowProps} />} />}</> : undefined}
         />
@@ -713,8 +714,9 @@ const Row = memo(function Row({
   onCommitFileRevert,
   afterAnswer,
   settled,
+  orbState,
   activity = false,
-}: RowHandlers & { it: Item; cp?: Checkpoint; afterAnswer?: ReactNode; settled?: boolean; activity?: boolean }) {
+}: RowHandlers & { it: Item; cp?: Checkpoint; afterAnswer?: ReactNode; settled?: boolean; orbState?: OrbitalState; activity?: boolean }) {
   // Read once, for the life of this element. The projection spends the debt as
   // soon as this is drawn, and a card whose answer is still streaming would
   // otherwise lose the attribute mid-animation and have it cut short. A block
@@ -743,7 +745,7 @@ const Row = memo(function Row({
       // model. Gating the card on text meant all of it stayed invisible and
       // then landed at once. An empty card is still not a message, so a turn
       // that produced neither draws nothing.
-      return drawn(it) || afterAnswer ? <SayCard item={it} afterAnswer={afterAnswer} settled={settled} reply={reply} quiet={echoes.has(it.id)} /> : null;
+      return drawn(it) || afterAnswer ? <SayCard item={it} afterAnswer={afterAnswer} settled={settled} reply={reply} quiet={echoes.has(it.id)} orbState={orbState} /> : null;
     case "tool":
       // The ask tool also raises ask_request, which carries the id /answer
       // needs. Drawing the tool call too put two copies of the same question on
@@ -774,25 +776,17 @@ const Row = memo(function Row({
           </Boundary>
         ) : card;
       })();
-    case "reads":
-      return <ReadsCard tools={it.tools} />;
-    case "guardian":
-      return <GuardianCard g={it.g} />;
-    case "approval":
-      return <><ApprovalCard item={it} onApprove={onApprove} onFullAccess={onFullAccess} onPlan={onPlan} />{afterAnswer}</>;
+    case "reads": return <ReadsCard tools={it.tools} />;
+    case "guardian": return <GuardianCard g={it.g} />;
+    case "approval": return <><ApprovalCard item={it} onApprove={onApprove} onFullAccess={onFullAccess} onPlan={onPlan} />{afterAnswer}</>;
     case "ask":
       return it.ask.questions.some(q => q.surface) ? <SurfaceCard item={it} onAnswer={onAnswer} port={port} /> : it.ask.origin ? <ElicitCard item={it} onAnswer={onAnswer} /> : <AskCard item={it} onAnswer={onAnswer} onEngage={port?.engageQuestion?.bind(port)} refine={port?.refinePrompt?.bind(port)} />;
-    case "compaction":
-      return <CompactionCard c={it.c} done={it.done} />;
-    case "remember":
-      return <RememberCard m={it.m} forgotten={it.forgotten} onForget={(name) => onForget(it.id, name)} />;
-    case "worked":
-      return <WorkedLine ms={it.ms} startedAt={it.startedAt} />;
+    case "compaction": return <CompactionCard c={it.c} done={it.done} />;
+    case "remember": return <RememberCard m={it.m} forgotten={it.forgotten} onForget={(name) => onForget(it.id, name)} />;
+    case "worked": return <WorkedLine ms={it.ms} startedAt={it.startedAt} />;
     case "receipt": return <ReceiptSlot r={it.r} />;
-    case "extension":
-      return <ExtensionCard ext={it.ext} onInvoke={onExtInvoke} onSubmit={onExtSubmit} />;
-    case "notice":
-      return <NoticeCard item={it} onSettings={onSettings} />;
+    case "extension": return <ExtensionCard ext={it.ext} onInvoke={onExtInvoke} onSubmit={onExtSubmit} />;
+    case "notice": return <NoticeCard item={it} onSettings={onSettings} />;
   }
       })()}
     </div>

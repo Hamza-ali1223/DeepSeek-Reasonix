@@ -1,9 +1,12 @@
+import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { chord } from "./keys";
 import { Group } from "./Group";
+import { StudioIcon } from "./StudioIcon";
 
 /** One row: the chord as this platform writes it, and what it does. */
-const KEYS: Array<[string, string]> = [
+export const KEYS: Array<[string, string]> = [
   [chord("F"), "settings.find_in_the_conversation"],
   [chord("K"), "settings.search_conversations"],
   [chord("B"), "session.collapse_sidebar"],
@@ -11,6 +14,9 @@ const KEYS: Array<[string, string]> = [
   [chord("2"), "session.show_run_analysis"],
   [chord("3"), "session.show_workbench"],
   [chord("`"), "terminal.open"],
+  [chord("L"), "settings.stage_selection_to_context"],
+  [chord("Shift+X"), "settings.expand_or_collapse_composer"],
+  [chord("/"), "settings.show_keyboard_shortcuts"],
   [`${chord("↑")} / ${chord("↓")}`, "settings.move_between_your_questions"],
   [chord("Shift+E"), "composer.refine_prompt"],
   [chord("Shift+F"), "settings.workbench_full_screen"],
@@ -40,5 +46,59 @@ export function KeysSheet() {
         </div>
       ))}
     </Group>
+  );
+}
+
+/** Quick modal presentation of the canonical `KEYS` catalog, opened by Ctrl+/. */
+export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const el = dialog.current;
+    if (el && typeof el.showModal === "function" && !el.open) el.showModal();
+    closeBtn.current?.focus();
+    return () => {
+      if (el?.open && typeof el.close === "function") el.close();
+      previous?.focus?.();
+    };
+  }, []);
+
+  return createPortal(
+    <dialog
+      ref={dialog}
+      className="shortcut-sheet"
+      aria-labelledby="shortcut-sheet-title"
+      data-action-cancel="layer.dismiss"
+      onCancel={(ev) => { ev.preventDefault(); onClose(); }}
+      data-action-keydown="layer.dismiss"
+      onKeyDown={(ev) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); onClose(); } }}
+      data-action-click="layer.dismiss"
+      onClick={(ev) => { if (ev.target === dialog.current) onClose(); }}
+    >
+      <div className="shortcut-hd">
+        <h2 id="shortcut-sheet-title">{t("settings.keyboard_shortcuts")}</h2>
+        <button
+          ref={closeBtn}
+          type="button"
+          className="shortcut-close"
+          data-action="layer.dismiss"
+          aria-label={t("common.close")}
+          onClick={onClose}
+        >
+          <StudioIcon name="close" />
+        </button>
+      </div>
+      <ul className="shortcut-list">
+        {KEYS.map(([keys, what]) => (
+          <li className="shortcut-row" key={keys + what}>
+            <span>{t(what)}</span>
+            <kbd>{keys}</kbd>
+          </li>
+        ))}
+      </ul>
+    </dialog>,
+    document.body,
   );
 }

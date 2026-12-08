@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { liveGraceMinutes, LIVE_GRACE_CHOICES, onLiveGraceChange, onOpenSessionLimitChange, openSessionLimit, runningMessageIntent, setLiveGraceMinutes, setOpenSessionLimit, setRunningMessageIntent, onPlanProgressChange, setShowsPlanProgress, showsPlanProgress } from "./prefs";
+import { liveGraceMinutes, LIVE_GRACE_CHOICES, onLiveGraceChange, onOpenSessionLimitChange, onReadingRhythmChange, openSessionLimit, readingRhythm, runningMessageIntent, setLiveGraceMinutes, setOpenSessionLimit, setReadingRhythm, setRunningMessageIntent, onPlanProgressChange, setShowsPlanProgress, showsPlanProgress } from "./prefs";
 
 beforeEach(() => localStorage.clear());
-afterEach(() => { vi.restoreAllMocks(); setRunningMessageIntent("steer"); localStorage.clear(); });
+afterEach(() => { vi.restoreAllMocks(); setRunningMessageIntent("steer"); setReadingRhythm("comfortable"); localStorage.clear(); });
 
 describe("default intent for messages sent during a run", () => {
   it("defaults to steering and reads only the offered follow-up choice", () => {
@@ -128,5 +128,39 @@ describe("how many sessions stay open as tabs", () => {
     stop();
     setOpenSessionLimit(4);
     expect(heard).toBe(1);
+  });
+});
+
+describe("transcript reading rhythm preference", () => {
+  it("defaults to comfortable, persists valid choices, and rejects unknown values", () => {
+    expect(readingRhythm()).toBe("comfortable");
+    for (const bad of ["", "dense", "airy", "123"]) {
+      localStorage.setItem("rx-reading-rhythm", bad);
+      expect(readingRhythm()).toBe("comfortable");
+    }
+    setReadingRhythm("compact");
+    expect(readingRhythm()).toBe("compact");
+    expect(localStorage.getItem("rx-reading-rhythm")).toBe("compact");
+    setReadingRhythm("relaxed");
+    expect(readingRhythm()).toBe("relaxed");
+  });
+
+  it("notifies subscribers and holds the choice in memory when storage throws", () => {
+    const heard = vi.fn();
+    const stop = onReadingRhythmChange(heard);
+    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    try {
+      setReadingRhythm("compact");
+      expect(readingRhythm()).toBe("compact");
+      expect(heard).toHaveBeenCalledTimes(1);
+      stop();
+      setReadingRhythm("relaxed");
+      expect(readingRhythm()).toBe("relaxed");
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      set.mockRestore();
+      get.mockRestore();
+    }
   });
 });

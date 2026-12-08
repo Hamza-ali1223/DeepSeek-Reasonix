@@ -1,11 +1,11 @@
-import { createElement, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { useFolded } from "./usefold";
 import { StopButton } from "./StopButton";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
-import { keepPasteAsFile, PasteKeep, type PasteChip } from "./pastekeep";
+import { keepPasteAsFile, type PasteChip } from "./pastekeep";
 import type { AgentPort, ChipCall, SessionStatus, WorkMode, WorkspaceGit, WorkspaceInfo } from "../port/port";
 import { Picker } from "./Menu";
 import { ComposerWorkModePicker } from "./ComposerWorkModePicker";
@@ -30,7 +30,6 @@ import { onComposerHintChange, showsComposerHint, useRunningMessageIntent, useSe
 import { runningSendIntent, sendAria, sendHint, sendsOnKey } from "./sendkey";
 import { countLines, pasteIsLong, planTone, planVerb } from "./intake";
 import { nameOf, previewURL } from "./chipfile";
-import { fileAppearance } from "./document/FileTypeIcon";
 import { useIntake } from "./useIntake";
 import type { Dropped } from "./filedrop";
 import type { Quote } from "./cards/SayCard";
@@ -41,9 +40,11 @@ import { useModelFilter, writeModelFilter } from "../state/modelfilter";
 import { useDraft } from "./useDraft";
 import type { Submitted } from "./usesubmit";
 import { touchKeyboard } from "./touchKeyboard";
-import { ImagePreview } from "./ImagePreview";
 import { SideAskButton } from "./SideAskButton";
+import { ComposerTray } from "./ComposerTray";
 import { chipId, chipName, isPicture, quoteBlock, releaseChip, type Chip } from "./composerChips";
+import { ariaChord, chord, pressedChord, typingElsewhere } from "./keys";
+import { listenAction } from "./listen";
 
 interface Props {
   worktreeTarget?: HTMLElement | null;
@@ -88,9 +89,11 @@ interface Props {
   pulse?: number;
   draftKey?: string;
   plannerApprovedSelection?: string;
+  onJumpToTurn?: (turn: number) => void;
+  shortcutsActive?: boolean;
 }
 
-export function Composer({ port, status, running, queued = false, quote, restore, inject, focus, onSubmit, onChanged, onError, onSettings = () => {}, side = false, onSide, sidePanel, queueStrip, changeCount = 0, countElsewhere = false, git = null, workspace = null, onTreeChanged, pulse = 0, draftKey = "", plannerApprovedSelection, fresh = false, worktreeTarget, onWorktreePhase }: Props) {
+export function Composer({ port, status, running, queued = false, quote, restore, inject, focus, onSubmit, onChanged, onError, onSettings = () => {}, side = false, onSide, sidePanel, queueStrip, changeCount = 0, countElsewhere = false, git = null, workspace = null, onTreeChanged, pulse = 0, draftKey = "", plannerApprovedSelection, fresh = false, worktreeTarget, onWorktreePhase, onJumpToTurn, shortcutsActive = false }: Props) {
   const touch = touchKeyboard();
   const providerOrder = useProviderOrder();
   const modelGroups = useModelFilter();
@@ -122,6 +125,27 @@ export function Composer({ port, status, running, queued = false, quote, restore
   const [stopping, setStopping] = useState(false);
   const phone = useFolded("phone");
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const prevDraft = useRef(draftKey);
+  useEffect(() => {
+    const prev = prevDraft.current;
+    if (prev === draftKey) return;
+    prevDraft.current = draftKey;
+    if (!prev) return;
+    setExpanded(false);
+    setShots((cur) => { cur.forEach(releaseChip); return []; });
+  }, [draftKey]);
+  useEffect(() => {
+    if (!shortcutsActive) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || !pressedChord(e, "x", true)) return;
+      if (typingElsewhere(e.target) || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      setExpanded((v) => !v);
+      box.current?.focus();
+    };
+    return listenAction(window, "keydown", { action: "composer.expand", listener: onKey as EventListener });
+  }, [shortcutsActive]);
   const submittingRef = useRef(false);
   const stoppingRef = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -164,7 +188,7 @@ export function Composer({ port, status, running, queued = false, quote, restore
     if (!quote?.n) return;
     setShots((prev) => [
       ...prev,
-      { k: "quote", id: chipId(), body: quote.text, turn: quote.turn, source: quote.source, lines: countLines(quote.text) },
+      { k: "quote", id: chipId(), body: quote.text, turn: quote.turn, source: quote.source, sourceKind: quote.sourceKind, lines: countLines(quote.text) },
     ]);
     queueMicrotask(() => box.current?.focus());
   }, [quote?.n]);
@@ -251,12 +275,13 @@ export function Composer({ port, status, running, queued = false, quote, restore
   const send = () => {
     if (submittingRef.current || shots.some((c) => c.k === "attachment" && c.state !== "ready")) return;
     const v = text.trim();
-    if (!v && shots.length === 0) return;
+    const hasFresh = Boolean(v) || shots.some((c) => c.k !== "quote" || !c.pinned);
+    if (!hasFresh) return;
     const refs = shots.flatMap((c) => (c.k === "attachment" && c.a ? [c.a.ref] : c.k === "session" ? ["@session:" + c.session] : []));
     const pastes = shots.flatMap((c) => (c.k === "paste" ? [c.saved ? c.saved.pointer.trim() : c.body] : []));
     // A quote is what the question is about, so it leads; a held-back paste is
     // the material the answer needs and follows what was typed.
-    const quotes = shots.flatMap((c) => (c.k === "quote" ? [quoteBlock(c)] : []));
+    const quotes = shots.flatMap((c) => (c.k === "quote" && c.body.trim() ? [quoteBlock(c)] : []));
     const compose = (t: string) => [...quotes, [...refs, t.trim()].filter(Boolean).join(" "), ...pastes].filter(Boolean).join("\n\n");
     const line = compose(v);
     const call = chips.call(compose);
@@ -267,14 +292,18 @@ export function Composer({ port, status, running, queued = false, quote, restore
       pending.current = select ? [0, draft.text.length] : draft.caret;
       type(draft.text, draft.caret);
       chips.restore(draft.chips);
-      setShots((current) => [...draft.shots, ...current]);
+      setShots((current) => {
+        const ids = new Set(draft.shots.map((x) => x.id));
+        return [...draft.shots, ...current.filter((x) => !ids.has(x.id))];
+      });
       if (!worktree.selection && !worktree.stage) queueMicrotask(() => box.current?.focus());
     };
     beginSubmit(text);
     submittingRef.current = true;
     setSubmitting(true);
     type("", 0);
-    setShots([]);
+    setShots((prev) => prev.filter((c) => c.k === "quote" && c.pinned));
+    setExpanded(false);
     void (async () => {
       try {
         if (worktree.selection || worktree.stage) {
@@ -432,7 +461,7 @@ export function Composer({ port, status, running, queued = false, quote, restore
 
   const adding = shots.some((c) => c.k === "attachment" && c.state === "adding");
   const failed = shots.some((c) => c.k === "attachment" && c.state === "failed");
-  const hasDraft = text.trim().length > 0 || shots.some((c) => c.k !== "attachment" || c.state === "ready");
+  const hasDraft = text.trim().length > 0 || shots.some((c) => (c.k === "attachment" ? c.state === "ready" : c.k !== "quote" || !c.pinned));
   const lines = countLines(text);
   const showCount = text.length >= 240 || lines > 3;
   const sendDisabled = submitting || stopping || adding || failed || !hasDraft || !!worktree.stage;
@@ -477,83 +506,19 @@ export function Composer({ port, status, running, queued = false, quote, restore
         </p>
       )}
       {refine.card}
-      {shots.length > 0 && (
-        <ul className="shots">
-          {shots.map((c, i) => (
-            <li
-              className="shot"
-              key={c.id}
-              data-state={c.k === "attachment" ? c.state : undefined}
-              style={{ "--i": i } as React.CSSProperties}
-            >
-              {c.k === "attachment" ? (
-                <>
-                  {isPicture(c) ? (
-                    <ImagePreview src={c.url} name={c.name}
-                      className="thumb"
-                    >
-                      <span aria-hidden="true" style={c.url ? { backgroundImage: `url(${c.url})` } : undefined} />
-                    </ImagePreview>
-                  ) : (
-                    <span className="glyph" aria-hidden="true">{createElement(fileAppearance(c.a?.path ?? c.name).icon, { size: 20, strokeWidth: 1.8 })}</span>
-                  )}
-                  <span className="meta">
-                    <span className="nm" title={c.a?.path ?? c.name}>{c.name}</span>
-                    {c.state === "adding" && <span className="sz live">{t("composer.adding")}</span>}
-                    {c.state === "ready" && <span className="sz">{isPicture(c) ? t("composer.image") : t("common.files")}</span>}
-                    {c.state === "failed" && c.error && <span className="why" title={c.error}>{c.error}</span>}
-                    {c.state === "failed" && (
-        <button
-                        className="retry"
-                        data-action="session.attach"
-                        onClick={() => {
-                          if (!c.blob) return;
-                          setShots((prev) => prev.map((x) => (x === c ? { ...c, state: "adding", error: "" } : x)));
-                          upload(c.id, c.blob);
-                        }}
-                      >
-                        {t("composer.could_not_add_retry")}
-                      </button>
-                    )}
-                  </span>
-                </>
-              ) : c.k === "session" ? (
-                <>
-                  <span className="glyph" aria-hidden="true"><StudioIcon name="history" /></span>
-                  <span className="meta">
-                    <span className="nm" title={c.title}>{c.title}</span>
-                    <span className="sz">{t("composer.past_conversation_read_only_reference")}</span>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="glyph" aria-hidden="true"><StudioIcon name={c.k === "quote" ? "quote" : "file"} /></span>
-                  <span className="meta">
-                    <span className="nm" title={c.body}>{chipName(c)}</span>
-                    <button
-                      className="undo"
-                      onClick={() => {
-                        discard(c);
-                        insert(c.k === "quote" ? quoteBlock(c) : c.body);
-                      }}
-                    >
-                      {t("composer.n_lines_put_it_back", { n: c.lines })}
-                    </button>
-                    {c.k === "paste" && <PasteKeep chip={c} onKeep={keepPaste} />}
-                  </span>
-                </>
-              )}
-              <button
-                className="x"
-                aria-label={t("common.remove_name", { name: chipName(c) })}
-                onClick={() => discard(c)}
-              >
-                <StudioIcon name="close" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ComposerTray
+        shots={shots}
+        onDiscard={discard}
+        onRetry={(c) => {
+          if (!c.blob) return;
+          setShots((prev) => prev.map((x) => (x === c ? { ...x, state: "adding", error: "" } : x)));
+          upload(c.id, c.blob);
+        }}
+        onInsert={insert}
+        onKeepPaste={keepPaste}
+        onUpdateQuote={(id, patch) => setShots((prev) => prev.map((x) => (x.k === "quote" && x.id === id ? { ...x, ...patch } : x)))}
+        onJumpToTurn={onJumpToTurn}
+      />
       {/* A warning cannot be the last horizontally scrolling attachment: that
           is exactly where it disappears when there are enough files to matter. */}
       {warnPictures && (
@@ -566,7 +531,7 @@ export function Composer({ port, status, running, queued = false, quote, restore
       {/* The prompt glyph sits beside the box rather than in it, so it cannot be
           dragged into a selection of what was typed. */}
       {queueStrip}
-      <div className="fmain">
+      <div className="fmain" data-expanded={expanded ? "" : undefined}>
         <span className="prompt" aria-hidden="true">
           <StudioIcon name="chevron" />
         </span>
@@ -659,6 +624,18 @@ export function Composer({ port, status, running, queued = false, quote, restore
           }}
         />
         <ChipMirror box={box} text={text} chips={chips.list} />
+        <button
+          type="button"
+          className="compose-expand"
+          data-action="composer.expand"
+          aria-expanded={expanded}
+          aria-label={t(expanded ? "composer.collapse_input" : "composer.expand_input")}
+          aria-keyshortcuts={ariaChord("Shift+X")}
+          title={`${t(expanded ? "composer.collapse_input" : "composer.expand_input")} (${chord("Shift+X")})`}
+          onClick={() => { setExpanded((v) => !v); box.current?.focus(); }}
+        >
+          <StudioIcon name={expanded ? "collapseAll" : "expand"} />
+        </button>
       </div>
       <div className="composeguide" id={guide}>
         <span className="composecaps" aria-hidden="true">

@@ -47,6 +47,8 @@ export interface PaneProps {
   // Off-screen panes stay mounted — their stream, transcript and scroll
   // position are exactly what a tab switch must not throw away.
   visible: boolean;
+  // True while a full-window sheet or modal (Settings, Feedback, shortcuts) covers this pane.
+  covered?: boolean;
   onSessionChanged: () => void;
   onTurnDone?: (id: string) => void;
   // Bumped when something outside this pane changed a setting that belongs to

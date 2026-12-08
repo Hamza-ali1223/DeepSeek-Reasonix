@@ -290,6 +290,7 @@ export const SETTINGS: Messages = {
 
   "settings.frosted_glass_glow_effects": { zh: "毛玻璃、光晕等视觉效果", en: "Frosted glass, glow and other effects" },
 
+  "settings.spacing_and_rhythm_of_replies": { zh: "回复的段落、列表与代码间距", en: "Spacing and rhythm of replies" },
   "settings.weight_of_text": { zh: "文字粗细", en: "Weight of text" },
   "settings.contrast_between_text_and_background": { zh: "文字和底色的对比", en: "Contrast between text and background" },
 
@@ -309,4 +310,7 @@ export const SETTINGS: Messages = {
   "settings.delivery_receipt_card": { zh: "交付验收卡片", en: "Delivery receipt card" },
   "settings.delivery_receipt_card_hint": { zh: "默认不显示；打开后，当前会话和已有会话里的卡片都会出现。终端界面读同一项设置，下次启动时生效", en: "Off by default. Turning it on shows the cards in the current session and in earlier ones. The terminal reads the same setting and picks it up the next time it starts" },
   "settings.show_delivery_receipt_card": { zh: "显示交付验收卡片", en: "Show the delivery receipt card" },
+  "settings.stage_selection_to_context": { zh: "将选中内容加入上下文托盘", en: "Stage selected text to the context tray" },
+  "settings.expand_or_collapse_composer": { zh: "展开或收起输入框", en: "Expand or collapse the input box" },
+  "settings.show_keyboard_shortcuts": { zh: "显示快捷键一览", en: "Show keyboard shortcuts" },
 };

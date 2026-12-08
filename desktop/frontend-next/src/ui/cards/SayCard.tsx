@@ -4,7 +4,8 @@ import { useThinkingPreview, useStartsOpen, useFoldModes } from "../../state/fol
 import { StudioIcon } from "../StudioIcon";
 import { t } from "../../i18n";
 import { count, decimals } from "../../i18n/format";
-import { Sym } from "../Sym";
+import { OrbitalMark } from "../RMark";
+import type { OrbitalState } from "../orbitalLive";
 import type { Item } from "../../state/session";
 import { thoughtStartedAt } from "../../state/say";
 import { useThoughtFold } from "../thoughtfold";
@@ -19,6 +20,7 @@ import { useDismiss } from "../dismiss";
 import { pinToViewport } from "../place";
 import { copySelection, SelectionBar } from "../SelectionBar";
 import { useSelectionBar } from "../useSelectionBar";
+import { ariaChord, chord } from "../keys";
 import type { LocalRefs } from "../Markdown";
 
 // Folded, the only thing left of a thought is how much of the turn it was. The
@@ -88,8 +90,9 @@ const modelName = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1);
 export interface Quote {
   text: string;
   turn?: number;
-  // The workspace file the text was selected in, when it did not come from a reply.
+  // The workspace file or transcript source the text was selected in, when not a reply.
   source?: string;
+  sourceKind?: "file" | "tool" | "thinking";
   n: number;
 }
 
@@ -103,6 +106,7 @@ export interface ReplyActions {
   revealDeliveredFile?: (path: string) => Promise<void>;
   onQuote: (text: string, id: string) => void;
   onQuoteFile?: (text: string, source: string) => void;
+  onQuoteSource?: (text: string, source: string, kind: "tool" | "thinking") => void;
   canRegenerate: (id: string) => boolean;
   hasLaterTurns: (id: string) => boolean;
   onRegenerate: (id: string) => void;
@@ -131,7 +135,7 @@ function download(text: string) {
   URL.revokeObjectURL(url);
 }
 
-export function SayCard({ item, afterAnswer, settled = true, reply, quiet }: { item: Extract<Item, { t: "say" }>; afterAnswer?: ReactNode; settled?: boolean; reply?: ReplyActions; quiet?: boolean }) {
+export function SayCard({ item, afterAnswer, settled = true, reply, quiet, orbState = "idle" }: { item: Extract<Item, { t: "say" }>; afterAnswer?: ReactNode; settled?: boolean; reply?: ReplyActions; quiet?: boolean; orbState?: OrbitalState }) {
   const [branching, setBranching] = useState(false);
   const thinking = !item.done && item.thoughtMs === undefined;
   const start = useStartsOpen("thinking", thinking && !item.text);
@@ -188,17 +192,20 @@ export function SayCard({ item, afterAnswer, settled = true, reply, quiet }: { i
   // follows the newest line while the thought runs, and its opening once it ends.
   const peekText = useRevealed(item.reasoning ?? "", !item.done && peeks);
   const peek = peeks ? peekText.trimStart() : "";
+  const liveState: OrbitalState = !item.done ? (orbState !== "idle" ? orbState : "thinking") : orbState;
   return (
-    <div className="call" data-k="say" data-quiet={quiet ? "" : undefined}>
+    <div className="call" data-k="say" data-done={item.done ? "" : undefined} data-quiet={quiet ? "" : undefined}>
       <div className="g">
-        <Sym icon="agent" />
+        <span className="sym" data-brand="orbital"><OrbitalMark state={liveState} /></span>
       </div>
       <div className="c">
         <div className="hl">
-          <span className="nm">reasonix</span>
-          {/* Which model wrote this one. A turn can carry two, and without it
-              both read as whatever the composer happens to name now. */}
-          {item.model && <span className="src" title={item.model}>{modelName(item.model)}</span>}
+          <div className="say-dock" data-model={item.model ? "" : undefined}>
+            <span className="nm">reasonix</span>
+            {/* Which model wrote this one. A turn can carry two, and without it
+                both read as whatever the composer happens to name now. */}
+            {item.model && <span className="src" title={item.model}>{modelName(item.model)}</span>}
+          </div>
         </div>
         <div className="out">
           {item.reasoning?.trim() && (
@@ -320,10 +327,12 @@ export function SayCard({ item, afterAnswer, settled = true, reply, quiet }: { i
       {bar.at && reply && !selection && (
         <SelectionBar at={bar.at}>
           <button type="button" data-action-click="reply.quote" data-action-mousedown="reply.quote" data-target={item.id}
+            data-key={chord("L")} aria-keyshortcuts={ariaChord("L")}
             onMouseDown={(e) => e.preventDefault()} onClick={() => { reply.onQuote(bar.at!.text, item.id); bar.clear(); }}>
             <StudioIcon name="quote" /><span>{t("common.quote_selected_text")}</span>
           </button>
           <button type="button" data-action-click="reply.selection.copy" data-action-mousedown="reply.selection.copy" data-target={item.id}
+            data-key={chord("C")} aria-keyshortcuts={ariaChord("C")}
             onMouseDown={(e) => e.preventDefault()} onClick={() => { copySelection(bar.at!.text); bar.clear(); }}>
             <StudioIcon name="copy" /><span>{t("chat.copy_selected_text")}</span>
           </button>

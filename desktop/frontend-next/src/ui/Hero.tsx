@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { SymbolMark } from "./RMark";
+import { OrbitalMark } from "./RMark";
 
 interface HeroProps {
   needsProject: boolean;
@@ -11,7 +11,7 @@ interface HeroProps {
 export function Hero({ needsProject, onOpen, onKeep, onSuggest }: HeroProps) {
   return (
     <div className="hero">
-      <SymbolMark />
+      <OrbitalMark className="orbital-mark hero-orbital" />
       <div className="t">{needsProject ? t("chat.open_a_project_first") : t("chat.describe_the_task_reasonix_takes")}</div>
       <div className="s">
         {needsProject

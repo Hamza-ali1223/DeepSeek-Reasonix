@@ -1,17 +1,25 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import { MockPort } from "../port/mock";
 import type { Appearance as Look } from "../port/port";
+import { onReadingRhythmChange, readingRhythm, setReadingRhythm } from "../state/prefs";
 import { Appearance } from "./Appearance";
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  setReadingRhythm("comfortable");
+  delete document.documentElement.dataset.rhythm;
+  localStorage.clear();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const selected: Look = {
   wallpaper: { kind: "image", url: "/selected.jpg", opacity: 0.5, dim: 0.55, focusX: 0.25, focusY: 0.75 },
@@ -66,4 +74,48 @@ it("keeps upload, replacement, adjustment and removal on the same appearance sta
   await waitFor(() => expect(container.querySelector(".paperview")).toBeNull());
   expect(save.mock.lastCall?.[0].wallpaper).toBeUndefined();
   expect(screen.getByRole("button", { name: t("look.choose_an_image_or_video") })).toBeTruthy();
+});
+
+it("updates reading rhythm preference and reflects data-rhythm on the document root", () => {
+  function Harness() {
+    const rhythm = useSyncExternalStore(onReadingRhythmChange, readingRhythm);
+    useEffect(() => {
+      if (rhythm === "compact" || rhythm === "relaxed") document.documentElement.dataset.rhythm = rhythm;
+      else delete document.documentElement.dataset.rhythm;
+    }, [rhythm]);
+    const port = new MockPort();
+    return (
+      <Appearance
+        port={port}
+        theme="light"
+        contrast=""
+        weight=""
+        onTheme={() => {}}
+        onContrast={() => {}}
+        onWeight={() => {}}
+        reloadThemes={() => {}}
+        look={{}}
+        onLook={() => {}}
+      />
+    );
+  }
+  render(<Harness />);
+  const compact = screen.getByRole("radio", { name: t("look.rhythm_compact") });
+  const comfortable = screen.getByRole("radio", { name: t("look.rhythm_comfortable") });
+  const relaxed = screen.getByRole("radio", { name: t("look.rhythm_relaxed") });
+  expect(comfortable.getAttribute("aria-checked")).toBe("true");
+  expect(document.documentElement.dataset.rhythm).toBeUndefined();
+
+  fireEvent.click(compact);
+  expect(readingRhythm()).toBe("compact");
+  expect(compact.getAttribute("aria-checked")).toBe("true");
+  expect(document.documentElement.dataset.rhythm).toBe("compact");
+
+  fireEvent.click(relaxed);
+  expect(readingRhythm()).toBe("relaxed");
+  expect(document.documentElement.dataset.rhythm).toBe("relaxed");
+
+  fireEvent.click(comfortable);
+  expect(readingRhythm()).toBe("comfortable");
+  expect(document.documentElement.dataset.rhythm).toBeUndefined();
 });

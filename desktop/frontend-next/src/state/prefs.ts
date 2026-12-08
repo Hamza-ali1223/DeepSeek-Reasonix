@@ -124,6 +124,40 @@ export function setEffectsMode(mode: EffectsMode): void {
   effectsListeners.forEach((fn) => fn());
 }
 
+const RHYTHM_KEY = "rx-reading-rhythm";
+
+export type ReadingRhythm = "compact" | "comfortable" | "relaxed";
+
+const rhythmListeners = new Set<() => void>();
+let transientRhythm: ReadingRhythm | null = null;
+
+export function readingRhythm(): ReadingRhythm {
+  try {
+    const raw = localStorage.getItem(RHYTHM_KEY);
+    if (raw === "compact" || raw === "relaxed" || raw === "comfortable") return raw;
+    return transientRhythm ?? "comfortable";
+  } catch {
+    return transientRhythm ?? "comfortable";
+  }
+}
+
+export function onReadingRhythmChange(fn: () => void): () => void {
+  rhythmListeners.add(fn);
+  return () => {
+    rhythmListeners.delete(fn);
+  };
+}
+
+export function setReadingRhythm(mode: ReadingRhythm): void {
+  transientRhythm = mode;
+  try {
+    localStorage.setItem(RHYTHM_KEY, mode);
+  } catch {
+    /* keep the choice in memory for this window when storage is blocked */
+  }
+  rhythmListeners.forEach((fn) => fn());
+}
+
 // When the icon column beside the workspace rail is drawn: "on" always, "collapsed"
 // only while the workspace rail is closed, "off" never. A phone-width window
 // never draws it, whatever this says. "on" and "off" are the two values the

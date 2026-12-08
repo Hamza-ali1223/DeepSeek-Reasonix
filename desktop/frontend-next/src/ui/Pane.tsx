@@ -41,6 +41,9 @@ import { MeterRail } from "./MeterRail";
 import { useAgentRequest } from "./useAgentRequest";
 import { PlanFold } from "./PlanFold";
 import { latestPlanGate, PlanLiveContext, type PlanLive } from "./planLive";
+import { useOrbitalLive } from "./orbitalLive";
+import { FlowSelectionBar, useStageShortcut } from "./useCockpitKeys";
+import { useFlowSelectionBar } from "./useSelectionBar";
 import { AgentRunOpener } from "./cards/SubagentGroup";
 import { useBroughtResults } from "./useBroughtResults";
 import { RunLine } from "./RunLine";
@@ -104,7 +107,7 @@ const totalsOf = (st: SessionStatus) => ({
   incompleteReason: st.sessionCostQuote?.incompleteReason,
 });
 
-function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFocus, onReport, onSessionChanged, onTurnDone, pulse, findPulse, findTogglePulse = 0, filesPulse = 0, terminalPulse = 0, viewRequest, sessionRef, onSettings, onFeedback, onOpenSession, needsProject, onOpenProject, onKeepHere, connect, theme, dockW, dockMax, onDockW, manualBrowser = false, onManualBrowser, alert, failure }: PaneProps) {
+function PaneView({ port, hub, rt, title, active, visible, covered = false, sideHost, side, onFocus, onReport, onSessionChanged, onTurnDone, pulse, findPulse, findTogglePulse = 0, filesPulse = 0, terminalPulse = 0, viewRequest, sessionRef, onSettings, onFeedback, onOpenSession, needsProject, onOpenProject, onKeepHere, connect, theme, dockW, dockMax, onDockW, manualBrowser = false, onManualBrowser, alert, failure }: PaneProps) {
   const [s, dispatch] = useReducer(reduce, initialState);
   const [traj, trajDispatch] = useReducer(reduceTraj, initialTraj);
   const [sessionRead, setSessionRead] = useState<SessionRead>({ kind: "pending" });
@@ -480,6 +483,30 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
   const planGate = useMemo(() => latestPlanGate(s.items), [s.items]);
   const [planSeen, setPlanSeen] = useState(false);
   const [landAt, setLandAt] = useState<{ item: string; n: number } | { call: string; n: number } | null>(null);
+  const jumpToTurn = useCallback((turn: number) => {
+    let userId: string | undefined;
+    let sayId: string | undefined;
+    let inTurn = false;
+    for (const item of s.items) {
+      if (item.t === "user" && !item.pending && !item.steer) {
+        inTurn = paired.get(item.id)?.turn === turn;
+        if (inTurn) userId = item.id;
+      } else if (inTurn && item.t === "say") {
+        sayId = item.id;
+      }
+    }
+    const target = sayId ?? userId;
+    if (target) setLandAt((was) => ({ item: target, n: (was?.n ?? 0) + 1 }));
+  }, [s.items, paired]);
+  const orbital = useOrbitalLive(s.items, running, blocked);
+  const paneKeysActive = visible && tab === "flow" && !covered;
+  const flowBar = useFlowSelectionBar(flow, paneKeysActive);
+  useStageShortcut({
+    active: paneKeysActive,
+    flow,
+    onStageReply: reply.onQuote,
+    onStageSource: (text, source, kind) => reply.onQuoteSource?.(text, source, kind),
+  });
   const planLive = useMemo<PlanLive>(() => ({ plan: s.plan, running, blocked, latest: planGate?.id, onSeen: setPlanSeen }), [s.plan, running, blocked, planGate?.id]);
   const planStarted = planGate?.verdict === "start" ? planGate.id : undefined;
   const browserSize = useBrowserFull(docked, active && visible, blocked);
@@ -532,7 +559,7 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
 
       <div className="pbody rewind-notice-host" ref={body} data-dock={tab === "flow" ? "" : undefined} data-full={tab === "browser" ? "" : undefined}>
       <RewindNotice key={JSON.stringify([rt.id, rt.root, status?.sessionPath ?? rt.sessionPath])} readUndo={onReadUndo} onUndo={onUndoAvailable} busy={!!restoreNotice?.working || !!reloadFailure?.working} refreshKey={checkpoints} moved={s.rewindMoved} running={running} shown={visible && tab === "flow" && !rt.readOnly} />
-      <div className="pviews">
+      <div className="pviews" data-action-mouseup="reply.selection.bar" onMouseUp={paneKeysActive ? flowBar.settle : undefined}>
       <div className="worktree-stage-host" ref={setWorktreeTarget} hidden={tab !== "flow" || !worktreePhase}/>
 
       <ReceiptPrefContext.Provider value={receiptPref}>
@@ -547,6 +574,7 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
         brought={brought}
         foldWork={foldWork}
         turnRunning={running}
+        orbital={orbital}
         reply={fileReply}
         onResend={onResend}
         onWithdraw={onQueueCancel}
@@ -676,7 +704,8 @@ function PaneView({ port, hub, rt, title, active, visible, sideHost, side, onFoc
         {alert && <div className="cmpalert">{alert}</div>}
         <RootMissingBanner items={s.items} onPick={onOpenProject} />
         {pill && <ChangedFilesPill changes={tree?.changes ?? []} onOpen={openChanges} />}
-        <Composer queueStrip={<Queue queue={queue} running={running} shown={steerShown} onSendNow={onQueueSendNow} onToSteer={onQueueToSteer} onCancel={onQueueCancel} onRetry={onQueueRetry} onPause={onQueuePause} />} queued={waiting(queue).length > 0} worktreeTarget={worktreeTarget} onWorktreePhase={setWorktreePhase} port={port} workspace={workspace} fresh={ready && !historyPaging.hasMore && !historyPaging.busy && !historyPaging.failed && !rt.host && s.items.length === 0} status={status} running={running} plannerApprovedSelection={s.plannerApprovedSelection} quote={quote} restore={restored} inject={inserted} focus={askFocus} onSubmit={submit} onChanged={refreshStatus} onError={notify} onSettings={onSettings} side={sideAsk} onSide={() => setSideAsk((on) => !on)} sidePanel={sideAsk ? <SidePanel port={port} onClose={() => setSideAsk(false)} onQuote={(text) => setInserted((was) => ({ n: was.n + 1, text }))} /> : null} changeCount={changeCount} countElsewhere={pill} git={git} onTreeChanged={refreshTree} pulse={pulse} draftKey={draftKey(rt.host ?? "", rt.root, rt.sessionPath || status?.sessionPath || "")} />
+        <Composer onJumpToTurn={jumpToTurn} shortcutsActive={paneKeysActive} queueStrip={<Queue queue={queue} running={running} shown={steerShown} onSendNow={onQueueSendNow} onToSteer={onQueueToSteer} onCancel={onQueueCancel} onRetry={onQueueRetry} onPause={onQueuePause} />} queued={waiting(queue).length > 0} worktreeTarget={worktreeTarget} onWorktreePhase={setWorktreePhase} port={port} workspace={workspace} fresh={ready && !historyPaging.hasMore && !historyPaging.busy && !historyPaging.failed && !rt.host && s.items.length === 0} status={status} running={running} plannerApprovedSelection={s.plannerApprovedSelection} quote={quote} restore={restored} inject={inserted} focus={askFocus} onSubmit={submit} onChanged={refreshStatus} onError={notify} onSettings={onSettings} side={sideAsk} onSide={() => setSideAsk((on) => !on)} sidePanel={sideAsk ? <SidePanel port={port} onClose={() => setSideAsk(false)} onQuote={(text) => setInserted((was) => ({ n: was.n + 1, text }))} /> : null} changeCount={changeCount} countElsewhere={pill} git={git} onTreeChanged={refreshTree} pulse={pulse} draftKey={draftKey(rt.host ?? "", rt.root, rt.sessionPath || status?.sessionPath || "")} />
+        <FlowSelectionBar picked={flowBar.picked} onClear={flowBar.clear} onStageSource={(text, source, kind) => reply.onQuoteSource?.(text, source, kind)} />
         <MeterRail
           tps={tps} trail={trail} running={running} speed={speed} metrics={s.metrics} ctx={ctx} mcp={mcp} compact={compact} cost={cost} turnCost={s.metrics.coverage === "none" ? NO_COST : s.metrics.turn}
           wallet={wallet} hideAmounts={hideAmounts} tasks={rail.tasks} jobs={jobs} onSettings={onSettings}

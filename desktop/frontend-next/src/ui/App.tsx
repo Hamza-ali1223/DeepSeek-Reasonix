@@ -27,6 +27,8 @@ import { Pane, type PaneReport } from "./Pane";
 import { clearDraftForSession } from "./drafts";
 import { DOCK, Gutter, RAIL, dockMax, keepWidth, widthOf } from "./Gutter";
 import { useWindowKeys, type Shortcut } from "./windowkeys";
+import { modifierAlone, pressedChord } from "./keys";
+import { ShortcutsDialog } from "./KeysSheet";
 import { useEscStop } from "../state/escstop";
 import { startUpdateWatch } from "../state/updatewatch";
 import { StopHint } from "./StopHint";
@@ -412,11 +414,13 @@ export function App({ hub }: { hub: HubPort }) {
   // identity the control on screen carries, because they are the same thing
   // asked for two ways. Written out rather than branched so the census can read
   // the set: a chain of ifs is a set nothing can enumerate.
+  const [keysOpen, setKeysOpen] = useState(false);
   const zoomKeys = useZoomKeys(look, onLook);
   const shortcuts: Shortcut[] = useMemo(
     () => [
       { chord: "b", fields: true, action: "chrome.rail", run: () => setRail((v) => !v) },
       { chord: ",", fields: true, action: "chrome.settings", run: showPrefs },
+      { chord: "/", fields: true, match: (e) => pressedChord(e, "/") || (modifierAlone(e) && !e.shiftKey && e.code === "Slash"), action: "chrome.shortcuts", run: () => setKeysOpen((o) => !o) },
       { chord: "f", action: "transcript.find", run: find.open },
       { chord: "1", fields: true, action: "pane.view", run: () => showView("flow") },
       { chord: "2", fields: true, action: "pane.view", run: () => showView("analysis") },
@@ -685,6 +689,7 @@ export function App({ hub }: { hub: HubPort }) {
                   side={false}
                   onFocus={focusFor(rt.id)}
                   visible={rt.id === active}
+                  covered={!!settings || !!feedback || keysOpen}
                   onReport={onReport}
                   onTurnDone={viewed.turnDone}
                   // Panes, not just the tree: the first turn gives this pane a
@@ -746,13 +751,11 @@ export function App({ hub }: { hub: HubPort }) {
         <RenameSession session={renaming} hub={hub} onClose={() => setRenaming(null)}
           onSaved={() => { setRenaming(null); void reloadTree().catch(fail); }} />
       )}
-
+      {keysOpen && <ShortcutsDialog onClose={() => setKeysOpen(false)} />}
       <ToastStack onFeedback={() => setFeedback("send")} port={machinePort} idle={!running} look={look} onLook={onLook} />
-
       {!FEEDBACK_RETIRED && feedback && activePort && (
         <Feedback port={machinePort} tab={feedback} onClose={() => setFeedback(null)} onError={setError} onUnread={setFeedbackUnread} unread={feedbackUnread} />
       )}
-
       {settings && activePort && (
         <Boundary fallback={<SettingsUnavailable onClose={hidePrefs} />}>
         <Suspense fallback={<div className="prefs" aria-busy="true" />}>
