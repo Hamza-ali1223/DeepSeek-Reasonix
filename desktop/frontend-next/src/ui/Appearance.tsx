@@ -1,7 +1,7 @@
 import { StudioIcon } from "./StudioIcon";
 import { ApplyNote } from "./Group";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { effectsMode, onEffectsChange, setEffectsMode } from "../state/prefs";
+import { effectsMode, onEffectsChange, onReadingRhythmChange, readingRhythm, setEffectsMode, setReadingRhythm, type ReadingRhythm } from "../state/prefs";
 import type { AgentPort, Appearance as Look, ThemePack } from "../port/port";
 import { ZOOM_PRESETS } from "./zoom";
 import { chord } from "./keys";
@@ -47,6 +47,12 @@ interface Props {
 // Body size in the transcript alone, so the frame stays where the layout put it.
 // The steps live in look.ts next to the default they have to agree with.
 
+const RHYTHMS: [ReadingRhythm, string][] = [
+  ["compact", "look.rhythm_compact"],
+  ["comfortable", "look.rhythm_comfortable"],
+  ["relaxed", "look.rhythm_relaxed"],
+];
+
 // "" follows the system's own accessibility setting; the rest are explicit.
 // 笔画粗细是另一条轴：颜色调得再亮，400 的汉字在 11px 上仍然是细的。默认跟着
 // 语言走 —— 汉字笔画密，同字号下比拉丁更早糊。
@@ -80,6 +86,7 @@ export const WALLPAPER_ACCEPT = "image/png,image/jpeg,image/webp,image/avif,imag
 export function Appearance({ port, theme, onTheme, contrast, onContrast, weight, onWeight, reloadThemes, look, onLook }: Props) {
   const { packs, unread, load } = useThemeInventory(port);
   const effects = useSyncExternalStore(onEffectsChange, effectsMode);
+  const rhythm = useSyncExternalStore(onReadingRhythmChange, readingRhythm);
 
   // Activating repaints through App's own theme effect, so this only refreshes
   // the list and asks App to re-read which pack is active.
@@ -495,6 +502,10 @@ export function Appearance({ port, theme, onTheme, contrast, onContrast, weight,
         <ApplyNote id="size" />
       </section>
 
+        <SettingRow id="rhythm" title={t("look.reading_rhythm")} desc={t("settings.spacing_and_rhythm_of_replies")}>
+          <SegChoice<ReadingRhythm> label={t("look.reading_rhythm")} value={rhythm} action="appearance.rhythm" onPick={setReadingRhythm}
+            options={RHYTHMS.map(([id, name]) => [id, t(name)] as const)} />
+        </SettingRow>
         <SettingRow id="weight" title={t("look.text_weight")} desc={t("settings.weight_of_text")}>
           <SegChoice<string> label={t("look.text_weight")} value={weight} action="appearance.weight" onPick={onWeight}
             options={WEIGHTS.map(([id, name]) => [id, t(name)] as const)} />

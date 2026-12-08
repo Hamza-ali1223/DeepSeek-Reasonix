@@ -204,7 +204,7 @@ export function ToolCard({
     <>
       {/* 名字是给人读的，id 是给人查的。标签只在它说了名字没说的事时才占地方
           （见 tagFor），所以精确的那个字符串挂在这里，一直够得着。 */}
-      {activity && <span className="kind" aria-hidden="true"><Sym icon={iconFor(shown)} /></span>}
+      {activity && <span className="kind" data-cat={categoryOf(shown)} aria-hidden="true"><Sym icon={iconFor(shown)} /></span>}
       <span className={running ? "nm shim" : "nm"} title={shown}>{head}</span>
       {who && <span className="who" title={t("chat.a_subagent_running_under_the", { name: who })}>{who}</span>}
       {from && <span className="src" title={t("chat.a_tool_provided_by_the", { name: from.server })}>{from.server}</span>}
@@ -349,6 +349,8 @@ export function ToolCard({
       )}
     </div>
   );
+  const quoteArg = tool.args ? shortArgs(tool.args) : "";
+  const quoteSource = quoteArg ? `${labelFor(shown)} · ${quoteArg}` : labelFor(shown);
   return (
     // data-call is the anchor the run graph lands on. The rail could already
     // find a user message; a tool call had no id in the DOM at all, so nothing
@@ -356,6 +358,7 @@ export function ToolCard({
     <div
       className="call"
       data-call={tool.id || undefined}
+      data-quote-source={quoteSource}
       data-k={KINDED.has(categoryOf(shown)) ? categoryOf(shown) : undefined}
       data-running={running ? "" : undefined}
       data-shake={shaking ? "" : undefined}
@@ -438,8 +441,10 @@ export function NestedCall({ tool, whole = false, read }: { tool: StateTool; who
   const echoed = toolOutputEchoed(tool);
   const refusal = toolRefusalReason(tool);
   const errorDetail = toolErrorDetail(tool);
+  const quoteArg = tool.args ? shortArgs(tool.args) : "";
+  const quoteSource = quoteArg ? `${labelFor(shown)} · ${quoteArg}` : labelFor(shown);
   return (
-    <div className="call" data-call={tool.id || undefined} data-k={KINDED.has(categoryOf(shown)) ? categoryOf(shown) : undefined}>
+    <div className="call" data-call={tool.id || undefined} data-quote-source={quoteSource} data-k={KINDED.has(categoryOf(shown)) ? categoryOf(shown) : undefined}>
       <div className="g">
         <Sym icon={iconFor(shown)} />
       </div>

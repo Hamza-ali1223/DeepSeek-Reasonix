@@ -5,6 +5,7 @@ import { FENCE_ACTIONS } from "./actions_fence";
 import { FEEDBACK_ACTIONS } from "./actions_feedback";
 import { PLANNER_ACTIONS } from "./actions_planner";
 import { WORKBENCH_ACTIONS } from "./actions_workbench";
+import { TRAY_ACTIONS } from "./actions_tray";
 
 // The census oracle is independent of production literals so disagreements fail.
 // An id names the intent; data-target and data-value name its entity and choice.
@@ -645,13 +646,13 @@ export const ACTIONS: UIAction[] = [
   // the transcript says.
   { id: "appearance.background", kind: "kernel-mutation", target: "none", proof: "authority-effect" },
   { id: "appearance.font", kind: "kernel-mutation", target: "entity", proof: "authority-effect" },
-  // Kept where the window keeps them: these are this browser's, and no kernel
-  // state moves.
+  // Browser-local preferences; no kernel state moves.
   { id: "appearance.scheme", kind: "view", target: "none", proof: "browser" },
   { id: "appearance.schedule", kind: "view", target: "entity", proof: "browser" },
   { id: "appearance.weight", kind: "view", target: "none", proof: "browser" },
   { id: "appearance.contrast", kind: "view", target: "none", proof: "browser" },
   { id: "appearance.effects", kind: "view", target: "none", proof: "browser" },
+  { id: "appearance.rhythm", kind: "view", target: "none", proof: "browser" },
   { id: "pane.close", kind: "destructive", target: "none", proof: "authority-effect" },
   { id: "settings.section", kind: "navigation", target: "none", proof: "interaction" },
   { id: "settings.edit-persona", kind: "navigation", target: "none", proof: "interaction" },
@@ -793,8 +794,5 @@ export const ACTIONS: UIAction[] = [
   ...SCHEDULE_ACTIONS,
   ...DOCUMENT_ACTIONS,
   ...FENCE_ACTIONS,
+  ...TRAY_ACTIONS,
 ];
-
-// No action in Studio is reachable from the keyboard alone: every shortcut in
-// the table has a control on screen that means the same thing. So there is no
-// "keyboard-only" flag here — the day one exists, it is a field with a reader.

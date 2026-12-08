@@ -129,6 +129,10 @@ grid to break.
   near-black ground paints nothing, so a menu read as transparent. A floating
   layer is one step lighter, carries an inner highlight, and throws a deeper,
   wider shadow; all three together are what separate it.
+- `--inset-hi` carries the top specular highlight for machined controls and
+  headers across light and dark schemes, and `--orb-*` defines the scheme-aware
+  orbital lens stops on `:root` so state rules override them cleanly without
+  per-theme selector duplication.
 - `--face-sunk` and `--face-code` are two faces because machine output and a set
   listing are two things. One mix served both and stepped down from `--raised`
   while the column actually lays `--surface`: measured, the step came to 2.7 L
@@ -267,10 +271,29 @@ of button only — a small one with the pill, a medium one with `--r-md`.
 - `--y-line` / `--y-card` / `--y-panel` are the same three weights in space.
   With only the durations tiered, a one-file read and a call carrying twenty
   lines of output weighed the same, and a long turn had no readable sections.
-- `--y-say` sets the reply's own margins. Machine activity sits 22px apart, a
-  reply against machine activity 32px, two utterances 42px — the ladder's
-  direction was right and its steps were too small to read as a change of
-  speaker.
+- `--y-say` (28px) pads the reply bottom for a clear turn break before the next
+  user message; `--y-telemetry` (16px) separates thinking and activity groups
+  from the reply prose below them.
+- `--prose-*` tokens govern Markdown reading rhythm and proportional transcript
+  sizing in `design/turn.css`, keeping long-form prose apart from dense
+  workbench telemetry. `[data-rhythm="compact"]` and `[data-rhythm="relaxed"]`
+  override the spacing steps around the default comfortable preset:
+
+| Token | Default | Role |
+| --- | --- | --- |
+| `--prose-lh` | `1.78` | Reply body line-height |
+| `--prose-gap` | `1.1em` | Paragraph and top-level list bottom margin |
+| `--prose-block-gap` | `1.2em` | Code block, table and blockquote bottom margin |
+| `--prose-li-gap` | `.45em` | Top-level list-item vertical margin |
+| `--prose-nested-list-top` / `bot` | `.4em` / `.15em` | Nested list outer margins |
+| `--prose-nested-li-gap` | `.3em` | Nested list-item vertical margin |
+| `--prose-h-top` / `bot` | `1.75em` / `.65em` | Markdown heading margins |
+| `--prose-h1` / `h2` / `h3` | `1.36` / `1.2` / `1.08 × --read` | Markdown heading scale |
+| `--prose-hr-gap` | `1.5em` | Horizontal rule vertical margin |
+| `--prose-code-fs` / `lh` | `.875 × --read` / `1.58` | Code block and line-number size and leading |
+| `--prose-inline-code-fs` | `.9em` | Inline backtick size relative to `--read` |
+| `--prose-table-fs` / `lh` / `pad-y` | `.9 × --read` / `1.55` / `10px` | Markdown table sizing and row padding |
+| `--me-fs` / `--think-fs` | `.94` / `.875 × --read` | User bubble and expanded thinking trace size |
 - `--y-close` / `--close-h` are the close: what a card's last line sits above
   the action that ends it, and how tall that action is. The close is one step
   below `--y-line`, because an action belongs to the sentence it acts on rather

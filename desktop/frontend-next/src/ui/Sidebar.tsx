@@ -15,6 +15,7 @@ import { RailSearch } from "./railsearch";
 import { RemoteHosts, remoteProjectKey, remoteWorkspaces } from "./RemoteHosts";
 import { remoteProjects } from "./remoteProjects";
 import { StudioIcon } from "./StudioIcon";
+import { OrbitalMark } from "./RMark";
 import { UpdateNotice } from "./UpdateNotice";
 import { useHiddenHosts } from "../state/remotehide";
 import { useSidebarFolds } from "../state/sidebarFolds";
@@ -298,6 +299,7 @@ export function Sidebar({
       <div className="studio-rail-head">
         <div className="studio-brand" aria-label="Reasonix Studio">
           <span className="studio-brand-lockup" aria-hidden="true">
+            <OrbitalMark className="orbital-mark studio-brand-orbital" />
             <img className="studio-brand-logo" src={logoWordmark} alt="" draggable={false} />
             <small className="studio-brand-sub">studio</small>
           </span>

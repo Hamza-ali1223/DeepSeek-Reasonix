@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import "./testkit";
+import turnCss from "../design/turn.css?raw";
 import { Transcript } from "./Transcript";
 import type { Item } from "../state/session";
 // Not through import.meta.glob: vite's CSS handling intercepts ?raw there and
@@ -91,12 +92,14 @@ describe("a card's one entrance", () => {
 // tempting line is one character short of the correct one.
 describe("mount is not a cause", () => {
   it("keeps the empty-session brand still when its hero remounts", () => {
-    const rules = [...(css + shell).matchAll(/\.hero \.sym-mark\s*\{([^}]*)\}/g)];
+    const rules = [...(css + shell + turnCss).matchAll(/\.hero \.(?:sym-mark|hero-orbital)\s*\{([^}]*)\}/g)];
     expect(rules.length).toBeGreaterThan(0);
     for (const [, body] of rules) {
       const animation = body.match(/animation:\s*([^;}]+)/)?.[1];
       expect(animation == null || animation.startsWith("none")).toBe(true);
     }
+    expect(turnCss).toContain('.pane[data-off] .orbital-mark[data-state]');
+    expect(turnCss).toContain(':root[data-effects="reduced"] .orbital-mark[data-state]');
   });
 
   /** Rules that give this selector an entrance animation, by exact term. */

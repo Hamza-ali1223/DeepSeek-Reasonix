@@ -86,7 +86,19 @@
     --link: var(--net); --brand: var(--net); --brand-wash: var(--net-wash);
     --halo: var(--net); --label-agent: var(--deleg); --label-agent-wash: var(--deleg-wash);
     --lit: inset 0 1px 0 rgb(255 255 255 / .055);
+    --inset-hi: rgb(255 255 255 / .8);
     --sunk: inset 0 1px 2px rgb(0 0 0 / .16);
+    --orb-tile-top: color-mix(in srgb, var(--accent) 64%, #101E38);
+    --orb-tile-mid: color-mix(in srgb, var(--accent) 44%, #0A1426);
+    --orb-tile-bot: color-mix(in srgb, var(--accent) 26%, #060C1A);
+    --orb-bounce: color-mix(in srgb, var(--accent) 68%, #ffffff);
+    --orb-rim-top: color-mix(in srgb, var(--accent) 22%, #ffffff);
+    --orb-rim-bot: color-mix(in srgb, var(--accent) 56%, #ffffff);
+    --orb-metal-hi: #ffffff;
+    --orb-metal-mid: color-mix(in srgb, var(--accent) 18%, #ffffff);
+    --orb-metal-lo: color-mix(in srgb, var(--accent) 40%, #ffffff);
+    --orb-acc-hi: color-mix(in srgb, var(--accent) 28%, #ffffff);
+    --orb-acc-mid: color-mix(in srgb, var(--accent) 50%, #ffffff);
     --ease: cubic-bezier(.22, .68, .26, 1);
     --ease-out: cubic-bezier(.16, 1, .3, 1);
     --ease-in: cubic-bezier(.55, 0, 1, .45);
@@ -112,7 +124,29 @@
 
     --y-line: 5px; --y-card: 11px; --y-panel: 17px;
 
-    --y-say: 21px;
+    --y-say: 28px;
+    --y-telemetry: 16px;
+    --prose-lh: 1.78;
+    --prose-gap: 1.1em;
+    --prose-block-gap: 1.2em;
+    --prose-li-gap: .45em;
+    --prose-nested-list-top: .4em;
+    --prose-nested-list-bot: .15em;
+    --prose-nested-li-gap: .3em;
+    --prose-h-top: 1.75em;
+    --prose-h-bot: .65em;
+    --prose-hr-gap: 1.5em;
+    --prose-code-lh: 1.58;
+    --prose-table-lh: 1.55;
+    --prose-table-pad-y: 10px;
+    --prose-h1: calc(var(--read) * 1.36);
+    --prose-h2: calc(var(--read) * 1.2);
+    --prose-h3: calc(var(--read) * 1.08);
+    --prose-code-fs: calc(var(--read) * .875);
+    --prose-inline-code-fs: .9em;
+    --prose-table-fs: calc(var(--read) * .9);
+    --me-fs: calc(var(--read) * .94);
+    --think-fs: calc(var(--read) * .875);
 
     --y-close: 4px; --close-h: calc(26px * var(--d-scale, 1));
 
@@ -154,6 +188,17 @@
     --cat-1: #3987e5; --cat-2: #d95926; --cat-3: #199e70; --cat-4: #c98500; --cat-5: #d55181;
     --face-sunk: oklch(14.2% .014 255); --face-code: oklch(16.4% .015 255);
     --float: oklch(25.5% .018 255); --float-hi: oklch(31% .020 255);
+    --inset-hi: rgb(255 255 255 / .06);
+    --orb-tile-top: color-mix(in srgb, var(--accent) 24%, #0E131D);
+    --orb-tile-mid: color-mix(in srgb, var(--accent) 12%, #090D15);
+    --orb-tile-bot: color-mix(in srgb, var(--accent) 5%, #06090F);
+    --orb-bounce: var(--accent);
+    --orb-rim-top: color-mix(in srgb, var(--accent) 32%, #ffffff);
+    --orb-rim-bot: var(--accent);
+    --orb-metal-mid: color-mix(in srgb, var(--accent) 28%, #ffffff);
+    --orb-metal-lo: color-mix(in srgb, var(--accent) 72%, #8ca0bd);
+    --orb-acc-hi: color-mix(in srgb, var(--accent) 52%, #ffffff);
+    --orb-acc-mid: var(--accent);
     --shadow-float:
       inset 0 1px 0 rgb(255 255 255 / .06),
       0 0 0 1px rgb(0 0 0 / .55),
@@ -178,6 +223,17 @@
     --cat-1: #3987e5; --cat-2: #d95926; --cat-3: #199e70; --cat-4: #c98500; --cat-5: #d55181;
     --face-sunk: oklch(14.2% .014 255); --face-code: oklch(16.4% .015 255);
     --float: oklch(25.5% .018 255); --float-hi: oklch(31% .020 255);
+    --inset-hi: rgb(255 255 255 / .06);
+    --orb-tile-top: color-mix(in srgb, var(--accent) 24%, #0E131D);
+    --orb-tile-mid: color-mix(in srgb, var(--accent) 12%, #090D15);
+    --orb-tile-bot: color-mix(in srgb, var(--accent) 5%, #06090F);
+    --orb-bounce: var(--accent);
+    --orb-rim-top: color-mix(in srgb, var(--accent) 32%, #ffffff);
+    --orb-rim-bot: var(--accent);
+    --orb-metal-mid: color-mix(in srgb, var(--accent) 28%, #ffffff);
+    --orb-metal-lo: color-mix(in srgb, var(--accent) 72%, #8ca0bd);
+    --orb-acc-hi: color-mix(in srgb, var(--accent) 52%, #ffffff);
+    --orb-acc-mid: var(--accent);
     --shadow-float:
       inset 0 1px 0 rgb(255 255 255 / .06),
       0 0 0 1px rgb(0 0 0 / .55),
@@ -200,6 +256,17 @@
     --cat-1: #2a78d6; --cat-2: #eb6834; --cat-3: #1baf7a; --cat-4: #eda100; --cat-5: #e87ba4;
     --face-sunk: oklch(95% .0092 85); --face-code: oklch(97.6% .0057 85);
     --float: oklch(100% 0 85); --float-hi: oklch(94.2% .0115 85);
+    --inset-hi: rgb(255 255 255 / .8);
+    --orb-tile-top: color-mix(in srgb, var(--accent) 64%, #101E38);
+    --orb-tile-mid: color-mix(in srgb, var(--accent) 44%, #0A1426);
+    --orb-tile-bot: color-mix(in srgb, var(--accent) 26%, #060C1A);
+    --orb-bounce: color-mix(in srgb, var(--accent) 68%, #ffffff);
+    --orb-rim-top: color-mix(in srgb, var(--accent) 22%, #ffffff);
+    --orb-rim-bot: color-mix(in srgb, var(--accent) 56%, #ffffff);
+    --orb-metal-mid: color-mix(in srgb, var(--accent) 18%, #ffffff);
+    --orb-metal-lo: color-mix(in srgb, var(--accent) 40%, #ffffff);
+    --orb-acc-hi: color-mix(in srgb, var(--accent) 28%, #ffffff);
+    --orb-acc-mid: color-mix(in srgb, var(--accent) 50%, #ffffff);
     --shadow-float:
       inset 0 1px 0 rgb(255 255 255 / .9),
       0 16px 40px -14px rgb(23 30 45 / .2),
@@ -219,6 +286,20 @@
   :root[data-measure="custom"] { --doc: var(--measure-width); --column: var(--measure-width); --wide: var(--measure-width) }
 
   :root[data-weight="heavy"] { --w-reg: 600; --w-med: 700; --w-semi: 700 }
+  :root[data-rhythm="compact"] {
+    --y-say: 21px; --y-telemetry: 8px;
+    --prose-lh: 1.72; --prose-gap: .7em; --prose-block-gap: .7em;
+    --prose-li-gap: .18em; --prose-nested-list-top: 0; --prose-nested-list-bot: .1em; --prose-nested-li-gap: .18em;
+    --prose-h-top: 1.35em; --prose-h-bot: .55em; --prose-hr-gap: 1em;
+    --prose-code-lh: 1.4; --prose-table-lh: 1.45; --prose-table-pad-y: 6px;
+  }
+  :root[data-rhythm="relaxed"] {
+    --y-say: 34px; --y-telemetry: 20px;
+    --prose-lh: 1.88; --prose-gap: 1.3em; --prose-block-gap: 1.45em;
+    --prose-li-gap: .6em; --prose-nested-list-top: .5em; --prose-nested-list-bot: .2em; --prose-nested-li-gap: .4em;
+    --prose-h-top: 2em; --prose-h-bot: .75em; --prose-hr-gap: 1.8em;
+    --prose-code-lh: 1.68; --prose-table-lh: 1.65; --prose-table-pad-y: 12px;
+  }
 
 
   :root {

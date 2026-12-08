@@ -132,6 +132,7 @@ describe("the refine button's tooltip", () => {
     await userEvent.tab();
     await userEvent.tab();
     await userEvent.tab();
+    await userEvent.tab();
     expect(document.activeElement).toBe(refine);
     expect(refine.getAttribute("aria-disabled")).toBe("true");
     await userEvent.keyboard("{Enter} ");
