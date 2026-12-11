@@ -66,17 +66,35 @@ func TestLiveOperatesAnApplicationWithoutItsPointer(t *testing.T) {
 	log := launchTarget(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	snap, err := s.Snapshot(ctx, targetBundle)
+	apps, err := s.Apps(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	window := 0
+	for _, app := range apps {
+		if app.Bundle != targetBundle {
+			continue
+		}
+		for _, candidate := range app.Windows {
+			if candidate.Title == "Reasonix Probe Target" {
+				window = candidate.ID
+			}
+		}
+	}
+	if window == 0 {
+		t.Fatal("Reasonix Probe Target is not among the test application's windows")
+	}
+	snap, err := s.Snapshot(ctx, targetBundle, window)
 	if err != nil {
 		t.Fatal(err)
 	}
 	field := lineRef(t, snap.Lines, `"Probe field"`)
-	result, err := s.Act(ctx, targetBundle, []Step{{Action: "set_value", Ref: field, Text: "from CUA"}})
+	result, err := s.Act(ctx, targetBundle, []Step{{Action: "set_value", Ref: field, Text: "from CUA"}}, window)
 	if (err != nil && CodeOf(err) != CodeEffectUnknown) || result.Done != 1 {
 		t.Fatalf("set_value: %+v %v", result, err)
 	}
 	waitLog(t, log, "text from CUA")
-	shot, _, err := s.Screenshot(ctx, targetBundle)
+	shot, _, err := s.Screenshot(ctx, targetBundle, window)
 	if err != nil || !strings.HasPrefix(shot, "data:image/") {
 		t.Fatalf("screenshot: %v", err)
 	}
