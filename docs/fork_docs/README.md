@@ -28,6 +28,7 @@ belongs in this folder, so the shared tree stays portable back upstream.
 | `PLANNER_APPROVAL_MODE_SWITCH_CONTRACT.md` | What the work mode becomes once a plan is accepted, and when the card is always shown |
 | `PLANNER_CACHE_HIT_CONTRACT.md` | What Studio's cache-hit reading counts, and what a low reading does not establish |
 | `COMPUTER_AMBIGUOUS_WINDOW_CONTRACT.md` | How ambiguous multi-window computer targets refuse with candidate windows |
+| `CUA_DRIVER_059_CONTRACT.md` | How CUA Driver 0.59.0 provides structured snapshots, background drag and bounded recovery guidance |
 | `WRITE_SCOPE_DELETE_PROVENANCE_CONTRACT.md` | How write-card folder provenance is stored and why recursive deletes inside those folders still ask |
 | `PERSISTENT_DECISION_ENGINE_CONTRACT.md` | How workspace-scoped decision snapshots, capability tools, and checked report delivery behave and fail |
 

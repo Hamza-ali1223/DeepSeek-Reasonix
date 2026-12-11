@@ -625,6 +625,7 @@ func TestCUARefusalPreservesBoundedSourceReason(t *testing.T) {
 		{"mixed", `{"structuredContent":{"effect":"refused","hint":"root hint survives","error":{"code":"target_refused"}}}`, "root hint survives"},
 		{"nested reason", `{"structuredContent":{"effect":"refused","error":{"code":"target_refused","reason":"nested reason survives"}}}`, "nested reason survives"},
 		{"reason", `{"structuredContent":{"effect":"refused","code":"target_refused","reason":"target rejected the write"}}`, "target rejected the write"},
+		{"reason and hint", `{"structuredContent":{"effect":"refused","code":"target_refused","reason":"target rejected the write","hint":"refresh first"}}`, `"target rejected the write" — next: refresh first`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("REASONIX_CUA_OVERRIDE_TOOL", "list_apps")

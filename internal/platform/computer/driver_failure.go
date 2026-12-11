@@ -3,18 +3,19 @@ package computer
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"reasonix/internal/base/textutil"
 )
 
 type driverStatus struct {
-	Effect string `json:"effect"`
-	Code   string `json:"code"`
-	Hint   string `json:"hint"`
-	Reason string `json:"reason"`
-	Error  *struct {
+	Effect   string          `json:"effect"`
+	Code     string          `json:"code"`
+	Hint     string          `json:"hint"`
+	Reason   string          `json:"reason"`
+	NextCall *DriverNextCall `json:"next_call"`
+	Error    *struct {
 		Code   string `json:"code"`
 		Hint   string `json:"hint"`
 		Reason string `json:"reason"`
@@ -31,26 +32,24 @@ func checkDriverResult(result DriverResult) error {
 	if !result.IsError && status.Effect != "refused" {
 		return nil
 	}
-	code, reason := status.Code, status.Hint
+	// The hint is next-step guidance and never stands in for the refusal's own
+	// cause, which reads from reason fields or falls back to prose content.
+	hint, call := status.Hint, status.NextCall
+	code, reason := status.Code, status.Reason
 	if status.Error != nil {
 		if status.Error.Code != "" {
 			code = status.Error.Code
 		}
-		if status.Error.Hint != "" {
-			reason = status.Error.Hint
-		} else if status.Error.Reason != "" {
+		if hint == "" {
+			hint = status.Error.Hint
+		}
+		if status.Error.Reason != "" {
 			reason = status.Error.Reason
 		}
 	}
 	if reason == "" {
-		reason = status.Reason
-	}
-	if reason == "" {
-		for _, content := range result.Content {
-			if content.Type == "text" && content.Text != "" {
-				reason = content.Text
-				break
-			}
+		if i := slices.IndexFunc(result.Content, func(c DriverContent) bool { return c.Type == "text" && c.Text != "" }); i >= 0 {
+			reason = result.Content[i].Text
 		}
 	}
 	detail := "CUA refused the operation"
@@ -58,15 +57,9 @@ func checkDriverResult(result DriverResult) error {
 		detail += " (" + ShownBundle(code) + ")"
 	}
 	if reason != "" {
-		if len(reason) > 2048 {
-			cut := 2048
-			for cut > 0 && !utf8.RuneStart(reason[cut]) {
-				cut--
-			}
-			reason = reason[:cut] + "…"
-		}
 		bounded, _ := textutil.BoundLiteral(reason, textutil.PreviewLimit{Graphemes: 2048, Lines: 1})
 		detail += ": " + fmt.Sprintf("%q", strings.TrimSpace(bounded))
 	}
+	detail += nextGuidance(hint, call)
 	return &Failure{Code: CodeDriverRefused, Detail: detail}
 }
