@@ -79,6 +79,8 @@ var (
 	ErrHostKeyMismatch = errors.New("remote: host key mismatch")
 	// ErrHostKeyRejected: the user declined a first-seen (TOFU) fingerprint.
 	ErrHostKeyRejected = errors.New("remote: host key rejected")
+	// ErrUnsafeKnownHostMarker: a trust-affecting known_hosts marker is unreadable.
+	ErrUnsafeKnownHostMarker = errors.New("remote: unreadable known_hosts trust marker")
 	// ErrDisconnected: a shared resource (SFTP handle) belongs to a previous
 	// connection generation; re-fetch it from the client.
 	ErrDisconnected = errors.New("remote: connection was re-established, re-fetch the handle")
