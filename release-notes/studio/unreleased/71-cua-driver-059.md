@@ -1,0 +1,2 @@
+- 新增：升级 CUA Driver 至 `0.59.0`，保留结构化快照并支持后台拖动；恢复提示有长度限制，建议调用不会自动执行，拖动仍使用应用后台授权 (#59)。
+- Added: upgrade CUA Driver to `0.59.0`, retain structured snapshots, and add background drag. Recovery guidance is bounded and never executes its suggested call (#59).
