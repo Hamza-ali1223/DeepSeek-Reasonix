@@ -281,8 +281,8 @@ func (p *HostKeyPolicy) loadCallback() (ssh.HostKeyCallback, string, error) {
 	if len(files) > 0 {
 		var err error
 		base, err = knownhosts.New(files...)
-		if err != nil {
-			base, err = tolerantCallback(files, managed, err)
+		if managed != "" {
+			base, err = tolerantCallback(files, managed, base, err)
 		}
 		if err != nil {
 			return nil, "", fmt.Errorf("load known_hosts: %w", err)
@@ -291,28 +291,25 @@ func (p *HostKeyPolicy) loadCallback() (ssh.HostKeyCallback, string, error) {
 	return base, managed, nil
 }
 
-// tolerantCallback retries a failed load with the managed file's unreadable
-// lines left out, because that file is the one Reasonix writes: a line in it that
-// no parser reads names no host and trusts nothing, so it costs a repeated question,
-// where failing here would refuse every connection. Any other cause, and any
-// failure that remains with those lines gone, is the original error.
-func tolerantCallback(files []string, managed string, loadErr error) (ssh.HostKeyCallback, error) {
-	if managed == "" {
-		return nil, loadErr
+// tolerantCallback always checks managed markers because the parser skips an
+// unreadable one beside a valid record; that must never widen host trust.
+func tolerantCallback(files []string, managed string, base ssh.HostKeyCallback, loadErr error) (ssh.HostKeyCallback, error) {
+	repaired, skipped, cleanup, unsafeMarker := tolerantManagedFiles(files, managed)
+	if unsafeMarker {
+		return nil, ErrUnsafeKnownHostMarker
 	}
-	repaired, skipped, cleanup, ok := tolerantManagedFiles(files, managed)
-	if !ok {
-		return nil, loadErr
+	if len(skipped) == 0 {
+		return base, loadErr
 	}
 	defer cleanup()
-	base, err := knownhosts.New(repaired...)
+	repairedBase, err := knownhosts.New(repaired...)
 	if err != nil {
 		return nil, loadErr
 	}
 	warnSkippedKnownHostsLines(managed, skipped)
 	copyPath := repaired[len(repaired)-1]
 	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
-		return remapKnownHostsFile(base(hostname, remote, key), copyPath, managed)
+		return remapKnownHostsFile(repairedBase(hostname, remote, key), copyPath, managed)
 	}, nil
 }
 

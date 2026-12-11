@@ -64,7 +64,7 @@ func recordableHosts(addresses ...string) []string {
 // numbers it skipped. A skipped line trusts nothing; its host is asked about again.
 // A marker line (@revoked, @cert-authority) is never skipped: losing one could turn
 // a refusal into an acceptance, so an unreadable one keeps the load failed.
-func tolerantManagedFiles(files []string, managed string) (repaired []string, skipped []int, cleanup func(), ok bool) {
+func tolerantManagedFiles(files []string, managed string) (repaired []string, skipped []int, cleanup func(), unsafeMarker bool) {
 	data, err := os.ReadFile(managed)
 	if err != nil {
 		return nil, nil, nil, false
@@ -77,7 +77,7 @@ func tolerantManagedFiles(files []string, managed string) (repaired []string, sk
 			continue
 		}
 		if text[0] == '@' {
-			return nil, nil, nil, false
+			return nil, nil, nil, true
 		}
 		skipped = append(skipped, i+1)
 		lines[i] = nil
@@ -105,7 +105,7 @@ func tolerantManagedFiles(files []string, managed string) (repaired []string, sk
 		}
 		repaired = append(repaired, file)
 	}
-	return repaired, skipped, cleanup, true
+	return repaired, skipped, cleanup, false
 }
 
 // readsAsKnownHosts asks the parser that will read the file whether it accepts

@@ -5,7 +5,7 @@ everything you need to get started.
 
 ## Prerequisites
 
-- **Go 1.26+** (toolchain **1.27.4**) — the version `go.mod` requires
+- **Go 1.26+** (toolchain **1.27.5**) — the version `go.mod` requires
 - **Git** — for version control
 - **Node.js 24+ and pnpm 10** (optional) — only if you work on Studio
   (`desktop/`)

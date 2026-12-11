@@ -197,8 +197,11 @@ func TestAMismatchAfterSkippedLinesNamesTheUsersFileAndLine(t *testing.T) {
 func TestUnreadableLinesStillFailClosedWhereSkippingCouldWidenTrust(t *testing.T) {
 	key := generateECDSASigner(t).PublicKey()
 	missing := filepath.Join(testenv.TempDir(t), "missing")
-	for name, tc := range map[string]struct{ system, managed string }{
-		"a corrupt marker line in the managed file": {managed: "@revoked pjc-wsl.local " + "ecdsa-sha2-nistp256 !!!\n"},
+	for name, tc := range map[string]struct {
+		system, managed string
+		trustMarker     bool
+	}{
+		"a corrupt marker line in the managed file": {managed: "@revoked pjc-wsl.local " + "ecdsa-sha2-nistp256 !!!\n", trustMarker: true},
 		"a corrupt line in a system file":           {system: brokenWSLLine(key) + "\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -211,12 +214,20 @@ func TestUnreadableLinesStillFailClosedWhereSkippingCouldWidenTrust(t *testing.T
 					t.Fatal(err)
 				}
 			}
-			if err := os.WriteFile(managed, []byte(tc.managed), 0o600); err != nil {
+			managedContent := tc.managed
+			if tc.trustMarker {
+				managedContent += knownhosts.Line([]string{"good.example"}, key) + "\n"
+			}
+			if err := os.WriteFile(managed, []byte(managedContent), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			policy := &HostKeyPolicy{SystemKnownHosts: []string{system}, ManagedPath: managed}
-			if _, err := policy.Callback(context.Background(), "x"); err == nil {
+			_, err := policy.Callback(context.Background(), "x")
+			if err == nil {
 				t.Fatal("the load went through with a line it could not read")
+			}
+			if tc.trustMarker && !errors.Is(err, ErrUnsafeKnownHostMarker) {
+				t.Fatalf("unreadable trust marker: %v", err)
 			}
 		})
 	}
