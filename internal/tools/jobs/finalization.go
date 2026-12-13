@@ -22,6 +22,20 @@ type jobFinalizers struct {
 	err       error
 }
 
+// WithFinalizer registers a cleanup callback that runs once when the job ends
+// or is rejected before invocation.
+func WithFinalizer(fn func(Finalization) error) StartOption {
+	return func(j *Job) {
+		if fn == nil {
+			return
+		}
+		if j.finalization == nil {
+			j.finalization = &jobFinalizers{}
+		}
+		j.finalization.callbacks = append(j.finalization.callbacks, fn)
+	}
+}
+
 func (j *Job) finalize(state Finalization) error {
 	f := j.finalization
 	if f == nil {
@@ -68,7 +82,8 @@ func (m *Manager) finishUninvokedJob(j *Job, st Status, cause error) {
 	if j.status != Killed && j.status != Interrupted {
 		j.status = st
 	}
+	notify := j.notifyCompletion
 	j.mu.Unlock()
 	close(j.done)
-	m.publishCompletion(ev)
+	m.publishTerminal(ev, notify)
 }
