@@ -40,7 +40,7 @@ func (p *subagentHookProvider) Stream(_ context.Context, req provider.Request) (
 	case 0:
 		emitReadFile(ch, "parent-read", "secret.txt")
 	case 1:
-		args := `{"tasks":[{"title":"t","task":"read secret.txt","tools":["read_file"]}]}`
+		args := `{"tasks":[{"title":"t","task":"read secret.txt","tools":["read_file"]}],"run_in_background":false}`
 		if strings.HasSuffix(p.delegationTool, "skill") {
 			args = `{"name":"hook-probe","arguments":"read secret.txt"}`
 		}
