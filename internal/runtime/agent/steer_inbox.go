@@ -9,9 +9,8 @@ import (
 	"reasonix/internal/contract/provider"
 )
 
-// steerEntry is one mid-turn guidance admission. host marks the ones the
-// runtime queued for itself, which the model must not read as the user
-// speaking.
+// steerEntry is one mid-turn guidance admission. source is who spoke; only
+// the user's guidance may promote a foreground batch.
 type steerEntry struct {
 	display string
 	itemID  string
@@ -28,10 +27,7 @@ type steerEntry struct {
 	via *provider.Via
 }
 
-// steerInbox is the guidance admitted while a Run is executing. The queue and
-// the two flags share one lifetime — opened on the way into Run, closed on the
-// way out — so they move as one state rather than as separate flags a caller
-// could leave in a combination no Run ever produces.
+// steerInbox is the guidance admitted while a Run is executing.
 type steerInbox struct {
 	mu    sync.Mutex
 	queue []steerEntry
@@ -39,7 +35,9 @@ type steerInbox struct {
 	// what tells a caller its guidance has been picked up.
 	drainedQueue bool
 	// running is true while a Run is executing. Intake is open only then.
-	running bool
+	running  bool
+	wake     chan struct{}
+	wakeUser chan struct{}
 }
 
 // open admits guidance for the Run that is starting.
@@ -48,10 +46,11 @@ func (s *steerInbox) open() {
 	defer s.mu.Unlock()
 	s.drainedQueue = false
 	s.running = true
+	s.wake = make(chan struct{})
+	s.wakeUser = make(chan struct{})
 }
 
-// admit queues guidance and reports whether intake was open. On false nothing
-// was queued and the caller has to deliver it another way.
+// admit queues guidance and reports whether intake was open.
 func (s *steerInbox) admit(e steerEntry) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -60,7 +59,45 @@ func (s *steerInbox) admit(e steerEntry) bool {
 	}
 	s.queue = append(s.queue, e)
 	s.drainedQueue = false
+	close(s.wake)
+	s.wake = make(chan struct{})
+	if !e.host {
+		close(s.wakeUser)
+		s.wakeUser = make(chan struct{})
+	}
 	return true
+}
+
+func (s *steerInbox) signal() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.queue) > 0 {
+		return closedSteerSignal()
+	}
+	if s.wake == nil {
+		s.wake = make(chan struct{})
+	}
+	return s.wake
+}
+
+func (s *steerInbox) userSignal() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range s.queue {
+		if !e.host {
+			return closedSteerSignal()
+		}
+	}
+	if s.wakeUser == nil {
+		s.wakeUser = make(chan struct{})
+	}
+	return s.wakeUser
+}
+
+func closedSteerSignal() <-chan struct{} {
+	ch := make(chan struct{})
+	close(ch)
+	return ch
 }
 
 // take removes the next entry. Loading its body is the caller's, so no inbox
@@ -140,6 +177,14 @@ func (s *steerInbox) close() []steerEntry {
 		s.drainedQueue = true
 	}
 	s.running = false
+	if s.wake != nil {
+		close(s.wake)
+		s.wake = nil
+	}
+	if s.wakeUser != nil {
+		close(s.wakeUser)
+		s.wakeUser = nil
+	}
 	return pending
 }
 
@@ -282,7 +327,10 @@ func (a *Agent) steerQueueLen() int {
 }
 
 func (a *Agent) landSteer(text string, entry steerEntry) {
-	a.sess.conversation.Add(provider.Message{Role: provider.RoleUser, Content: a.withTurnPreferences(sessionstore.MidTurnSteerMessage(text, entry.host)), RawContent: entry.display, Images: entry.images, Via: entry.via})
+	a.sess.conversation.Add(provider.Message{
+		Role: provider.RoleUser, Content: a.withTurnPreferences(sessionstore.MidTurnSteerMessage(text, entry.host)),
+		RawContent: entry.display, Images: entry.images, Via: entry.via, HostAuthored: entry.host,
+	})
 	display := entry.display
 	if display == "" {
 		display = text

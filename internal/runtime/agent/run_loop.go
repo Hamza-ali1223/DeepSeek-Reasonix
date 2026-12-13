@@ -183,8 +183,7 @@ func (a *Agent) openUserTurn(ctx context.Context, providerInput, rawInput string
 	}
 	pending := provider.Message{
 		Role: provider.RoleUser, Content: input, RawContent: rawContent,
-		Images: UserImages(ctx),
-	}
+		Images: UserImages(ctx), HostAuthored: a.svc.hostAuthoredPrompt}
 	a.announceOwnTurn(ctx, pending)
 	a.emitTurnPhase(event.TurnPhaseWorking)
 	pending.CreatedAt = time.Now().UnixMilli()
