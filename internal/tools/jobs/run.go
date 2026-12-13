@@ -85,15 +85,18 @@ func (m *Manager) launchJob(ctx context.Context, j *Job, run func(context.Contex
 		}
 		resultRef := j.artifactRefLocked()
 		j.mu.Unlock()
+
 		// An observable terminal status must imply its completion is already
 		// queued: Wait only blocks on Running jobs, so recording second would let
 		// a drain race ahead of the bookkeeping.
 		ev := m.recordCompletion(parentSession, id, kind, label, resultRef, st, err)
-
 		j.mu.Lock()
-		if j.status != Killed && j.status != Interrupted { // a status published on cancel stands
+		if j.status != Killed && j.status != Interrupted {
 			j.status = st
 		}
+		// Read notifyCompletion alongside the terminal status transition so
+		// PromoteCompletion cannot observe Running and still have publication dropped.
+		notify := j.notifyCompletion
 		if j.artifact.path != "" && j.artifact.complete {
 			j.result = ""
 			j.tail = nil
@@ -101,6 +104,6 @@ func (m *Manager) launchJob(ctx context.Context, j *Job, run func(context.Contex
 		j.mu.Unlock()
 		close(j.done)
 		// Only now would a woken turn's first question get "terminal".
-		m.publishCompletion(ev)
+		m.publishTerminal(ev, notify)
 	}()
 }

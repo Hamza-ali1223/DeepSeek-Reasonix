@@ -78,6 +78,88 @@ func TestStartForSessionStampsJobContext(t *testing.T) {
 	}
 }
 
+func TestDuplicateJobIdentityRefusesBeforeOpeningArtifacts(t *testing.T) {
+	m := NewManager(event.Discard)
+	defer m.Close()
+	id := SubagentJobID("sa_duplicate")
+	first := m.StartForSession("session-a", "subagent", "first", func(context.Context, io.Writer) (string, error) {
+		return "first answer", nil
+	}, WithJobIdentity(id))
+	firstResult, _ := m.WaitForSession(context.Background(), "session-a", []string{id}, WaitOptions{Timeout: 5 * time.Second})
+	if len(firstResult) != 1 || firstResult[0].Output != "first answer" {
+		t.Fatalf("original result = %+v, want first answer", firstResult)
+	}
+
+	invoked := false
+	second := m.StartForSession("session-a", "subagent", "second", func(context.Context, io.Writer) (string, error) {
+		invoked = true
+		return "second answer", nil
+	}, WithJobIdentity(id))
+	if second == first || second.ID == id {
+		t.Fatalf("duplicate did not get its own failed identity: first=%q second=%q", first.ID, second.ID)
+	}
+	failed, _ := m.WaitForSession(context.Background(), "session-a", []string{second.ID}, WaitOptions{Timeout: 5 * time.Second})
+	if len(failed) != 1 || failed[0].Status != Failed || !strings.Contains(failed[0].Output, "already exists") {
+		t.Fatalf("duplicate launch = %+v, want a distinct failed job", failed)
+	}
+	if invoked {
+		t.Fatal("a duplicate identity ran the replacement")
+	}
+	result, _ := m.WaitForSession(context.Background(), "session-a", []string{id}, WaitOptions{Timeout: 5 * time.Second})
+	if len(result) != 1 || result[0].Output != "first answer" {
+		t.Fatalf("result after duplicate = %+v, want the original answer", result)
+	}
+}
+
+type promoteOnRecordDone struct {
+	m       *Manager
+	session string
+	status  Status
+	known   bool
+}
+
+func (*promoteOnRecordDone) RecordStart(string, string, string) {}
+func (p *promoteOnRecordDone) RecordDone(id string, _ Status, _ error) {
+	p.status, p.known = p.m.PromoteCompletion(p.session, id)
+}
+
+type captureCompletionObserver struct {
+	ch chan CompletionEvent
+}
+
+func (c *captureCompletionObserver) OnJobCompletion(_ context.Context, ev CompletionEvent) error {
+	c.ch <- ev
+	return nil
+}
+
+func TestPromoteCompletionDuringRecordCompletionPublishesOnce(t *testing.T) {
+	m := NewManager(event.Discard)
+	defer m.Close()
+	obs := &captureCompletionObserver{ch: make(chan CompletionEvent, 2)}
+	m.SetCompletionObserver(obs)
+	rec := &promoteOnRecordDone{m: m, session: "session-a"}
+	m.SetTaskRecorder(rec)
+
+	j := m.StartForSession("session-a", "subagent", "race", func(context.Context, io.Writer) (string, error) {
+		return "done", nil
+	}, WithoutCompletionNotification())
+	res, _ := m.WaitForSession(context.Background(), "session-a", []string{j.ID}, WaitOptions{Timeout: 5 * time.Second})
+	if len(res) != 1 || res[0].Status != Done {
+		t.Fatalf("job result = %+v, want done", res)
+	}
+	if !rec.known || rec.status != Running {
+		t.Fatalf("PromoteCompletion during recordCompletion = (%q, %v), want (running, true)", rec.status, rec.known)
+	}
+	select {
+	case ev := <-obs.ch:
+		if ev.JobID != j.ID || ev.Status != Done {
+			t.Fatalf("published event = %+v, want job %q done", ev, j.ID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("promoted job dropped its terminal completion event")
+	}
+}
+
 func TestReserveStartForSessionIsAtomic(t *testing.T) {
 	m := NewManager(event.Discard)
 	defer m.Close()

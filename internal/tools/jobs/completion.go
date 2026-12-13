@@ -110,6 +110,34 @@ func (m *Manager) publishCompletion(ev CompletionEvent) {
 	m.ackCompletion(ev.ID)
 }
 
+// PromoteCompletion lets a foreground caller promote a running job: from now on
+// its terminal event may open a turn. The status check and the flag move under
+// the job's lock, so a job that already finished reports its terminal status
+// instead of being promoted after its completion was acknowledged. The bool
+// reports whether the manager still knows the job.
+func (m *Manager) PromoteCompletion(parentSession, id string) (Status, bool) {
+	j := m.get(parentSession, id)
+	if j == nil {
+		return "", false
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.status == Running {
+		j.notifyCompletion = true
+	}
+	return j.status, true
+}
+
+// publishTerminal publishes ev only when the job may open a turn; otherwise it
+// drops the manager's queued note so the collecting caller is the only reader.
+func (m *Manager) publishTerminal(ev CompletionEvent, notify bool) {
+	if notify {
+		m.publishCompletion(ev)
+		return
+	}
+	m.ackCompletion(ev.ID)
+}
+
 // artifactRefLocked is the job's own log path once it is complete. Callers hold
 // j.mu.
 func (j *Job) artifactRefLocked() string {

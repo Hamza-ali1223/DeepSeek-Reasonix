@@ -262,6 +262,29 @@ func TestRestoreSessionArtifactsAndAdvanceSequence(t *testing.T) {
 	}
 }
 
+func TestRestoreSubagentJobRetainsMutationEvidence(t *testing.T) {
+	sessionPath := filepath.Join(testenv.TempDir(t), "session.jsonl")
+	first := NewManager(event.Discard)
+	first.SetActiveSessionPath("session", sessionPath)
+	j := first.StartForSession("session", "subagent", "writer", func(ctx context.Context, _ io.Writer) (string, error) {
+		PublishEvidence(ctx, evidence.ChildEvidenceSummary{Receipts: []evidence.Receipt{{
+			Mutation: true, Success: true, ToolName: "write_file", Paths: []string{"written.go"},
+		}}})
+		return "done", nil
+	})
+	<-j.done
+	first.Close()
+
+	second := NewManager(event.Discard)
+	defer second.Close()
+	second.SetActiveSessionPath("session", sessionPath)
+	got := second.LeaseEvidenceForSession("session", j.ID)
+	paths := got.MutationPaths()
+	if len(paths) != 1 || paths[0] != "written.go" {
+		t.Fatalf("restored subagent evidence = %+v, want written.go", got)
+	}
+}
+
 func TestRestoreRunningArtifactAsInterrupted(t *testing.T) {
 	sessionPath := filepath.Join(testenv.TempDir(t), "session.jsonl")
 	dir := ArtifactDir(sessionPath)

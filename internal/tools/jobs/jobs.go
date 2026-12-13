@@ -106,18 +106,19 @@ type Job struct {
 	SessionID string
 	Present   Presentation // set once, at start
 
-	mu          sync.Mutex
-	tail        []byte
-	written     int64 // everything the job has ever produced, for comparing two moments
-	readOffset  int64
-	status      Status
-	result      string
-	resultRead  bool // result already surfaced by Output (task jobs stream nothing to buf)
-	times       jobTimes
-	runReturned bool
-	cancel      context.CancelFunc
-	done        chan struct{}
-	stalled     bool
+	mu               sync.Mutex
+	tail             []byte
+	written          int64 // everything the job has ever produced, for comparing two moments
+	readOffset       int64
+	status           Status
+	result           string
+	resultRead       bool // result already surfaced by Output (task jobs stream nothing to buf)
+	times            jobTimes
+	runReturned      bool
+	cancel           context.CancelFunc
+	done             chan struct{}
+	stalled          bool
+	notifyCompletion bool
 
 	watches      []*outputWatch
 	artifact     jobArtifact
@@ -314,7 +315,7 @@ func (m *Manager) Start(kind, label string, run func(ctx context.Context, out io
 // subsequent os.MkdirAll + os.OpenFile to create files at locations controlled
 // by the caller (subject to the running process's filesystem permissions).
 func validatePathSegment(name, field string) error {
-	if field == "kind" && name == "" {
+	if (field == "kind" || field == "job identity") && name == "" {
 		return fmt.Errorf("jobs: %s must not be empty", field)
 	}
 	for i, r := range name {
@@ -331,36 +332,6 @@ func validatePathSegment(name, field string) error {
 	return nil
 }
 
-// startInvalid registers a job that failed validation BEFORE any goroutine or
-// artifact was created. The job is observable to Wait / list calls as Failed
-// with the validation error recorded in artifactErr, and no run goroutine is
-// started so the manager's wg is unaffected.
-func (m *Manager) startInvalid(parentSession, kind, label string, validationErr error, opts ...StartOption) *Job {
-	finishedAt := nowMs()
-	m.mu.Lock()
-	m.seq++
-	id := fmt.Sprintf("invalid-%d", m.seq)
-	j := &Job{
-		ID:          id,
-		Kind:        kind,
-		Label:       label,
-		SessionID:   parentSession,
-		status:      Running,
-		times:       jobTimes{started: finishedAt, activity: finishedAt, finished: finishedAt},
-		runReturned: true,
-		cancel:      func() {},
-		done:        make(chan struct{}),
-		artifact:    jobArtifact{complete: false, err: validationErr.Error()},
-	}
-	applyOptions(j, opts)
-	key := jobKey(parentSession, id)
-	m.jobs[key] = j
-	m.order = append(m.order, key)
-	m.mu.Unlock()
-	m.finishUninvokedJob(j, Failed, validationErr)
-	return j
-}
-
 // StartForSession launches a job owned by parentSession. Session-scoped readers
 // only see jobs whose owner matches the active session.
 func (m *Manager) StartForSession(parentSession, kind, label string, run func(ctx context.Context, out io.Writer) (string, error), opts ...StartOption) *Job {
@@ -375,24 +346,33 @@ func (m *Manager) StartForSession(parentSession, kind, label string, run func(ct
 	m.mu.Lock()
 	m.seq++
 	id := fmt.Sprintf("%s-%d", kind, m.seq)
-	ctx, cancel := context.WithCancel(m.root)
-	startedAt := nowMs()
-	logPath, metaPath, file, artifactErr := m.openArtifactLocked(parentSession, id)
 	j := &Job{
-		ID:        id,
-		Kind:      kind,
-		Label:     label,
-		SessionID: parentSession,
-		status:    Running,
-		times:     jobTimes{started: startedAt, activity: startedAt},
-		cancel:    cancel,
-		done:      make(chan struct{}),
-		artifact:  jobArtifact{path: logPath, metaPath: metaPath, file: file, complete: artifactErr == "", err: artifactErr},
+		ID:               id,
+		Kind:             kind,
+		Label:            label,
+		SessionID:        parentSession,
+		status:           Running,
+		times:            jobTimes{started: nowMs(), activity: nowMs()},
+		notifyCompletion: true,
+		done:             make(chan struct{}),
 	}
 	applyOptions(j, opts)
+	if err := validatePathSegment(j.ID, "job identity"); err != nil {
+		m.mu.Unlock()
+		return m.startInvalid(parentSession, kind, label, err, opts...)
+	}
+	key := jobKey(parentSession, j.ID)
+	if m.jobs[key] != nil {
+		m.mu.Unlock()
+		return m.startInvalid(parentSession, kind, label, fmt.Errorf("job identity %q already exists", j.ID), opts...)
+	}
+	ctx, cancel := context.WithCancel(m.root)
+	j.cancel = cancel
+	logPath, metaPath, file, artifactErr := m.openArtifactLocked(parentSession, j.ID)
+	j.artifact = jobArtifact{path: logPath, metaPath: metaPath, file: file, complete: artifactErr == "", err: artifactErr}
 	ctx = WithSession(ctx, parentSession)
 	ctx = context.WithValue(ctx, jobCtxKey{}, j)
-	key := jobKey(parentSession, id)
+	id = j.ID
 	m.jobs[key] = j
 	m.order = append(m.order, key)
 	m.mu.Unlock()
@@ -480,7 +460,7 @@ func (m *Manager) writeJobMetaLocked(j *Job, st Status) error {
 		ArtifactError:    j.artifact.err,
 		LogPath:          filepath.Base(j.artifact.path),
 	}
-	if j.Kind == "task" {
+	if jobCarriesEvidence(j.Kind) {
 		meta.MutationEvidenceVersion = mutationEvidenceVersion
 		meta.MutationEvidence = mutationEvidenceForArtifact(j.evidence)
 	}
@@ -505,7 +485,7 @@ func mutationEvidenceForArtifact(summary evidence.ChildEvidenceSummary) *artifac
 }
 
 func mutationEvidenceFromArtifact(meta artifactMeta) evidence.ChildEvidenceSummary {
-	if meta.Kind != "task" {
+	if !jobCarriesEvidence(meta.Kind) {
 		return evidence.ChildEvidenceSummary{}
 	}
 	if meta.MutationEvidenceVersion != mutationEvidenceVersion {
