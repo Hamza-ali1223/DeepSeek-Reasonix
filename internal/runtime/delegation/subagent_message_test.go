@@ -63,13 +63,19 @@ func TestParentAndChildMessagesStayHostAuthored(t *testing.T) {
 	defer jm.Close()
 	store := runner.Store
 	running := make(chan provider.Request, 1)
+	sentGuidance := make(chan struct{})
 	guided := make(chan struct{})
 	var guidanceOnce sync.Once
-	runner.Provider = &messagingProvider{step: func(_ context.Context, round int, req provider.Request) []provider.Chunk {
+	runner.Provider = &messagingProvider{step: func(stepCtx context.Context, round int, req provider.Request) []provider.Chunk {
 		if round == 1 {
 			select {
 			case running <- req:
 			default:
+			}
+			select {
+			case <-sentGuidance:
+			case <-stepCtx.Done():
+				return nil
 			}
 			// The tool call is outstanding while the parent speaks to the child.
 			return []provider.Chunk{{Type: provider.ChunkToolCall, ToolCall: &provider.ToolCall{
@@ -128,6 +134,7 @@ func TestParentAndChildMessagesStayHostAuthored(t *testing.T) {
 			if !strings.Contains(answer, "Guidance delivered") {
 				t.Fatalf("steering response = %q", answer)
 			}
+			close(sentGuidance)
 			break
 		}
 		if time.Now().After(deadline) {
