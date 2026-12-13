@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -28,11 +29,15 @@ type traceScript struct {
 	mu     sync.Mutex
 	round  int
 	script [][]provider.Chunk
+	child  *traceScript
 }
 
 func (p *traceScript) Name() string { return "trace-script" }
 
-func (p *traceScript) Stream(context.Context, provider.Request) (<-chan provider.Chunk, error) {
+func (p *traceScript) Stream(ctx context.Context, req provider.Request) (<-chan provider.Chunk, error) {
+	if p.child != nil && slices.ContainsFunc(req.Tools, func(schema provider.ToolSchema) bool { return schema.Name == "message_parent" }) {
+		return p.child.Stream(ctx, req)
+	}
 	p.mu.Lock()
 	i := p.round
 	p.round++
@@ -65,6 +70,7 @@ type traceReading struct {
 type traceCase struct {
 	input            string
 	executor         [][]provider.Chunk
+	child            [][]provider.Chunk
 	planner          [][]provider.Chunk
 	workMode         string
 	plannerSelection string
@@ -85,7 +91,11 @@ func runTrace(t *testing.T, tc traceCase) traceReading {
 	closeSharedCatalogsOnCleanup(t)
 	kind := "trace-script-" + t.Name()
 	provider.Register(kind, func(provider.Config) (provider.Provider, error) {
-		return &traceScript{script: tc.executor}, nil
+		p := &traceScript{script: tc.executor}
+		if tc.child != nil {
+			p.child = &traceScript{script: tc.child}
+		}
+		return p, nil
 	})
 	agentBlock := "[agent]\nsystem_prompt = \"BASE\"\n"
 	providers := "[[providers]]\nname = \"test-model\"\nkind = \"" + kind + "\"\nmodel = \"x\"\n"

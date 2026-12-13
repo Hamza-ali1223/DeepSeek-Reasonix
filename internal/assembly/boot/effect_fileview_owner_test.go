@@ -24,10 +24,12 @@ func (p *routedByTools) Stream(ctx context.Context, req provider.Request) (<-cha
 		close(ch)
 		return ch, nil
 	}
-	if len(req.Tools) > 3 {
-		return p.parent.Stream(ctx, req)
+	for _, schema := range req.Tools {
+		if schema.Name == "message_parent" {
+			return p.child.Stream(ctx, req)
+		}
 	}
-	return p.child.Stream(ctx, req)
+	return p.parent.Stream(ctx, req)
 }
 
 func TestEffectChildReadCannotRefreshParentFileView(t *testing.T) {
@@ -47,7 +49,8 @@ func TestEffectChildReadCannotRefreshParentFileView(t *testing.T) {
 				t.Error(err)
 			}
 			return browserCall("delegate", "spawn_agents", map[string]any{
-				"tasks": []map[string]any{{"title": "read", "task": "Read notes.md"}},
+				"tasks":             []map[string]any{{"title": "read", "task": "Read notes.md"}},
+				"run_in_background": false,
 			})
 		},
 		func(string) *provider.ToolCall {
@@ -83,8 +86,13 @@ model = "parent"
 	ctrl.SetToolApprovalMode(control.ToolApprovalYolo)
 	runErr := ctrl.Run(context.Background(), "Delegate a read and then update notes.md")
 	childRequests := child.requests()
+	parentRequests := parent.requests()
 	if len(childRequests) < 2 {
-		t.Fatalf("child never completed its read: %d requests; run=%v", len(childRequests), runErr)
+		results := []string(nil)
+		if len(parentRequests) > 0 {
+			results = effectToolResults(parentRequests[len(parentRequests)-1])
+		}
+		t.Fatalf("child never completed its read: %d requests; run=%v; parent results=%v; parent requests=%d", len(childRequests), runErr, results, len(parentRequests))
 	}
 	childResults := effectToolResults(childRequests[len(childRequests)-1])
 	if len(childResults) == 0 || !strings.Contains(childResults[0], "the user's new version") {

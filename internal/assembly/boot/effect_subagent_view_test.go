@@ -125,6 +125,9 @@ model = "x"
 	if err != nil || len(runs) != 1 || runs[0].State != delegation.RunRunning {
 		t.Fatalf("runs while the child is held = %+v err=%v, want one running run", runs, err)
 	}
+	if runs[0].JobID == "" {
+		t.Fatalf("running child lost its controlling job identity: %+v", runs[0])
+	}
 	live, err := ctrl.SubagentTranscript(runs[0].Ref, 0, 0)
 	if err != nil || !live.Live || !transcriptSays(live, "slow edits") {
 		t.Fatalf("live transcript = %+v err=%v, want the child's task in a live read", live, err)

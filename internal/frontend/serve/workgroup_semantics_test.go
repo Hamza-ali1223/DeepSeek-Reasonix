@@ -205,17 +205,22 @@ func hostAdvanceCase() traceCase {
 }
 
 func subagentCase() traceCase {
-	return traceCase{input: "go", executor: [][]provider.Chunk{
-		{say("delegating"), provider.Chunk{Type: provider.ChunkToolCall, ToolCall: &provider.ToolCall{
-			ID: "call-task", Name: "spawn_agents",
-			Arguments: `{"tasks":[{"title":"probe","task":"read reasonix.toml and report"}]}`,
-		}}},
-		{provider.Chunk{Type: provider.ChunkToolCall, ToolCall: &provider.ToolCall{
-			ID: "child-read", Name: "read_file", Arguments: `{"path":"reasonix.toml"}`,
-		}}},
-		{say("child done")},
-		{say("parent done")},
-	}}
+	return traceCase{
+		input: "go",
+		executor: [][]provider.Chunk{
+			{say("delegating"), provider.Chunk{Type: provider.ChunkToolCall, ToolCall: &provider.ToolCall{
+				ID: "call-task", Name: "spawn_agents",
+				Arguments: `{"tasks":[{"title":"probe","task":"read reasonix.toml and report"}],"run_in_background":false}`,
+			}}},
+			{say("parent done")},
+		},
+		child: [][]provider.Chunk{
+			{provider.Chunk{Type: provider.ChunkToolCall, ToolCall: &provider.ToolCall{
+				ID: "child-read", Name: "read_file", Arguments: `{"path":"reasonix.toml"}`,
+			}}},
+			{say("child done")},
+		},
+	}
 }
 
 // frame builds one wire frame for the two rules whose production shape this
