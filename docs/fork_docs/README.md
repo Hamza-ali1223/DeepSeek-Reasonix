@@ -26,6 +26,7 @@ belongs in this folder, so the shared tree stays portable back upstream.
 | `PLANNER_RESEARCH_BUDGET_CONTRACT.md` | What bounds a planning turn's research, what the planner is told, and what its last round may still do |
 | `PLANNER_CONSULTATION_LIMITS_CONTRACT.md` | What bounds one consultation and one turn's consultation count |
 | `PLANNER_APPROVAL_MODE_SWITCH_CONTRACT.md` | What the work mode becomes once a plan is accepted, and when the card is always shown |
+| `ASYNC_DELEGATION_CONTRACT.md` | How background sub-agents, foreground collection, parent messaging, and permission-preserving resume stay owned |
 | `PLANNER_CACHE_HIT_CONTRACT.md` | What Studio's cache-hit reading counts, and what a low reading does not establish |
 | `COMPUTER_AMBIGUOUS_WINDOW_CONTRACT.md` | How ambiguous multi-window computer targets refuse with candidate windows |
 | `CUA_DRIVER_059_CONTRACT.md` | How CUA Driver 0.59.0 provides structured snapshots, background drag and bounded recovery guidance |
