@@ -50,17 +50,22 @@ type SubagentMeta struct {
 	// ExecutionID is which execution this transcript belongs to — a different
 	// question from ParentToolCallID, which names the provider-visible call it
 	// descends from. Empty is a record written before the two were told apart.
-	ExecutionID      string   `json:"executionId,omitempty"`
-	WorkspaceRoot    string   `json:"workspaceRoot"`
-	ParentSession    string   `json:"parentSession,omitempty"`
-	ParentToolCallID string   `json:"parentToolCallId,omitempty"`
+	ExecutionID      string `json:"executionId,omitempty"`
+	WorkspaceRoot    string `json:"workspaceRoot"`
+	ParentSession    string `json:"parentSession,omitempty"`
+	ParentToolCallID string `json:"parentToolCallId,omitempty"`
+	// JobID is the background job carrying this run; empty for a foreground one.
+	JobID            string   `json:"jobId,omitempty"`
 	ParentTurn       string   `json:"parentTurn,omitempty"`
 	ForkedFrom       string   `json:"forkedFrom,omitempty"`
 	SystemPromptHash string   `json:"systemPromptHash"`
 	ToolScope        []string `json:"toolScope"`
 	ToolSchemaHash   string   `json:"toolSchemaHash"`
-	Model            string   `json:"model"`
-	Effort           string   `json:"effort"`
+	// ReadOnly records that the run carried the strict read-only ceiling. Nil
+	// is a record written before the posture was stored.
+	ReadOnly *bool  `json:"readOnly,omitempty"`
+	Model    string `json:"model"`
+	Effort   string `json:"effort"`
 	// Capsule records what context this run was given; CapsuleHash is its
 	// stable identity for comparing two runs.
 	Capsule     ContextCapsule `json:"capsule"`
@@ -90,6 +95,12 @@ type SubagentArtifact struct {
 	Meta        SubagentMeta
 }
 
+// subagentsTreeName is the folder one session's worker transcripts live in,
+// beside that session's own transcript. A walk over a sessions directory skips
+// it whole: those transcripts are reached through the session that spawned
+// them, never as conversations of their own.
+const subagentsTreeName = "subagents"
+
 // ListSubagentsByParent returns persisted sub-agent artifacts whose metadata
 // declares the given parent session owner.
 func ListSubagentsByParent(sessionDir, parentSession string) ([]SubagentArtifact, error) {
@@ -97,7 +108,7 @@ func ListSubagentsByParent(sessionDir, parentSession string) ([]SubagentArtifact
 	if strings.TrimSpace(sessionDir) == "" || parentSession == "" {
 		return nil, nil
 	}
-	dir := filepath.Join(sessionDir, "subagents")
+	dir := filepath.Join(sessionDir, subagentsTreeName)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
