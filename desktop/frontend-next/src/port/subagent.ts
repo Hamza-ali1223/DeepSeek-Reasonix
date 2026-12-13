@@ -12,6 +12,8 @@ export interface SubagentRun {
   model: string;
   effort?: string;
   state: SubagentState;
+  /** The background job controlling this run; absent for a foreground run. */
+  jobId?: string;
   /** The transcript tool call that spawned the run. */
   parentCall?: string;
   startedAt: number;

@@ -32,6 +32,7 @@ export function UserCard({
   item,
   port,
   cp,
+  foldedByDefault = false,
   onResend,
   onWithdraw,
   onPrepareRewind,
@@ -40,6 +41,7 @@ export function UserCard({
   item: Extract<Item, { t: "user" }>;
   port?: Pick<AgentPort, "workspaceImageURL">;
   cp?: Checkpoint;
+  foldedByDefault?: boolean;
   onResend?: (turn: number, text: string) => Promise<void>;
   onWithdraw?: (itemId: string) => void | Promise<void>;
   onPrepareRewind?: (turn: number, scope: RewindScope) => Promise<RewindPlan>;
@@ -114,7 +116,12 @@ export function UserCard({
                 const src = port.workspaceImageURL(path);
                 return <SavedImage key={src} path={path} src={src} />;
               })}</div>}
-              {pin ? <SkillPinView pin={pin} /> : <div className="txt" dir="auto">{item.text}</div>}
+              {pin ? <SkillPinView pin={pin} /> : foldedByDefault ? (
+                <details className="user-fold">
+                  <summary>{item.text.split("\n")[0]}</summary>
+                  <div className="txt" dir="auto">{item.text}</div>
+                </details>
+              ) : <div className="txt" dir="auto">{item.text}</div>}
             </>
           ) : (
             <div className="reask">

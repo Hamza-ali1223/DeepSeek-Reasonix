@@ -88,6 +88,7 @@ interface Props {
   onKeepHere: () => void;
   onSuggest?: (text: string) => void;
   foldWork?: boolean;
+  foldUserMessages?: boolean;
   turnRunning?: boolean;
   orbital?: OrbitalLive;
   scope?: string;
@@ -106,7 +107,7 @@ interface Props {
   brought?: { ids: string[]; bring: (id: string) => void; dismiss: (id: string) => void };
 }
 
-export function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = {}, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, turnRunning = false, orbital, scope = "" }: Props) {
+export function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = {}, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, foldUserMessages = false, turnRunning = false, orbital, scope = "" }: Props) {
   // A block the selection touches must not leave the DOM. Unmounting the node a
   // selection is anchored to makes the browser remap that selection onto
   // whatever is still mounted — which reads as "I selected up there and the
@@ -474,7 +475,7 @@ export function Transcript({ items: every, port, historyPaging, entering, onEnte
 
   const bring = brought?.bring;
   const onBring = useMemo(() => (bring ? (id: string) => { bring(id); resume(); } : undefined), [bring, resume]);
-  const rowProps = { onBring, owed, echoes, port, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, takeovers, onExtSubmit, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, reply, onResend, onWithdraw };
+  const rowProps = { onBring, owed, echoes, port, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, takeovers, onExtSubmit, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, reply, onResend, onWithdraw, foldUserMessages };
 
   const marks = railMarks(blocks, (id) => checkpoints.get(id)?.files ?? 0);
 
@@ -630,6 +631,7 @@ interface RowHandlers {
   onResend: Props["onResend"];
   onWithdraw: Props["onWithdraw"];
   onCommitFileRevert: Props["onCommitFileRevert"];
+  foldUserMessages?: boolean;
 }
 
 const ActivityGroup = memo(function ActivityGroup({
@@ -712,6 +714,7 @@ const Row = memo(function Row({
   onCommitRewind,
   onPrepareFileRevert,
   onCommitFileRevert,
+  foldUserMessages,
   afterAnswer,
   settled,
   orbState,
@@ -734,6 +737,7 @@ const Row = memo(function Row({
           item={it}
           port={port}
           cp={cp}
+          foldedByDefault={foldUserMessages}
           onResend={onResend}
           onWithdraw={onWithdraw}
           onPrepareRewind={onPrepareRewind}

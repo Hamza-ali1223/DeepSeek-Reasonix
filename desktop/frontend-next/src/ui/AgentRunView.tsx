@@ -54,27 +54,32 @@ export function AgentRunView({ port, run, shown, onShowCall }: { port: AgentPort
   const items = task ? all.slice(1) : all;
   const status = info ? delegateStateLabel(info.state) : "";
   const call = info?.parentCall;
+  const stop = info?.jobId && port.cancelJob
+    ? () => port.cancelJob(info.jobId!)
+    : call && port.stopToolCall
+      ? () => port.stopToolCall(call)
+      : undefined;
   return (
     <div className="agentrun" data-state={info?.state}>
       <div className="agentrun-hd">
         <AgentAvatar name={run.name} />
         <span className="who">{run.name}</span>
         {info?.model && <span className="model">{info.model}</span>}
-        {info?.state === "running" && call && port.stopToolCall ? (
-          <button type="button" className="agentrun-stop" data-action="agent.stop" onClick={() => void port.stopToolCall(call).catch(() => {})}>{t("subagent.tab.stop")}</button>
+        {info?.state === "running" && stop ? (
+          <button type="button" className="agentrun-stop" data-action="agent.stop" onClick={() => void stop().catch(() => {})}>{t("subagent.tab.stop")}</button>
         ) : status && <span className="rt">{status}</span>}
       </div>
       {task && (
-        <div className="agentrun-task">
-          <b>{t("subagent.tab.task")}</b>
+        <details className="agentrun-task">
+          <summary><b>{t("subagent.tab.task")}</b></summary>
           <p>{task}</p>
-        </div>
+        </details>
       )}
       {failed && <div className="workbench-error" role="alert">{failed}</div>}
       {!failed && !info && <div className="workbench-empty">{t("common.loading")}</div>}
       {info && (
         <Transcript items={items} {...none} scroll={scroll} revision={messages.length} hidden={false} focus={null} onApprove={noop} onFullAccess={noop} onPlan={noop} onAnswer={noop} onForget={noop}
-          onExtSubmit={noop} onPrepareRewind={noop} onCommitRewind={noop} onPrepareFileRevert={noop} onCommitFileRevert={noop} port={port} turnRunning={info.state === "running"} />
+          onExtSubmit={noop} onPrepareRewind={noop} onCommitRewind={noop} onPrepareFileRevert={noop} onCommitFileRevert={noop} port={port} turnRunning={info.state === "running"} foldUserMessages />
       )}
       {info && (
         <p className="agentrun-note">

@@ -85,9 +85,18 @@
 }
 .agentrun-stop:hover { background: color-mix(in srgb, var(--err) 9%, var(--raised)); }
 .agentrun-stop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.agentrun-task { flex: none; margin: 12px 14px 0; padding: 10px 12px; border: 1px solid var(--hair); border-radius: var(--r-md); background: var(--page); }
-.agentrun-task > b { display: block; margin-bottom: 4px; color: var(--faint); font: var(--w-med) var(--fs-meta)/1.3 var(--ui); }
-.agentrun-task > p { margin: 0; color: var(--text); font: var(--w-reg) var(--fs-ui)/1.6 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+.agentrun-task { flex: none; margin: 12px 14px 0; border: 1px solid var(--hair); border-radius: var(--r-md); background: var(--page); }
+.agentrun-task > summary { display: flex; align-items: center; gap: 6px; padding: 8px 12px; color: var(--faint); font: var(--w-med) var(--fs-meta)/1.3 var(--ui); cursor: pointer; list-style: none; user-select: none; }
+.agentrun-task > summary::-webkit-details-marker { display: none; }
+.agentrun-task > summary::before { content: "▸"; color: var(--muted); transition: transform .12s ease; }
+.agentrun-task[open] > summary::before { transform: rotate(90deg); }
+.agentrun-task > summary > b { font: inherit; color: inherit; }
+.agentrun-task > p { margin: 0; padding: 0 12px 10px; max-height: 36vh; overflow-y: auto; color: var(--text); font: var(--w-reg) var(--fs-ui)/1.6 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+.agentrun .user-fold > summary { display: flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: var(--w-med) var(--fs-meta)/1.4 var(--ui); cursor: pointer; list-style: none; user-select: none; }
+.agentrun .user-fold > summary::-webkit-details-marker { display: none; }
+.agentrun .user-fold > summary::before { content: "▸"; flex: none; transition: transform .12s ease; }
+.agentrun .user-fold[open] > summary::before { transform: rotate(90deg); }
+.agentrun .user-fold[open] > summary { margin-bottom: 6px; }
 .agentrun-note { flex: none; margin: 0 14px 14px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--page); color: var(--muted); font: var(--w-reg) var(--fs-meta)/1.6 var(--ui); }
 .agentrun-note > button { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: var(--w-med); cursor: pointer; }
 .agentrun-note > button:hover { text-decoration: underline; }
