@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JobEntry, JobOutput } from "../port/port";
 import type { ProcessEntry } from "../port/process";
+import type { SubagentRun } from "../port/subagent";
 import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
 import { StudioIcon } from "./StudioIcon";
@@ -20,7 +21,7 @@ export type Deck = "" | "agents" | "jobs" | "processes";
  *  readings sit at the right end of the run rail, beside the other numbers
  *  about this turn, and each opens on hover the way the context reading does —
  *  one gesture for every summary on this row. */
-export function DeckChips({ tasks, jobs, open, onOpen, onCancelJob, onReadJob, onOpenRun, onStopCall, onClearJobs, onOpenJob, onReadProcesses }: { tasks: Task[]; jobs: JobEntry[]; open: Deck; onOpen: (next: (was: Deck) => Deck) => void; onCancelJob?: (id: string) => Promise<void>; onReadJob?: (id: string) => Promise<JobOutput>; onOpenRun?: (call: string) => Promise<boolean>; onStopCall?: (callId: string) => void; onClearJobs?: (ids: string[]) => void; onOpenJob?: (job: JobEntry) => void; onReadProcesses?: () => Promise<ProcessEntry[]> }) {
+export function DeckChips({ tasks, runs = [], jobs, open, onOpen, onCancelJob, onReadJob, onOpenRun, onOpenRunRef, onStopCall, onClearJobs, onOpenJob, onReadProcesses }: { tasks: Task[]; runs?: SubagentRun[]; jobs: JobEntry[]; open: Deck; onOpen: (next: (was: Deck) => Deck) => void; onCancelJob?: (id: string) => Promise<void>; onReadJob?: (id: string) => Promise<JobOutput>; onOpenRun?: (call: string) => Promise<boolean>; onOpenRunRef?: (run: Pick<SubagentRun, "ref" | "name">) => void; onStopCall?: (callId: string) => void; onClearJobs?: (ids: string[]) => void; onOpenJob?: (job: JobEntry) => void; onReadProcesses?: () => Promise<ProcessEntry[]> }) {
   const agentsBox = useRef<HTMLDivElement>(null);
   const jobsBox = useRef<HTMLDivElement>(null);
   const processBox = useRef<HTMLDivElement>(null);
@@ -54,7 +55,19 @@ export function DeckChips({ tasks, jobs, open, onOpen, onCancelJob, onReadJob, o
     );
     return () => { current = false; };
   }, [open, onReadProcesses, tasks, jobs]);
-  const liveAgents = useMemo(() => agentsIn(tasks.filter((x) => x.running)), [tasks]);
+  // Include canonical kernel runs not already shown by a matching transcript
+  // task (e.g. reopened sessions or children resumed via send_subagent_message).
+  const extraRuns = useMemo(() => {
+    if (runs.length === 0) return [];
+    const byCall = new Map(tasks.filter((x) => x.tool.id).map((x) => [x.tool.id!, x]));
+    return runs.filter((r) => {
+      const existing = r.parentCall ? byCall.get(r.parentCall) : undefined;
+      if (!existing) return true;
+      return r.state === "running" && !existing.running;
+    });
+  }, [runs, tasks]);
+  const liveAgents = useMemo(() => agentsIn(tasks.filter((x) => x.running)) + extraRuns.filter((r) => r.state === "running").length, [tasks, extraRuns]);
+  const totalAgents = useMemo(() => agentsIn(tasks) + extraRuns.length, [tasks, extraRuns]);
   const liveJobs = useMemo(() => jobs.filter((j) => j.status === "running").length, [jobs]);
   // A failure stays loud until the list has been opened on it.
   const [seenFailed, setSeenFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -64,11 +77,11 @@ export function DeckChips({ tasks, jobs, open, onOpen, onCancelJob, onReadJob, o
     const failed = jobs.filter((j) => j.status === "failed" && !seenFailed.has(j.id));
     if (failed.length) setSeenFailed((was) => new Set([...was, ...failed.map((j) => j.id)]));
   }, [open, jobs, seenFailed]);
-  if (tasks.length === 0 && jobs.length === 0) return null;
+  if (tasks.length === 0 && extraRuns.length === 0 && jobs.length === 0) return null;
 
   return (
     <>
-      {tasks.length > 0 && (
+      {(tasks.length > 0 || extraRuns.length > 0) && (
         <div ref={agentsBox} className="studio-deck-anchor" data-open={open === "agents" ? "" : undefined}>
           <button
             type="button"
@@ -83,11 +96,18 @@ export function DeckChips({ tasks, jobs, open, onOpen, onCancelJob, onReadJob, o
           >
             <StudioIcon name="branch" />
             {liveAgents > 0 && <i className="agent-live" aria-hidden="true" />}
-            <b>{liveAgents || agentsIn(tasks)}</b>
+            <b>{liveAgents || totalAgents}</b>
             <span>{liveAgents ? t("subagent.subagents_running") : t("subagent.subagents_all_finished")}</span>
           </button>
           <div className="studio-deck-pop" role="dialog" aria-label={t("common.subagents")}>
-            <AgentDeck tasks={tasks} onStop={onStopCall} onOpen={(id) => { shut(); void openTask(id); }} />
+            <AgentDeck
+              tasks={tasks}
+              runs={extraRuns}
+              onStop={onStopCall}
+              onCancelJob={onCancelJob}
+              onOpen={(id) => { shut(); void openTask(id); }}
+              onOpenRunRef={onOpenRunRef ? (run) => { shut(); onOpenRunRef(run); } : undefined}
+            />
           </div>
         </div>
       )}

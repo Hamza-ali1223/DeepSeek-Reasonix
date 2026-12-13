@@ -1,7 +1,8 @@
-import { useCallback, useId, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { t } from "../i18n";
 import { money } from "../i18n/format";
 import type { ContextBreakdown, JobEntry, JobOutput, McpEntry, SessionUsage } from "../port/port";
+import type { SubagentRun } from "../port/subagent";
 import type { CostQuote } from "../port/wire";
 import type { ProcessEntry } from "../port/process";
 import { cacheRate as rateOf } from "../state/overview";
@@ -20,8 +21,38 @@ import { setHidesAmounts } from "../state/prefs";
 import { MASK, type Wallet } from "./wallet";
 import type { SpeedSummary } from "./speed";
 
+const MAX_FIT_TIER = 5;
+
+function meterContentWidth(el: HTMLElement): number {
+  let width = 0;
+  let visible = 0;
+  for (const child of el.children) {
+    const w = child.getBoundingClientRect().width;
+    if (w > 0) {
+      width += w;
+      visible++;
+    }
+  }
+  const gap = typeof getComputedStyle === "function" ? Number.parseFloat(getComputedStyle(el).columnGap) || 1 : 1;
+  return visible > 1 ? width + (visible - 1) * gap : width;
+}
+
+/** Pick the least-compact tier (0..MAX_FIT_TIER) whose direct items fit inside
+ *  the rail's clientWidth without clipping. Synchronous before paint so dragging
+ *  never flashes an intermediate state or oscillates. */
+export function fitMeterRail(el: HTMLElement): number {
+  const available = el.clientWidth;
+  if (available <= 0) return 0;
+  let tier = 0;
+  for (; tier <= MAX_FIT_TIER; tier++) {
+    el.dataset.fit = String(tier);
+    if (Math.ceil(meterContentWidth(el)) <= available) break;
+  }
+  return Math.min(tier, MAX_FIT_TIER);
+}
+
 /** The numbers about this turn, in one row under the composer. */
-export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compact, cost, turnCost = [], wallet, hideAmounts, tasks, jobs, onSettings, onCancelJob, onReadJob, onReadProcesses, onOpenRun, onStopCall, onClearJobs, onOpenJob, usage, quote, tariff, onTariffFlip }: {
+export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compact, cost, turnCost = [], wallet, hideAmounts, tasks, runs, jobs, onSettings, onCancelJob, onReadJob, onReadProcesses, onOpenRun, onOpenRunRef, onStopCall, onClearJobs, onOpenJob, usage, quote, tariff, onTariffFlip }: {
   tps: number;
   trail: number[];
   running: boolean;
@@ -37,12 +68,14 @@ export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compa
   wallet: Wallet;
   hideAmounts: boolean;
   tasks: Task[];
+  runs?: SubagentRun[];
   jobs: JobEntry[];
   onSettings: (section?: string) => void;
   onCancelJob: (id: string) => Promise<void>;
   onReadJob?: (id: string) => Promise<JobOutput>;
   onReadProcesses?: () => Promise<ProcessEntry[]>;
   onOpenRun?: (call: string) => Promise<boolean>;
+  onOpenRunRef?: (run: Pick<SubagentRun, "ref" | "name">) => void;
   onStopCall?: (callId: string) => void;
   onClearJobs?: (ids: string[]) => void;
   onOpenJob?: (job: JobEntry) => void;
@@ -66,6 +99,21 @@ export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compa
   const ratio = usage && usage.requests > 0 ? rateOf(usage.cacheHit, usage.cacheMiss, usage.cacheUnknown ?? 0) : rateOf(metrics.hit, metrics.miss);
   const cacheRate = ratio === null ? null : Math.floor(ratio * 100);
   const contextPercent = ctx && ctx.window > 0 ? Math.min(100, Math.round((ctx.used / ctx.window) * 100)) : 0;
+  const hasContext = Boolean(ctx && ctx.window > 0);
+  const hasTariff = Boolean(tariff);
+  const hasTurnCost = cost.length > 0 && turnCost.some((m) => m.amount > 0);
+  const hasProcesses = Boolean(onReadProcesses);
+  const runsCount = runs?.length ?? 0;
+  useLayoutEffect(() => {
+    const el = meterRef.current;
+    if (!el) return;
+    const refit = () => { fitMeterRail(el); };
+    refit();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(refit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasContext, hasTariff, cost.length, hasTurnCost, hideAmounts, wallet.kind, tasks.length, runsCount, jobs.length, hasProcesses]);
   return (
     <div className="studio-meterrail" ref={meterRef} aria-label={t("composer.run_metrics")}>
       <div className="studio-speed-anchor">
@@ -117,7 +165,7 @@ export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compa
       {cost.length > 0 && turnCost.some((m) => m.amount > 0) && <span className="studio-meter-cost"><span>{t("composer.this_turn")}</span>{hideAmounts ? <b>{MASK}</b> : turnCost.map((m) => <b key={m.currency}>{money(m.amount, m.currency)}</b>)}</span>}
       <button className="studio-meter-mask" type="button" data-action="metrics.hide-amounts" aria-pressed={hideAmounts} aria-label={hideAmounts ? t("composer.show_amounts") : t("composer.hide_amounts")} title={hideAmounts ? t("composer.show_amounts") : t("composer.hide_amounts")} onClick={() => setHidesAmounts(!hideAmounts)}><StudioIcon name={hideAmounts ? "eyeoff" : "eye"} /></button>
       {wallet.kind === "read" && <button className="studio-meter-wallet" data-short={wallet.reading.available ? undefined : "true"} title={wallet.reading.available ? undefined : t("common.insufficient_balance")} data-action="settings.section" data-value="usage" aria-label={wallet.reading.available ? t("composer.view_wallet_balance") : `${t("composer.view_wallet_balance")}, ${t("common.insufficient_balance")}`} onClick={() => onSettings("spend")}><StudioIcon name="wallet" /><b>{hideAmounts ? MASK : wallet.reading.display}</b></button>}
-      <DeckChips tasks={tasks} jobs={jobs} open={deck} onOpen={setDeck} onCancelJob={onCancelJob} onReadJob={onReadJob} onReadProcesses={onReadProcesses} onOpenRun={onOpenRun} onStopCall={onStopCall} onClearJobs={onClearJobs} onOpenJob={onOpenJob} />
+      <DeckChips tasks={tasks} runs={runs} jobs={jobs} open={deck} onOpen={setDeck} onCancelJob={onCancelJob} onReadJob={onReadJob} onReadProcesses={onReadProcesses} onOpenRun={onOpenRun} onOpenRunRef={onOpenRunRef} onStopCall={onStopCall} onClearJobs={onClearJobs} onOpenJob={onOpenJob} />
     </div>
   );
 }

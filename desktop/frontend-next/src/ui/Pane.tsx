@@ -152,8 +152,13 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
     pushToast(shown);
   }, []);
   const statusRead = useCallback(() => dispatch({ kind: "__error_clear", from: "status" } as never), []);
-  const agentRuns = useAgentRequest(port, revealBrowser);
+  const subagentJobKey = useMemo(() => {
+    const all = [...(status?.jobs ?? NO_JOBS), ...(status?.endedJobs ?? NO_JOBS)];
+    return `${rt.sessionPath ?? ""}|${all.filter((j) => j.kind === "subagent").map((j) => `${j.id}:${j.status}`).join(",")}`;
+  }, [rt.sessionPath, status?.jobs, status?.endedJobs]);
+  const agentRuns = useAgentRequest(port, revealBrowser, subagentJobKey);
   const openRun = agentRuns.open;
+  const openRunRef = agentRuns.openRef;
   const openJob = agentRuns.openJob;
   const conversationFiles = useConversationFiles(port, status?.workspaceRoot ?? rt.root, !!rt.host, visible && tab === "flow", revealBrowser, notify);
   const compact = useCompactNow(port, running || s.items.some((item) => item.t === "compaction" && !item.done), notify);
@@ -708,11 +713,11 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
         <FlowSelectionBar picked={flowBar.picked} onClear={flowBar.clear} onStageSource={(text, source, kind) => reply.onQuoteSource?.(text, source, kind)} />
         <MeterRail
           tps={tps} trail={trail} running={running} speed={speed} metrics={s.metrics} ctx={ctx} mcp={mcp} compact={compact} cost={cost} turnCost={s.metrics.coverage === "none" ? NO_COST : s.metrics.turn}
-          wallet={wallet} hideAmounts={hideAmounts} tasks={rail.tasks} jobs={jobs} onSettings={onSettings}
+          wallet={wallet} hideAmounts={hideAmounts} tasks={rail.tasks} runs={agentRuns.runs} jobs={jobs} onSettings={onSettings}
           onCancelJob={(id) => cancelJob(port, id, notify, refreshStatus).then(() => {})}
           onReadJob={readJob}
           onReadProcesses={readProcesses}
-          onOpenRun={openRun} onStopCall={(id) => void port.stopToolCall(id).catch(notify)}
+          onOpenRun={openRun} onOpenRunRef={openRunRef} onStopCall={(id) => void port.stopToolCall(id).catch(notify)}
           onClearJobs={(ids) => setClearedJobs((was) => new Set([...was, ...ids]))}
           onOpenJob={jobsLive.open}
           usage={status?.sessionUsage} quote={status?.sessionCostQuote} tariff={status?.tariff} onTariffFlip={refreshStatus}

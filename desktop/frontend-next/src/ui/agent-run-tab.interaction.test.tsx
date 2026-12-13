@@ -111,6 +111,20 @@ describe("opening a sub-agent from the deck", () => {
     await act(async () => { fireEvent.click(document.querySelector('[data-action="agent.open"]')!); });
     await waitFor(() => expect(document.querySelector(".agent-tx")).not.toBeNull());
   });
+
+  it("surfaces a resumed canonical sub-agent in a reopened session, opens it by ref, and stops its job", async () => {
+    const onOpenRunRef = vi.fn();
+    const onCancelJob = vi.fn(async (_id: string) => {});
+    const resumed = run({ ref: "sa_resumed", name: "shuffle-survey", state: "running", jobId: "reasonix.subagent.job.r1", parentCall: "old_call" });
+    render(<DeckChips tasks={[]} runs={[resumed]} jobs={[]} open="agents" onOpen={vi.fn()} onOpenRunRef={onOpenRunRef} onCancelJob={onCancelJob} />);
+    const chip = document.querySelector('[data-action="deck.agents"]');
+    expect(chip).not.toBeNull();
+    expect(chip?.hasAttribute("data-live")).toBe(true);
+    fireEvent.click(document.querySelector('[data-action="agent.open"][data-target="sa_resumed"]')!);
+    expect(onOpenRunRef).toHaveBeenCalledWith({ ref: "sa_resumed", name: "shuffle-survey" });
+    fireEvent.click(document.querySelector('[data-action="agent.stop-all"]')!);
+    expect(onCancelJob).toHaveBeenCalledWith("reasonix.subagent.job.r1");
+  });
 });
 
 describe("the sub-agent tab's frame", () => {
