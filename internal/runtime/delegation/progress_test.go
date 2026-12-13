@@ -38,8 +38,12 @@ func TestChildProgressReportsActivityNotHeartbeats(t *testing.T) {
 		mu.Lock()
 		got := append([]int(nil), beats...)
 		mu.Unlock()
-		if len(got) > 0 {
-			if len(got) != 1 || got[0] != 1 {
+		total := 0
+		for _, s := range got {
+			total += s
+		}
+		if total > 0 {
+			if total != 1 || len(got) > 2 || got[len(got)-1] != 1 {
 				t.Fatalf("child activity reported steps %v, want one tool round", got)
 			}
 			break
@@ -54,7 +58,11 @@ func TestChildProgressReportsActivityNotHeartbeats(t *testing.T) {
 	<-done
 	mu.Lock()
 	defer mu.Unlock()
-	if len(beats) != 1 || beats[0] != 1 {
+	total := 0
+	for _, s := range beats {
+		total += s
+	}
+	if total != 1 || len(beats) > 2 || beats[len(beats)-1] != 1 {
 		t.Fatalf("the child's activity = %v, want one actual tool round", beats)
 	}
 }

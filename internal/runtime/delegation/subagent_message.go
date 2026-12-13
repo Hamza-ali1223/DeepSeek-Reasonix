@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -267,8 +268,8 @@ func (s *SubagentStore) refundSteer(ref string, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stamps := s.steerSent[ref]
-	for i := len(stamps) - 1; i >= 0; i-- {
-		if stamps[i].Equal(at) {
+	for i, ts := range slices.Backward(stamps) {
+		if ts.Equal(at) {
 			s.steerSent[ref] = append(stamps[:i], stamps[i+1:]...)
 			return
 		}
