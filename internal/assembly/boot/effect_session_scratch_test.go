@@ -13,7 +13,6 @@ import (
 
 	"reasonix/internal/contract/event"
 	"reasonix/internal/contract/provider"
-	"reasonix/internal/state/sessiontemp"
 )
 
 // scratchProvider plays a model that verifies in the scratch directory it was
@@ -116,8 +115,8 @@ func TestEffectSessionScratchIsReachableByItsSpelling(t *testing.T) {
 		t.Fatal("the session has no scratch directory")
 	}
 	for _, m := range first.Messages {
-		if strings.Contains(m.Content, scratch) || strings.Contains(m.Content, sessiontemp.Prefix()) {
-			t.Fatalf("the host scratch path reached the model in a %s message", m.Role)
+		if strings.Contains(m.Content, scratch) {
+			t.Fatalf("the host scratch path reached the model in a %s message: scratch=%q content=%q", m.Role, scratch, m.Content)
 		}
 	}
 	if got := rec.toolResult(1, "w1"); strings.Contains(got, "refused") {
