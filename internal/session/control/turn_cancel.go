@@ -107,6 +107,9 @@ func (c *Controller) finishGuardedTurn(err error, completion *guardedTurnComplet
 		WorkStartedAt:  turnWorkStartedAt(err, cancelRequested, completion),
 		ItemID:         activeInboxID,
 	}
+	if c.loadExtensions().HasMod() {
+		done.Receipt = &event.CompletionReceipt{Gaps: []event.ReceiptGap{{Kind: "mod_effects_unobserved"}}}
+	}
 	// Ack active durable items before exposing TurnDone. Frontends commonly
 	// refresh the inbox from that event and must not observe already-consumed
 	// steers in the completed turn. Dispatch still waits for finishing to clear.

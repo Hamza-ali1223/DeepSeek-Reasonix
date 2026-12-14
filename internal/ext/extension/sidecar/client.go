@@ -550,7 +550,7 @@ func (c *Client) Intercept(ctx context.Context, event protocol.InterceptEvent, p
 	if err != nil {
 		if errors.Is(tctx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
 			if c.rt.KillOnTimeout {
-				go c.proc.kill()
+				c.proc.killAndWait()
 			}
 			return protocol.InterceptResult{}, &protocol.ProtocolError{
 				Reason:  protocol.ErrInterceptTimeout,

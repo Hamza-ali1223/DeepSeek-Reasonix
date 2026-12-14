@@ -3,6 +3,7 @@ package sidecar
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ func withTools(served string, capability bool) func(rt *pluginpkg.RuntimeSpec) {
 		rt.Tools = []pluginpkg.RuntimeTool{
 			{Name: "lookup", Description: "d", InputSchema: json.RawMessage(`{"type":"object"}`)},
 			{Name: "fail", Description: "d", InputSchema: json.RawMessage(`{"type":"object"}`)},
+			{Name: "stall", Description: "d", InputSchema: json.RawMessage(`{"type":"object"}`)},
 		}
 		rt.Env[fakeEnvInitResult] = `{"protocolVersion":"2","name":"fake","version":"1","tools":` + served + `,"stateSchemaVersion":0}`
 	}
@@ -30,8 +32,8 @@ func TestADeclaredToolRunsWithItsArguments(t *testing.T) {
 	if !client.ServesTool("lookup") || client.ServesTool("other") {
 		t.Fatalf("served = %v", client.Handshake().Tools)
 	}
-	if got := client.manifestExpectation().Tools; len(got) != 2 {
-		t.Fatalf("the manifest expectation named %v, want both declared tools", got)
+	if got := client.manifestExpectation().Tools; len(got) != 3 {
+		t.Fatalf("the manifest expectation named %v, want all declared tools", got)
 	}
 	res, err := client.CallTool(context.Background(), "lookup", json.RawMessage(`{"q":"x"}`), 5*time.Second)
 	if err != nil || res.IsError || res.Content != `ran lookup {"q":"x"}` {
@@ -40,6 +42,36 @@ func TestADeclaredToolRunsWithItsArguments(t *testing.T) {
 	res, err = client.CallTool(context.Background(), "fail", nil, 5*time.Second)
 	if err != nil || !res.IsError || res.Content != "ran fail {}" {
 		t.Fatalf("a failing tool = %+v, %v; want its own error, arguments defaulted to {}", res, err)
+	}
+}
+
+func TestAToolTimeoutHonorsKillOnTimeout(t *testing.T) {
+	client := startFakeClient(t, func(rt *pluginpkg.RuntimeSpec) {
+		withTools(`["stall"]`, true)(rt)
+		rt.KillOnTimeout = true
+	}, nil)
+	_, err := client.CallTool(t.Context(), "stall", nil, 100*time.Millisecond)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("CallTool error = %v, want context.DeadlineExceeded", err)
+	}
+	if !client.Exited() {
+		t.Fatal("the timed-out tool process was not reaped before CallTool returned")
+	}
+}
+
+func TestAToolCancellationDoesNotKillTheSidecar(t *testing.T) {
+	client := startFakeClient(t, func(rt *pluginpkg.RuntimeSpec) {
+		withTools(`["stall"]`, true)(rt)
+		rt.KillOnTimeout = true
+	}, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := client.CallTool(ctx, "stall", nil, time.Minute)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("CallTool error = %v, want context.Canceled", err)
+	}
+	if client.Exited() {
+		t.Fatal("caller cancellation killed the shared sidecar")
 	}
 }
 

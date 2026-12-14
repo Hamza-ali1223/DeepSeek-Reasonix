@@ -212,7 +212,11 @@ func startProcess(pkg pluginpkg.Package, installed pluginpkg.InstalledPlugin) (*
 	stderr := &tailBuffer{limit: stderrTailBytes}
 	cmd.Stderr = stderr
 
-	job, err := proc.StartTracked(cmd)
+	startTracked := proc.StartTracked
+	if rt.KillOnTimeout {
+		startTracked = proc.StartTrackedRequired
+	}
+	job, err := startTracked(cmd)
 	if err != nil {
 		if notExecutableFormat(err) {
 			err = fmt.Errorf("%w: %q cannot be started directly here, so the plugin has to ship a native executable for this system (%w)", ErrRuntimeNotExecutable, command, err)
@@ -256,6 +260,30 @@ func (p *process) kill() {
 		return
 	}
 	p.job.Kill(p.cmd)
+}
+
+// killAndWait terminates the tree without allowing its teardown to outlive the caller.
+// The tracked process keeps the descendants' lifetime tied to the root.
+func (p *process) killAndWait() {
+	if p.stdin != nil {
+		_ = p.stdin.Close()
+	}
+	killed := make(chan struct{})
+	go func() {
+		p.kill()
+		close(killed)
+	}()
+	select {
+	case <-killed:
+	case <-time.After(closeWaitBudget):
+		if p.cmd != nil && p.cmd.Process != nil {
+			_ = p.cmd.Process.Kill()
+		}
+	}
+	select {
+	case <-p.waitDone:
+	case <-time.After(closeWaitBudget):
+	}
 }
 
 // close stops the sidecar with the bounded sequence: close stdin, grant a

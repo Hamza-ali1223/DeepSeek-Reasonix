@@ -277,6 +277,9 @@ func runFakeSidecar(stdin io.Reader, stdout io.Writer) {
 						Arguments json.RawMessage `json:"arguments"`
 					}
 					_ = json.Unmarshal(frame.Params, &params)
+					if params.Name == "stall" {
+						continue
+					}
 					content, _ := json.Marshal("ran " + params.Name + " " + string(params.Arguments))
 					respond(frame.ID, json.RawMessage(fmt.Sprintf(`{"content":%s,"isError":%t}`, content, params.Name == "fail")))
 				default:

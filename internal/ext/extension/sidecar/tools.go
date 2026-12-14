@@ -3,6 +3,7 @@ package sidecar
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -65,12 +66,16 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 	if len(args) == 0 {
 		args = json.RawMessage(`{}`)
 	}
+	parentCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	raw, err := c.conn.Request(ctx, string(protocol.MethodExtensionToolCall), protocol.ToolCallParams{
 		Name: name, Arguments: args, TimeoutMillis: int(timeout / time.Millisecond),
 	})
 	if err != nil {
+		if c.rt.KillOnTimeout && errors.Is(ctx.Err(), context.DeadlineExceeded) && parentCtx.Err() == nil {
+			c.proc.killAndWait()
+		}
 		return protocol.ToolCallResult{}, mapRequestError(err)
 	}
 	decoded, err := protocol.DecodeHostRequestResult(protocol.MethodExtensionToolCall, raw)
