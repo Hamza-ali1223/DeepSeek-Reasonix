@@ -261,6 +261,20 @@ func TestInterceptTimeout(t *testing.T) {
 	}
 }
 
+func TestInterceptKillOnTimeoutReapsBeforeReturning(t *testing.T) {
+	client := startFakeClient(t, func(rt *pluginpkg.RuntimeSpec) {
+		rt.Env[fakeEnvMode] = "stall_intercept"
+		rt.KillOnTimeout = true
+	}, nil)
+	_, err := client.Intercept(t.Context(), protocol.EventToolBefore, json.RawMessage(`{}`), 100*time.Millisecond)
+	if reason := protocolReason(t, err); reason != protocol.ErrInterceptTimeout {
+		t.Fatalf("reason = %q, want %q", reason, protocol.ErrInterceptTimeout)
+	}
+	if !client.Exited() {
+		t.Fatal("sidecar process still running after timeout returned")
+	}
+}
+
 // TestShutdownBounded covers a sidecar that ignores extension/shutdown: the
 // bounded close kills and reaps the tree within budget, and Shutdown is
 // idempotent.
