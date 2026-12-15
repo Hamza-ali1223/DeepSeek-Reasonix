@@ -112,6 +112,27 @@ describe("the Claude Code mod block", () => {
     expect((screen.getByRole("textbox", { name: "单个钩子的运行时限" }) as HTMLInputElement).disabled).toBe(true);
   });
 
+  it("says mod settings failed to save when writing them was not possible, in both languages", async () => {
+    for (const [locale, want] of [["zh", "Claude Code mod 的设置没能保存：disk full"], ["en", "The Claude Code mod settings could not be saved: disk full"]] as const) {
+      localStorage.setItem(STORAGE, locale);
+      boot();
+      try {
+        const port = new MockPort();
+        render(<ModHost port={port} shown />);
+        await screen.findByRole("textbox");
+        vi.spyOn(port, "saveModsSettings").mockRejectedValue(new HttpError(500, "x", { code: "mods.settings_unwritable", params: { detail: "disk full" } }));
+        const field = screen.getByRole("textbox");
+        await userEvent.clear(field);
+        await userEvent.type(field, "12000{Enter}");
+        expect(await screen.findByText(want)).toBeTruthy();
+        cleanup();
+      } finally {
+        localStorage.setItem(STORAGE, "zh");
+        boot();
+      }
+    }
+  });
+
   it("says so when the settings cannot be read", async () => {
     const port = { modsSettings: vi.fn(async () => { throw new Error("down"); }), mods: vi.fn(async () => []) } as unknown as AgentPort;
     render(<ModHost port={port} shown />);

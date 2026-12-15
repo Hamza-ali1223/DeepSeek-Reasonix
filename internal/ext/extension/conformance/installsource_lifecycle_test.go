@@ -93,7 +93,7 @@ func TestInstalledSDKSidecarCanRunThenBeDisabledAndRemoved(t *testing.T) {
 	if err := pluginpkg.SetEnabled(home, testPluginID, false); err != nil {
 		t.Fatal(err)
 	}
-	if packages, warnings := sidecar.LoadRuntimePackages(home); len(packages) != 0 || len(warnings) != 0 {
+	if packages, warnings := sidecar.LoadRuntimePackagesFor(home, ""); len(packages) != 0 || len(warnings) != 0 {
 		t.Fatalf("disabled sidecar loaded packages=%d warnings=%v", len(packages), warnings)
 	}
 	args = map[string]any{"op": "uninstall", "name": testPluginID, "scope": "global"}
@@ -104,7 +104,7 @@ func TestInstalledSDKSidecarCanRunThenBeDisabledAndRemoved(t *testing.T) {
 	if _, err := os.Stat(pluginpkg.InstallRoot(home, testPluginID)); !os.IsNotExist(err) {
 		t.Fatalf("removed sidecar still on disk: %v", err)
 	}
-	if packages, warnings := sidecar.LoadRuntimePackages(home); len(packages) != 0 || len(warnings) != 0 {
+	if packages, warnings := sidecar.LoadRuntimePackagesFor(home, ""); len(packages) != 0 || len(warnings) != 0 {
 		t.Fatalf("removed sidecar loaded packages=%d warnings=%v", len(packages), warnings)
 	}
 }

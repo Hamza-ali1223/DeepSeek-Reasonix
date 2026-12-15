@@ -2,6 +2,7 @@ package control
 
 import (
 	"errors"
+	"os"
 	"testing"
 
 	"reasonix/internal/base/testenv"
@@ -34,5 +35,17 @@ func TestSavingTheModsSwitchOnIsRefusedUntilItIsAvailable(t *testing.T) {
 	}
 	if !c.ModsSettings().Available || !config.UserMods().Enabled {
 		t.Fatal("the switch did not turn on once available")
+	}
+}
+
+func TestAnUnwritableModSettingsFileNamesModSettings(t *testing.T) {
+	t.Setenv("REASONIX_HOME", testenv.TempDir(t))
+	if err := os.Mkdir(config.UserConfigPath(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	budget := 12000
+	_, err := (&Controller{}).SaveModsSettings(ModsPatch{HookBudgetMS: &budget})
+	if !errors.Is(err, ErrModsSettingsUnwritable) || errors.Is(err, ErrPeerSettingsUnwritable) {
+		t.Fatalf("save = %v, want mod settings' own write identity", err)
 	}
 }

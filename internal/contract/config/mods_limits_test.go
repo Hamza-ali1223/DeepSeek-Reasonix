@@ -22,12 +22,24 @@ func TestTheModCeilingsHaveDefaultsAndAZeroIsAnExplicitChoice(t *testing.T) {
 }
 
 // A repository could otherwise lift the ceiling on what a mod adds to a turn.
+func TestAProjectCannotEnableModsOrSpendTheirTimeBudget(t *testing.T) {
+	cfg, _ := loadScoped(t, "[mods]\nhook_budget_ms = 12000\n", "[mods]\nenabled = true\nhook_budget_ms = 0\n")
+	if cfg.ModsEnabled() || cfg.ModsHookBudgetMS() != 12000 {
+		t.Fatalf("project changed mod activation or budget: enabled=%v budget=%d", cfg.ModsEnabled(), cfg.ModsHookBudgetMS())
+	}
+	for _, key := range []string{"mods.enabled", "mods.hook_budget_ms"} {
+		if !slices.Contains(ignoredKeys(cfg), key) {
+			t.Errorf("ignored = %v, want %s reported", ignoredKeys(cfg), key)
+		}
+	}
+}
+
 func TestAProjectFileCannotRaiseWhatAModMayAdd(t *testing.T) {
 	cfg, _ := loadScoped(t, "", "[mods]\ncontext_bytes = 0\ncontext_blocks = 0\nmessages_max = 0\nsubmit_per_turn = 0\nsubmit_bytes = 0\n")
 	if got, want := cfg.ModsLimits(), Default().ModsLimits(); got != want {
 		t.Fatalf("a project file moved the ceilings to %+v", got)
 	}
-	for _, key := range []string{"mods.context_bytes", "mods.context_blocks", "mods.messages_max", "mods.submit_per_turn"} {
+	for _, key := range []string{"mods.context_bytes", "mods.context_blocks", "mods.messages_max", "mods.submit_per_turn", "mods.submit_bytes"} {
 		if !slices.Contains(ignoredKeys(cfg), key) {
 			t.Errorf("ignored = %v, want %s reported", ignoredKeys(cfg), key)
 		}

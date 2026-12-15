@@ -27,7 +27,7 @@ func tryRebuildSubgraph(ctx context.Context, old *control.Controller, previous *
 		from = previous.Plan.Graph
 	}
 	graphStart := time.Now()
-	to, gerr := buildRuntimeGraph(opts.roots().Home(), nil)
+	to, gerr := buildRuntimeGraph(opts.roots().Home(), old.WorkspaceRoot(), nil)
 	extension.DefaultLifecycleMetrics.ObserveGraphBuild(time.Since(graphStart))
 	if gerr != nil {
 		return nil, false, nil

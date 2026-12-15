@@ -2,8 +2,10 @@ package modhost
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -126,7 +128,13 @@ func Synthesize(d Deps, m Module, rt Runtime, script string) pluginpkg.Installed
 		Intercepts:    append([]string(nil), Intercepts...),
 		Capabilities:  []string{"interceptors", "ui", "tools", "session.read", "session.submit"},
 	}
-	pkg := pluginpkg.Package{Root: m.Root, ManifestKind: m.Installed.ManifestKind, Manifest: pluginpkg.Manifest{Name: m.Plugin, Version: m.Installed.Version, Runtime: spec}}
+	launch, _ := json.Marshal(struct {
+		Spec    *pluginpkg.RuntimeSpec
+		Version string
+	}{spec, m.Installed.Version})
+	// Synthetic identity selects replacements for launch or version changes;
+	// unrelated rebuilds keep adopting the process already running.
+	pkg := pluginpkg.Package{Root: m.Root, ManifestKind: m.Installed.ManifestKind, Manifest: pluginpkg.Manifest{Name: m.Plugin, Version: fmt.Sprintf("launch-%x", sha256.Sum256(launch)), Runtime: spec}}
 	installed := m.Installed
 	return pluginpkg.InstalledPackage{Installed: installed, Package: pkg}
 }
