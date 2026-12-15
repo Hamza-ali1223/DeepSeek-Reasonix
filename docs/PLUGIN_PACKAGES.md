@@ -2,7 +2,7 @@
 owner: @SivanCola
 backup: @esengine
 status: active
-reviewed: 2026-09-29
+reviewed: 2026-12-15
 ---
 
 # Reasonix Plugin Packages
@@ -713,8 +713,14 @@ Reasonix installs it like any Claude plugin.
 The module runs only while **Run Claude Code mods** is on, in Settings or as
 `[mods] enabled = true` in the user file. It is off by default, and a project
 file cannot turn it on. The host's readiness gate keeps mods withheld until
-Phase 4. The settings report's `available` field reflects that same gate.
+Phase 4.
 
+- `GET /status` carries `modsAvailable` and `GET /mods/settings` mirrors it as
+  `available`. Studio derives visibility of the **Claude Code mod** block, its
+  Settings search entry, and section counts from that readiness flag.
+- Studio skips `/mods` and `/mods/settings` fetches while unavailable, and does
+  not render controls if `available` is false.
+- Settings shows only the master switch and `[mods] hook_budget_ms`.
 - A hand-edited file or direct HTTP request cannot activate mods.
 - Saving settings affects sessions opened or rebuilt afterwards.
 - Availability does not promise a suitable runtime or a successful mod start.
@@ -761,7 +767,9 @@ Events served:
   host's header; they never touch the cached prefix. A block is cut at
   `[mods] context_bytes` (8192) and a turn keeps `context_blocks` (8).
 - `session.start`, `session.end`, `turn.start`, `command.run`, `ui.press`.
-- `ui.render` for the `AbovePrompt` band.
+- `ui.render` for the `AbovePrompt` band. Drawn buttons use valid `uihub`
+  action IDs (`press-<n>`) and Studio qualifies each band invoke as
+  `/${pluginId}:${actionId}`; buttons without an action ID stay inert.
 
 `$` served:
 
@@ -787,13 +795,17 @@ Events served:
 The turn a queued prompt starts is held to this session's own approvals and
 sandbox like any other turn; that, not the label, is what keeps it safe.
 
-The ceilings above are in the user file only, and `0` removes one.
+- The five extra `[mods]` ceilings (`context_bytes`, `context_blocks`,
+  `messages_max`, `submit_per_turn`, `submit_bytes`) stay in the user TOML file
+  only (`0` removes one) with no Studio inputs.
+- The agent's settings catalog exposes `mods.*`, so the model can tell the user
+  what to adjust.
 
 Anything else is registered and named in the mod's status as unserved; a call to
 an unserved `$` member rejects with the typed code `mod.unsupported`.
 
-`$.ui.ask` is a question from the mod, shown with its name. It can never approve
-a tool call or a permission.
+`$.ui.ask` routes through `uihub` with `AskOrigin` kind `extension` naming the
+plugin (`Source`), so cards show who asks and that answering approves nothing.
 
 ## Studio HTTP routes
 
