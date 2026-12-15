@@ -65,7 +65,7 @@ describe("standing extension panel progress", () => {
     const invoke = vi.fn();
     const view: ExtensionSurface = {
       pluginId: "task-watch", surfaceId: "summary", kind: "view",
-      view: { body: [{ kind: "text", value: "Task summary" }, { kind: "button", label: "Inspect task", actionId: "/task-watch:inspect" }] },
+      view: { body: [{ kind: "text", value: "Task summary" }, { kind: "button", label: "Inspect task", actionId: "inspect" }] },
     };
     const ui = render(<Extensions panels={[panel("Workspace sync", 0.4)]} views={[view]} onInvoke={invoke} />);
     expect(await ui.findByText("Task summary")).toBeTruthy();
