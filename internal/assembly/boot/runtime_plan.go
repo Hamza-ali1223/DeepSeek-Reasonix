@@ -33,11 +33,11 @@ type RuntimeReload struct {
 	ReuseAssembly *ReusedAssembly
 }
 
-// buildRuntimeGraph constructs the dependency graph for installed native
-// runtime packages. Host-provided capabilities (if any) are included as a
-// synthetic "host" component so plugin requirements can resolve.
-func buildRuntimeGraph(home string, hostProvides []extensioncontract.Capability, bindings ...*agentcomposition.Binding) (*extension.DependencyGraph, error) {
-	packages, _ := sidecar.LoadRuntimePackages(home)
+// buildRuntimeGraph constructs the dependency graph for the native packages the
+// workspace's runtime may start, including packages the host derives from mods.
+func buildRuntimeGraph(home, workspace string, hostProvides []extensioncontract.Capability, bindings ...*agentcomposition.Binding) (*extension.DependencyGraph, error) {
+	ensureModHost()
+	packages, _ := sidecar.LoadRuntimePackages(home, workspace)
 	if len(bindings) > 0 {
 		var err error
 		packages, err = compositionPackages(home, packages, bindings[0])
@@ -169,12 +169,13 @@ func attachPlanAndStatus(res *BuildResult, from *extension.DependencyGraph, to *
 	res.Lifecycle = life
 }
 
-// planForPreflight builds the RuntimePlan used to adopt Unchanged sidecars.
-func planForPreflight(opts Options, toGen uint64) *extension.RuntimePlan {
+// planForPreflight builds the RuntimePlan used to adopt Unchanged sidecars,
+// using the build's resolved root rather than depending on the process cwd.
+func planForPreflight(opts Options, root string, toGen uint64) *extension.RuntimePlan {
 	if opts.Extensions == nil && opts.Graph == nil {
 		return nil
 	}
-	toGraph, err := buildRuntimeGraph(opts.roots().Home(), nil, opts.Composition)
+	toGraph, err := buildRuntimeGraph(opts.roots().Home(), root, nil, opts.Composition)
 	if err != nil {
 		return nil
 	}
@@ -187,7 +188,7 @@ func finalizeBuildResult(roots config.Roots, res *BuildResult, publish bool) *Bu
 	if res == nil {
 		return nil
 	}
-	if graph, err := buildRuntimeGraph(roots.Home(), nil, res.Controller.CompositionBinding()); err == nil {
+	if graph, err := buildRuntimeGraph(roots.Home(), res.Controller.WorkspaceRoot(), nil, res.Controller.CompositionBinding()); err == nil {
 		attachPlanAndStatus(res, nil, graph, 0, nil)
 	}
 	if publish {

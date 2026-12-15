@@ -83,7 +83,9 @@ func rebuildWithPrevious(ctx context.Context, old *control.Controller, previous 
 	var fromGraph *extension.DependencyGraph
 	if previous != nil && previous.Plan != nil && previous.Plan.Graph != nil {
 		fromGraph = previous.Plan.Graph
-	} else if g, err := buildRuntimeGraph(home, nil, opts.Composition); err == nil {
+	} else if opts.Graph != nil {
+		fromGraph = opts.Graph
+	} else if g, err := buildRuntimeGraph(home, old.WorkspaceRoot(), nil, opts.Composition); err == nil {
 		fromGraph = g
 	}
 	opts.Graph = fromGraph
@@ -104,7 +106,7 @@ func rebuildWithPrevious(ctx context.Context, old *control.Controller, previous 
 	}
 
 	var toGraph *extension.DependencyGraph
-	if g, err := buildRuntimeGraph(home, nil, opts.Composition); err == nil {
+	if g, err := buildRuntimeGraph(home, old.WorkspaceRoot(), nil, opts.Composition); err == nil {
 		toGraph = g
 	}
 	var previousSnapshot *extension.RuntimeSnapshot

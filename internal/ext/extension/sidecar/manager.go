@@ -53,10 +53,13 @@ func (e *RequiredStartError) Error() string {
 func (e *RequiredStartError) Unwrap() error { return e.Err }
 
 // LoadRuntimePackages returns the installed, ENABLED packages that declare a
-// native runtime. This is the only enumeration the Manager ever launches from —
-// see the package doc for the authorization invariant.
-func LoadRuntimePackages(home string) ([]pluginpkg.InstalledPackage, []string) {
-	return LoadRuntimePackagesFor(home, "")
+// native runtime. The optional workspace constrains host-derived runtimes.
+func LoadRuntimePackages(home string, roots ...string) ([]pluginpkg.InstalledPackage, []string) {
+	workspace := ""
+	if len(roots) > 0 {
+		workspace = roots[0]
+	}
+	return LoadRuntimePackagesFor(home, workspace)
 }
 
 // LoadRuntimePackagesFor is LoadRuntimePackages for the session of workspace, which

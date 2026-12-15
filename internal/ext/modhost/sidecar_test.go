@@ -51,6 +51,26 @@ func startMod(t *testing.T, hooksModule string, budgetMS int) (*sidecar.Client, 
 	return client, reg
 }
 
+func TestSyntheticLaunchIdentityFollowsItsWholeRunSpec(t *testing.T) {
+	m := Module{Plugin: "demo"}
+	m.Installed.Version = "2.3.4"
+	base := Synthesize(Deps{Settings: Settings{Enabled: true, HookBudgetMS: 500}}, m, Runtime{Path: "node", Env: map[string]string{"B": "b", "A": "a"}}, "host.mjs")
+	identical := Synthesize(Deps{Settings: Settings{Enabled: true, HookBudgetMS: 500}}, m, Runtime{Path: "node", Env: map[string]string{"A": "a", "B": "b"}}, "host.mjs")
+	if base.Package.Manifest.Version == "" || base.Package.Manifest.Version != identical.Package.Manifest.Version || base.Installed.Version != m.Installed.Version {
+		t.Fatalf("stable runtime identity = %q / %q installed = %q", base.Package.Manifest.Version, identical.Package.Manifest.Version, base.Installed.Version)
+	}
+	changed := Synthesize(Deps{Settings: Settings{Enabled: true, HookBudgetMS: 1000}}, m, Runtime{Path: "node", Env: map[string]string{"B": "b", "A": "a"}}, "host.mjs")
+	if base.Package.Manifest.Version == changed.Package.Manifest.Version {
+		t.Fatal("a changed hook timeout kept the old process identity")
+	}
+	upgraded := m
+	upgraded.Installed.Version = "2.3.5"
+	upgradedPkg := Synthesize(Deps{Settings: Settings{Enabled: true, HookBudgetMS: 500}}, upgraded, Runtime{Path: "node", Env: map[string]string{"A": "a", "B": "b"}}, "host.mjs")
+	if base.Package.Manifest.Version == upgradedPkg.Package.Manifest.Version || upgradedPkg.Installed.Version != upgraded.Installed.Version {
+		t.Fatal("an in-place mod upgrade preserved the old launch or installed identity")
+	}
+}
+
 func TestAModStartsThroughTheRealClientAndDescribesItsToolsInTheHandshake(t *testing.T) {
 	client, _ := startMod(t, toolsMod, 0)
 	if !client.TightenOnly() || !client.ServesTool("count_lines") {

@@ -172,7 +172,7 @@ func preflightExtensionRuntimes(ctx context.Context, home string, ext extensionB
 		return nil, nil
 	}
 	ensureModHost()
-	packages, loadWarnings := sidecar.LoadRuntimePackagesFor(home, ext.session.WorkspaceRoot)
+	packages, loadWarnings := sidecar.LoadRuntimePackages(home, ext.session.WorkspaceRoot)
 	var binding *agentcomposition.Binding
 	if len(bindings) > 0 {
 		binding = bindings[0]

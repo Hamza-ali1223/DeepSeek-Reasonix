@@ -621,6 +621,7 @@ const SAID: Record<string, string> = {
   "mods.invalid_budget": "kernel.a_hooks_running_time_is",
   "mods.editing_disabled": "kernel.this_client_cannot_change_the",
   "mods.withheld": "kernel.the_switch_for_running_claude",
+  "mods.settings_unwritable": "kernel.the_mod_settings_could_not",
   "mod.switch_off": "kernel.run_claude_code_mods_is",
   "mod.runtime_missing": "kernel.no_node_runtime_that_can",
   "mod.runtime_unsupported": "kernel.the_node_runtime_found_is",

@@ -525,6 +525,7 @@ export const KERNEL: Messages = {
   "kernel.the_maximum_output_tokens_cannot": { zh: "最大输出 Token 不能是负数", en: "The maximum output tokens cannot be negative" },
   "kernel.the_message_between_sessions_did": { zh: "会话间消息没能完成：{detail}", en: "The message between sessions did not go through: {detail}" },
   "kernel.the_messaging_settings_could_not": { zh: "会话间消息的设置没能保存：{detail}", en: "The messaging settings could not be saved: {detail}" },
+  "kernel.the_mod_settings_could_not": { zh: "Claude Code mod 的设置没能保存：{detail}", en: "The Claude Code mod settings could not be saved: {detail}" },
   "kernel.the_model_answered_without_acting": { zh: "模型直接给了答案却没动手，正在要求它先用工具", en: "The model answered without acting; asking it to use its tools first" },
   "kernel.the_model_gave_no_answer": { zh: "这一轮模型没有给出回答，正在让它重说一次", en: "The model gave no answer this round; asking it again" },
   "kernel.the_model_is_stuck_repeating": { zh: "模型卡在重复输出同一段文字，这一轮已停止；可以重试、补充引导，或换一个供应商/模型", en: "The model is stuck repeating the same text; this turn was stopped. Try again, add guidance, or switch provider/model." },

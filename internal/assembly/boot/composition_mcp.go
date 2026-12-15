@@ -101,7 +101,7 @@ func (b *builder) prepareCompositionMCP() error {
 		binding.Resolved.MCP = selectionOf(selected, func(p config.PluginEntry) string { return p.Name })
 	}
 	b.cfg.Plugins, b.opts.ExtraPlugins = splitCompositionMCP(selected, b.opts.ExtraPlugins, b.root)
-	if _, err := buildRuntimeGraph(b.roots.Home(), nil, binding); err != nil {
+	if _, err := buildRuntimeGraph(b.roots.Home(), b.root, nil, binding); err != nil {
 		return agentcomposition.Unavailable("extensions", err.Error())
 	}
 	return nil
