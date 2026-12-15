@@ -17,11 +17,13 @@ interface Props {
   onSelect: (id: Section) => void;
   page?: string;
   onPage?: (section: Section, page: string) => void;
+  modsAvailable?: boolean;
 }
 
-const countOf = (id: Section) => SETTINGS.filter((e) => !e.hidden && !e.within && pageHome(e.section) === id).length;
+const countOf = (id: Section, modsAvailable: boolean) =>
+  SETTINGS.filter((e) => !e.hidden && !e.within && (e.anchor !== "mods" || modsAvailable) && pageHome(e.section) === id).length;
 
-export function SettingsNav({ at, values, shown, danger, disabled, onSelect, page, onPage }: Props) {
+export function SettingsNav({ at, values, shown, danger, disabled, onSelect, page, onPage, modsAvailable = false }: Props) {
   const strip = useRef<HTMLElement>(null);
   const phone = useFolded("phone");
   useEffect(() => {
@@ -57,7 +59,7 @@ export function SettingsNav({ at, values, shown, danger, disabled, onSelect, pag
                 {id === "account" && <UpdateDot />}
                 <span className="nm">{t(name)}</span>
                 <span className="nv" title={values[id] || undefined} data-danger={danger(id) ? "" : undefined}>
-                  {countOf(id) || ""}
+                  {countOf(id, modsAvailable) || ""}
                 </span>
               </button>
               {at === id && pagesOf(id).map((p) => (
@@ -77,10 +79,10 @@ export function SettingsNav({ at, values, shown, danger, disabled, onSelect, pag
   );
 }
 
-export function SettingsTitle({ at }: { at: Section }) {
+export function SettingsTitle({ at, modsAvailable = false }: { at: Section; modsAvailable?: boolean }) {
   const group = NAV.find(([, items]) => items.some(([id]) => id === at));
   const name = group?.[1].find(([id]) => id === at)?.[1] ?? at;
-  const count = SETTINGS.filter((e) => !e.hidden && !e.within && pageHome(e.section) === at).length;
+  const count = SETTINGS.filter((e) => !e.hidden && !e.within && (e.anchor !== "mods" || modsAvailable) && pageHome(e.section) === at).length;
   const desc = SECTION_DESC[at];
   return (
     <div className="prefs-pagetitle">

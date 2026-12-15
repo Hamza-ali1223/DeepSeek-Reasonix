@@ -81,7 +81,7 @@ it("finds extension blocks by the displayed section name without mounting them",
   // The page behind the sheet keeps its own selects, whose options are not
   // search hits; the hits are the search listbox's options and only those.
   const hits = within(screen.getByRole("listbox", { name: t("settings.search_settings") })).getAllByRole<HTMLButtonElement>("option");
-  expect(hits.map((hit) => hit.dataset.target)).toEqual(SETTINGS.filter((entry) => pageHome(entry.section) === "ext" && !entry.hidden).map((entry) => entry.anchor));
+  expect(hits.map((hit) => hit.dataset.target)).toEqual(SETTINGS.filter((entry) => pageHome(entry.section) === "ext" && !entry.hidden && entry.anchor !== "mods").map((entry) => entry.anchor));
   expect(hits.every((hit) => hit.querySelector(".where")?.textContent?.startsWith("Extension"))).toBe(true);
   expect(calls).toEqual(reads);
   expect(block("plugins")).toBeNull();

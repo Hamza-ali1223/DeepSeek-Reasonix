@@ -42,6 +42,7 @@ import { ServerRow } from "./ServerRow";
 import { SkillGroups } from "./SkillRow";
 import { ConfigTrouble } from "./ConfigTrouble";
 import { ModHost } from "./ModHost";
+import { modsShown } from "./modsgate";
 import { DataSettings } from "./DataSettings";
 import { activeKind, groupVendors } from "./Models";
 import { useModelCatalog } from "./useModelCatalog";
@@ -314,10 +315,11 @@ export function Settings({ hub, onError, port, networkPort, localWorkspacePort, 
   const shown = (id: Section) =>
     (id !== "remote" || remoteBook !== null) && (id !== "advanced" || ELSEWHERE.length > 0);
 
+  const showMods = modsShown(status);
   // 搜索命中的是这张表里的条目，包括当前没有挂载的那些分区；能不能显示由 shown
   // 决定，和它有没有被渲染过无关。
-  const found = useSettingsSearch(query, shown, remoteBook);
-  const pageItems = usePageIndex(at, shown, remoteBook);
+  const found = useSettingsSearch(query, shown, remoteBook, showMods);
+  const pageItems = usePageIndex(at, shown, remoteBook, showMods);
   // 落点：跳过去之后短暂标一下「就是这里」。这是导航反馈，不是状态变化。
   const pathOf = (section: Section) => {
     const home = pageHome(section);
@@ -416,11 +418,11 @@ export function Settings({ hub, onError, port, networkPort, localWorkspacePort, 
         )}
       </div>
       <div className="prefs-body">
-        {!solo && <SettingsNav at={at} values={nav} shown={shown} danger={danger} disabled={updatingPkg.applying} onSelect={(section) => { if (section !== at) navigation.leave(() => { setLanded(""); setAt(section); }); }} page={pageNow} onPage={(section, page) => navigation.leave(() => { setLanded(""); setPages((p) => ({ ...p, [section]: page })); })} />}
+        {!solo && <SettingsNav at={at} values={nav} shown={shown} danger={danger} disabled={updatingPkg.applying} onSelect={(section) => { if (section !== at) navigation.leave(() => { setLanded(""); setAt(section); }); }} page={pageNow} onPage={(section, page) => navigation.leave(() => { setLanded(""); setPages((p) => ({ ...p, [section]: page })); })} modsAvailable={showMods} />}
 
         <div className="prefs-main" key={at} role="tabpanel" aria-labelledby={pageNow ? `prefs-${at}-${pageNow}` : `prefs-${at}`} data-sec={at}>
           <ConfigTrouble port={port} onRepaired={onChanged} />
-          {!solo && <SettingsTitle at={at} />}
+          {!solo && <SettingsTitle at={at} modsAvailable={showMods} />}
           {!solo && <PageIndex items={pageItems} onGo={(entry) => go(entry.section, entry.anchor)} />}
           <Boundary
             fallback={
@@ -499,7 +501,7 @@ export function Settings({ hub, onError, port, networkPort, localWorkspacePort, 
                   onUpdate={(name) => setUpdatingPkg((p) => ({ ...p, name, applying: false }))} onFailed={setFailed} />
               }>
                 {scope && !scope.current && <ScopeAway scope={scope} onBack={() => setScopeAt("")} />}
-                <ModHost port={port} />
+                <ModHost port={port} shown={showMods} />
                 <Group id="plugins"
                   title={t("settings.plugin_packages")}
                   now={packages.length ? t("common.n", { n: packages.length }) : undefined}

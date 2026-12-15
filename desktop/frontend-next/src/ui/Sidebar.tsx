@@ -75,6 +75,7 @@ interface Props {
   wallet: string;
   /** The focused session's approval mode, named on the tools entry. */
   approval?: ApprovalMode;
+  modsAvailable?: boolean;
   onSettings: (section?: string) => void;
   onFiles: () => void;
   onView: (to: PaneView) => void;
@@ -127,6 +128,7 @@ export function Sidebar({
   onCollapse,
   wallet,
   approval,
+  modsAvailable = false,
   onSettings,
   onFiles,
   onView,
@@ -159,8 +161,8 @@ export function Sidebar({
     return runtime?.host ? onOpenRemote(runtime.host, runtime.root) : onOpen({ root: newSessionRoot });
   };
   const paletteSettings = useMemo(() => {
-    return SETTINGS.filter((x) => !x.hidden).map((x) => ({ id: `${x.section}:${x.anchor}`, label: t(x.title), path: t(SECTION_NAME[x.section] ?? x.section), keywords: (x.keywords ?? []).join(" ") }));
-  }, []);
+    return SETTINGS.filter((x) => !x.hidden && (x.anchor !== "mods" || modsAvailable)).map((x) => ({ id: `${x.section}:${x.anchor}`, label: t(x.title), path: t(SECTION_NAME[x.section] ?? x.section), keywords: (x.keywords ?? []).join(" ") }));
+  }, [modsAvailable]);
   const scopeCounts = useMemo(() => {
     const open = tree.flatMap((ws) => ws.sessions).filter((x) => !x.archived);
     const running = (x: { runtimeId?: string }) => !!x.runtimeId && runs[x.runtimeId]?.live;

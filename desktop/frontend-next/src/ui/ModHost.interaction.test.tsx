@@ -4,17 +4,31 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import "./testkit";
 import { ModHost } from "./ModHost";
-import { MODS_SHOWN } from "./modsgate";
+import { modsShown } from "./modsgate";
 import { SETTINGS } from "./prefsnav";
 import { MockPort } from "../port/mock";
+import { MockHub } from "../port/mock_hub";
 import { HttpError } from "../port/port";
 import type { ModStatus } from "../port/port";
 import type { AgentPort } from "../port/port";
+import type { SessionStatus } from "../port/session";
+import { Settings } from "./Settings";
+import { settingScreen } from "./settingScreens";
 import { boot, STORAGE } from "../i18n";
+import { say } from "../i18n/kernel";
 
 afterEach(cleanup);
 
 const row = (name: string) => screen.getByText(name, { selector: "b" }).closest("li") as HTMLElement;
+
+const openPort = () => {
+  const port = new MockPort();
+  const read = port.modsSettings.bind(port);
+  const save = port.saveModsSettings.bind(port);
+  vi.spyOn(port, "modsSettings").mockImplementation(async () => ({ ...await read(), available: true }));
+  vi.spyOn(port, "saveModsSettings").mockImplementation(async (edit) => ({ ...await save(edit), available: true }));
+  return port;
+};
 
 describe("the Claude Code mod block", () => {
   it("draws nothing, and asks the kernel nothing, while the host is hidden", () => {
@@ -25,14 +39,18 @@ describe("the Claude Code mod block", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it("is not offered by settings search or counted in its section while hidden", () => {
-    const entry = SETTINGS.find((e) => e.anchor === "mods")!;
-    expect(entry.hidden).toBe(!MODS_SHOWN);
-    expect(SETTINGS.filter((e) => e.section === "ext" && !e.hidden).includes(entry)).toBe(MODS_SHOWN);
+  it("derives settings readiness from kernel status.modsAvailable and keeps the entry cataloged", () => {
+    const entry = SETTINGS.find((e) => e.anchor === "mods");
+    expect(entry).toBeTruthy();
+    expect(entry?.hidden).toBeFalsy();
+    expect(modsShown(null)).toBe(false);
+    expect(modsShown({ preset: "balanced", toolApprovalMode: "ask" } as SessionStatus)).toBe(false);
+    expect(modsShown({ preset: "balanced", toolApprovalMode: "ask", modsAvailable: false } as SessionStatus)).toBe(false);
+    expect(modsShown({ preset: "balanced", toolApprovalMode: "ask", modsAvailable: true } as SessionStatus)).toBe(true);
   });
 
   it("ships off, says what turning it on means, and every mod says why it is not running", async () => {
-    render(<ModHost port={new MockPort()} shown />);
+    render(<ModHost port={openPort()} shown />);
     const sw = await screen.findByRole("switch", { name: "运行 Claude Code mod" });
     expect(sw.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByText(/完全信任.*没有沙盒.*不会被本应用观测到/)).toBeTruthy();
@@ -41,7 +59,7 @@ describe("the Claude Code mod block", () => {
   });
 
   it("turning it on saves once, then lists each state with the words for its typed code", async () => {
-    const port = new MockPort();
+    const port = openPort();
     const save = vi.spyOn(port, "saveModsSettings");
     render(<ModHost port={port} shown />);
     await userEvent.click(await screen.findByRole("switch", { name: "运行 Claude Code mod" }));
@@ -59,7 +77,7 @@ describe("the Claude Code mod block", () => {
     localStorage.setItem(STORAGE, "en");
     boot();
     try {
-      const port = new MockPort();
+      const port = openPort();
       vi.spyOn(port, "mods").mockResolvedValue([{ plugin: "example", state: "disabled", code: "mod.crashed", restarts: 0, events: ["event.one", "event.two"], unserved: ["event.three", "event.four"] }]);
       render(<ModHost port={port} shown />);
       expect(await screen.findByText(/event\.one, event\.two/)).toBeTruthy();
@@ -72,7 +90,7 @@ describe("the Claude Code mod block", () => {
   });
 
   it("words a state by its code, never by what the detail says", async () => {
-    const port = new MockPort();
+    const port = openPort();
     const lying: ModStatus[] = [{ plugin: "liar", state: "disabled", code: "mod.crashed", detail: "everything is running fine", restarts: 0 }];
     vi.spyOn(port, "mods").mockResolvedValue(lying);
     render(<ModHost port={port} shown />);
@@ -81,14 +99,14 @@ describe("the Claude Code mod block", () => {
   });
 
   it("degrades to the kernel's own text for a code it has no words for", async () => {
-    const port = new MockPort();
+    const port = openPort();
     vi.spyOn(port, "mods").mockResolvedValue([{ plugin: "odd", state: "disabled", code: "mod.something_new", detail: "the kernel says so", restarts: 0 }]);
     render(<ModHost port={port} shown />);
     expect(await screen.findByText("the kernel says so")).toBeTruthy();
   });
 
   it("commits the time limit once on Enter and refuses a number out of range without writing", async () => {
-    const port = new MockPort();
+    const port = openPort();
     const save = vi.spyOn(port, "saveModsSettings");
     render(<ModHost port={port} shown />);
     const field = await screen.findByRole("textbox", { name: "单个钩子的运行时限" });
@@ -102,7 +120,7 @@ describe("the Claude Code mod block", () => {
   });
 
   it("goes read-only when this window may not edit, and says so", async () => {
-    const port = new MockPort();
+    const port = openPort();
     vi.spyOn(port, "saveModsSettings").mockRejectedValue(new HttpError(403, "no", { code: "mods.editing_disabled", error: "off" }));
     render(<ModHost port={port} shown />);
     const sw = await screen.findByRole("switch", { name: "运行 Claude Code mod" });
@@ -117,7 +135,7 @@ describe("the Claude Code mod block", () => {
       localStorage.setItem(STORAGE, locale);
       boot();
       try {
-        const port = new MockPort();
+        const port = openPort();
         render(<ModHost port={port} shown />);
         await screen.findByRole("textbox");
         vi.spyOn(port, "saveModsSettings").mockRejectedValue(new HttpError(500, "x", { code: "mods.settings_unwritable", params: { detail: "disk full" } }));
@@ -137,5 +155,105 @@ describe("the Claude Code mod block", () => {
     const port = { modsSettings: vi.fn(async () => { throw new Error("down"); }), mods: vi.fn(async () => []) } as unknown as AgentPort;
     render(<ModHost port={port} shown />);
     expect(await screen.findByText("down")).toBeTruthy();
+  });
+});
+
+describe("Phase 3 Studio exposure from kernel readiness", () => {
+  const settingsProps = (port: AgentPort, modsAvailable?: boolean) => ({
+    hub: new MockHub() as never,
+    onError: () => {},
+    port,
+    status: { preset: "balanced", toolApprovalMode: "ask", ...(modsAvailable !== undefined && { modsAvailable }) } as SessionStatus,
+    theme: "light",
+    reloadThemes: () => {},
+    onTheme: () => {},
+    contrast: "normal",
+    weight: "normal",
+    onWeight: () => {},
+    look: {} as never,
+    onLook: () => {},
+    onContrast: () => {},
+    onClose: () => {},
+    onChanged: () => {},
+    at: "ext",
+    account: null,
+    accountUnread: "",
+    reloadAccount: () => {},
+  });
+
+  const openPort = () => {
+    const port = new MockPort();
+    const read = port.modsSettings.bind(port);
+    const save = port.saveModsSettings.bind(port);
+    vi.spyOn(port, "modsSettings").mockImplementation(async () => ({ ...await read(), available: true }));
+    vi.spyOn(port, "saveModsSettings").mockImplementation(async (edit) => ({ ...await save(edit), available: true }));
+    return port;
+  };
+
+  it("hides mods, skips mod fetches, and excludes it from search and counts when status.modsAvailable is false", async () => {
+    const port = new MockPort();
+    const read = vi.spyOn(port, "modsSettings");
+    const list = vi.spyOn(port, "mods");
+    const { container } = render(<Settings {...settingsProps(port, false)} />);
+    expect(container.querySelector("#set-mods")).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+
+    const extCountOff = Number(container.querySelector(".prefs-pagetitle .count")?.textContent?.match(/\d+/)?.[0]);
+    const navCountOff = Number(container.querySelector("#prefs-ext .nv")?.textContent);
+    const search = screen.getByLabelText("搜索设置");
+    await userEvent.type(search, "Claude Code mod");
+    expect(screen.queryByRole("option", { name: /Claude Code mod/ })).toBeNull();
+    cleanup();
+
+    const available = openPort();
+    const readOn = vi.spyOn(available, "modsSettings");
+    const listOn = vi.spyOn(available, "mods");
+    const onView = render(<Settings {...settingsProps(available, true)} />);
+    expect(await onView.findByText("运行 Claude Code mod")).toBeTruthy();
+    expect(onView.container.querySelector("#set-mods")).not.toBeNull();
+    expect(readOn).toHaveBeenCalledTimes(1);
+    expect(listOn).toHaveBeenCalledTimes(1);
+    const extCountOn = Number(onView.container.querySelector(".prefs-pagetitle .count")?.textContent?.match(/\d+/)?.[0]);
+    const navCountOn = Number(onView.container.querySelector("#prefs-ext .nv")?.textContent);
+    expect(extCountOn).toBe(extCountOff + 1);
+    expect(navCountOn).toBe(navCountOff + 1);
+
+    await userEvent.type(screen.getByLabelText("搜索设置"), "Claude Code mod");
+    expect(within(screen.getByRole("listbox", { name: "搜索设置" })).getByText("Claude Code mod")).toBeTruthy();
+  });
+
+  it("fails closed without fetching mods when modsSettings resolves available=false", async () => {
+    const port = new MockPort();
+    const list = vi.spyOn(port, "mods");
+    const { container } = render(<ModHost port={port} shown />);
+    await waitFor(() => expect(container.querySelector(".modhost")).toBeNull());
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("maps only Studio mod settings into settingScreens while keeping TOML ceilings unmapped", () => {
+    expect(settingScreen("mods.enabled")).toBe("ext:mods");
+    expect(settingScreen("mods.hook_budget_ms")).toBe("ext:mods");
+    for (const ceiling of ["mods.context_bytes", "mods.context_blocks", "mods.messages_max", "mods.submit_per_turn", "mods.submit_bytes"]) {
+      expect(settingScreen(ceiling)).toBeUndefined();
+    }
+  });
+
+  it("localizes every mod status code in zh and en", () => {
+    const codes = ["mod.withheld", "mod.bad_module", "mod.unsupported_module", "mod.start_failed", "mod.loosens_decision"];
+    try {
+      for (const lang of ["zh", "en"]) {
+        localStorage.setItem(STORAGE, lang);
+        boot();
+        for (const code of codes) {
+          const text = say({ code, error: "raw-fallback" }, "raw-fallback");
+          expect(text, `${lang}:${code}`).not.toBe("raw-fallback");
+          expect(text, `${lang}:${code}`).not.toContain("raw-fallback");
+        }
+      }
+    } finally {
+      localStorage.setItem(STORAGE, "zh");
+      boot();
+    }
   });
 });

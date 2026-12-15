@@ -640,6 +640,7 @@ export function App({ hub }: { hub: HubPort }) {
           onCollapse={() => setRail(false)}
           wallet={report.wallet}
           approval={report.status?.toolApprovalMode}
+          modsAvailable={report.status?.modsAvailable === true}
           onSettings={showPrefs}
           onFiles={openFiles}
           onView={showView}
