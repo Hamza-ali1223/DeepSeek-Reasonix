@@ -14,6 +14,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"reasonix/internal/base/i18n"
+	"reasonix/internal/contract/event"
+	"reasonix/internal/contract/eventwire"
 	"reasonix/internal/frontend/termrender"
 )
 
@@ -105,11 +107,23 @@ func externalURLCommand(ctx context.Context, target string) *exec.Cmd {
 	}
 }
 
+func askOriginFormHeader(origin *eventwire.AskOrigin) string {
+	src := terminalURLText(origin.Source)
+	if origin.Kind == event.AskOriginExtension {
+		return fmt.Sprintf(i18n.M.AskExtensionSourceFmt, src)
+	}
+	return fmt.Sprintf(i18n.M.AskMCPSourceFmt, src)
+}
+
 func (m *model) urlAskPanel(it *Item) []string {
 	st := m.openAsk(it)
 	origin := it.Ask.Origin
 	u, _ := url.Parse(origin.URL)
-	lines := []string{termrender.Accent(fmt.Sprintf(i18n.M.AskURLSourceFmt, terminalURLText(origin.Source)))}
+	srcFmt := i18n.M.AskURLSourceFmt
+	if origin.Kind == event.AskOriginExtension {
+		srcFmt = i18n.M.AskURLExtensionSourceFmt
+	}
+	lines := []string{termrender.Accent(fmt.Sprintf(srcFmt, terminalURLText(origin.Source)))}
 	lines = append(lines, wrapLines(i18n.M.AskURLHint, max(m.width-6, 10))...)
 	lines = append(lines, wrapLines(terminalURLText(origin.Message), max(m.width-6, 10))...)
 	lines = append(lines, termrender.Accent(origin.URLHost))

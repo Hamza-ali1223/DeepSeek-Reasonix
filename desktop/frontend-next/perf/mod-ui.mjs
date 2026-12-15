@@ -12,9 +12,9 @@ const check = (name, ok, detail = "") => {
 };
 
 const band = { kind: "extension_surface", extension: { pluginId: "statusline-clock", surfaceId: "mod-above-prompt", kind: "view", view: { slot: "above_prompt", body: [
-  { kind: "row", children: [{ kind: "pip", tone: "ok" }, { kind: "text", value: "statusline-clock", tone: "strong" }, { kind: "text", value: "12:30 · 今天还剩 3 个任务", tone: "dim" }, { kind: "button", label: "稍后提醒", actionId: "snooze:5" }] },
+  { kind: "row", children: [{ kind: "pip", tone: "ok" }, { kind: "text", value: "statusline-clock", tone: "strong" }, { kind: "text", value: "12:30 · 今天还剩 3 个任务", tone: "dim" }, { kind: "button", label: "稍后提醒", actionId: "press-0" }] },
 ] } } };
-const ask = { kind: "extension_surface", extension: { pluginId: "git-guard", surfaceId: "mod-ask", kind: "form", sessionId: "s", generation: 1, form: { title: "git-guard asks", message: "要删除已经合并的分支 old-spike 吗？", fields: [{ key: "answer", label: "回答", kind: "input" }] } } };
+const ask = { kind: "ask_request", ask: { id: "mod-ask", origin: { kind: "extension", source: "git-guard", message: "要删除已经合并的分支 old-spike 吗？" }, questions: [{ id: "answer", header: "Answer", prompt: "Answer", options: [] }] } };
 
 // The pane attaches to its stream a moment after the page is up, and an event fed earlier is lost; feed again until it lands.
 async function feedUntil(page, ev, seen) {
@@ -54,13 +54,13 @@ for (const scheme of ["light", "dark"]) {
     await page.evaluate(() => document.activeElement?.blur());
     if (shotDir) { await page.mouse.move(width - 5, 895); await page.waitForTimeout(300); await page.screenshot({ path: `${shotDir}/${scheme}-${width}-band.png`, clip: { x: 0, y: 760, width, height: 540 } }); }
 
-    await feedUntil(page, ask, () => page.waitForSelector('.call[data-k="extension"] .extform', { timeout: 500 }));
+    await feedUntil(page, ask, () => page.waitForSelector('.call[data-k="ask"] .ask-hint', { timeout: 500 }));
     const card = await page.evaluate(() => {
-      const form = document.querySelector(".extform");
-      return { note: form.querySelector(".why")?.textContent ?? "", tag: document.querySelector('.call[data-k="extension"] .tag')?.textContent ?? "" };
+      const root = document.querySelector('.call[data-k="ask"]');
+      return { note: root?.querySelector(".ask-hint")?.textContent ?? "", tag: root?.querySelector(".hl .nm")?.textContent ?? "" };
     });
     check(`${tag}: a mod's question says whose it is and that answering approves nothing`, card.note.includes("git-guard") && card.note.includes("不会批准任何工具调用或权限") && card.tag.includes("git-guard"), card.note);
-    if (shotDir && width === 1280) await page.locator('.call[data-k="extension"]').last().screenshot({ path: `${shotDir}/${scheme}-ask.png` });
+    if (shotDir && width === 1280) await page.locator('.call[data-k="ask"]').last().screenshot({ path: `${shotDir}/${scheme}-ask.png` });
 
     await page.evaluate(() => document.querySelector('[data-action="chrome.settings"]')?.click());
     await page.waitForSelector(".prefs-nav button");

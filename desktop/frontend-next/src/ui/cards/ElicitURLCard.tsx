@@ -41,7 +41,7 @@ export function ElicitURLCard({ item, onAnswer }: ElicitProps) {
     <div className="call" data-k="ask" data-prompt={sealed ? "settled" : "pending"}>
       <div className="g"><Sym icon="external" /></div>
       <div className="c">
-        <div className="hl"><span className="nm">{t(origin.kind === "extension" ? "chat.plugin_name_is_asking" : "chat.mcp_server_name_is_asking_2", { name: origin.source })}</span></div>
+        <div className="hl"><span className="nm">{t(origin.kind === "extension" ? "chat.plugin_name_is_asking_2" : "chat.mcp_server_name_is_asking_2", { name: origin.source })}</span></div>
         <div className="out">
           <div className="ask" data-sealed={sealed ? "" : undefined} aria-busy={busy}>
             <div className="ask-pane" data-on="">

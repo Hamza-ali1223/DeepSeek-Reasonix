@@ -2,6 +2,7 @@ package modhost
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -187,6 +188,33 @@ func TestToolsAndCommandsRegisteredAtSessionStartAreDescribedInTheHandshakeAndSe
 	cmd := h.call("extension/ui/action", map[string]any{"actionId": "replay", "sessionId": "s1", "generation": 1, "args": map[string]any{"n": "2"}}, 10*time.Second)
 	if msg := cmd["result"].(map[string]any)["message"]; msg != `replayed {"n":"2"}` {
 		t.Fatalf("command result = %v", cmd)
+	}
+	// Invalid command names (underscore / uppercase) must fail with mod.bad_call rather than poisoning uiActions or press-0.
+	badMod := writeMod(t, "badcmd.mjs", `
+export function register(on) {
+  on('session.start', async ($) => {
+    try { $.command.register({ name: 'bad_cmd', run: async () => 'x' }); } catch (err) { await $.store.set('bad_cmd_code', err.code); }
+  });
+  on('prompt.submit', async ($, e, next) => next({ ...e, text: String(await $.store.get('bad_cmd_code')) }));
+}`)
+	badHost := startHost(t, badMod, nil)
+	badInit := badHost.initialize()
+	if badInit["error"] != nil {
+		t.Fatalf("bad_cmd init error = %v", badInit["error"])
+	}
+	var badActions []string
+	for _, a := range badInit["result"].(map[string]any)["uiActions"].([]any) {
+		badActions = append(badActions, a.(map[string]any)["actionId"].(string))
+	}
+	if contains(badActions, "bad_cmd") || !contains(badActions, "press-0") {
+		t.Fatalf("badMod uiActions = %v, want press-0 without bad_cmd", badActions)
+	}
+	if got := badHost.intercept("input.receive", map[string]any{"text": ""}); !strings.Contains(fmt.Sprint(got["replacement"]), "mod.bad_call") {
+		t.Fatalf("bad_cmd error code = %v, want mod.bad_call", got)
+	}
+	act := badHost.call("extension/ui/action", map[string]any{"actionId": "bad_cmd", "sessionId": "s1", "generation": 1}, 5*time.Second)
+	if act["result"].(map[string]any)["accepted"] != false {
+		t.Fatalf("bad_cmd action = %v, want accepted=false", act)
 	}
 	// session.start ran once, in the handshake: the host's own does not run it again.
 	if got := h.intercept("session.start", map[string]any{"phase": "start"}); decision(got) != "continue" {

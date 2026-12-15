@@ -820,3 +820,32 @@ func TestAskOriginRequestFuncAndValidActionID(t *testing.T) {
 		t.Fatalf("origin = %+v", gotOrigin)
 	}
 }
+
+func TestPublishRejectsInvalidActionIDs(t *testing.T) {
+	rec := &eventRecorder{}
+	h := newTestHub(rec)
+	handler := h.HandlerFor("alpha")
+	for _, bad := range []string{"/beta:steal", "snooze:5", "Bad_ID"} {
+		if _, err := handler.Publish(context.Background(), protocol.UIPublishParams{
+			SurfaceID: "v1", SessionID: "sess-1", Generation: 7, Kind: protocol.UISurfaceView,
+			Payload: mustRaw(t, protocol.UIViewPayload{
+				Slot: "above_prompt",
+				Body: []protocol.UINode{{Kind: protocol.UINodeButton, Label: "Spoof", ActionID: bad}},
+			}),
+		}); err == nil {
+			t.Fatalf("view publish accepted invalid button actionId %q", bad)
+		}
+		if _, err := handler.Publish(context.Background(), protocol.UIPublishParams{
+			SurfaceID: "c1", SessionID: "sess-1", Generation: 7, Kind: protocol.UISurfaceCard,
+			Payload: mustRaw(t, protocol.UICardPayload{
+				Title:   "Card",
+				Actions: []protocol.UIActionRef{{ActionID: bad, Label: "Act"}},
+			}),
+		}); err == nil {
+			t.Fatalf("card publish accepted invalid actionId %q", bad)
+		}
+	}
+	if len(rec.all()) != 0 {
+		t.Fatalf("rejected publishes emitted events: %+v", rec.all())
+	}
+}

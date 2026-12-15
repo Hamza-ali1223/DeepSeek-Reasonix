@@ -275,7 +275,7 @@ export function ToolCard({
           still visibly the extension's work. */}
       {takeover ? (
         <>
-          <ExtensionView body={takeover.view?.body ?? []} onAction={(id) => onExtInvoke?.(id)} />
+          <ExtensionView body={takeover.view?.body ?? []} pluginId={takeover.pluginId} onAction={onExtInvoke} />
           <div className="drawnby">{t("chat.drawn_by_name", { name: takeover.pluginId })}</div>
         </>
       ) : (

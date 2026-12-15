@@ -24,8 +24,13 @@ func askNotificationText(questions []event.AskQuestion, origin *event.AskOrigin)
 		prompt = origin.Message
 	}
 	bodyPrompt := approvalTruncate(approvalCompactText(prompt), askNotificationPromptRunes)
-	if origin != nil && (origin.Kind == event.AskOriginMCP || origin.Kind == event.AskOriginExtension) && origin.Source != "" {
-		return fmt.Sprintf(i18n.M.AnswerNeededFromFmt, origin.Source, bodyPrompt)
+	if origin != nil && origin.Source != "" {
+		switch origin.Kind {
+		case event.AskOriginExtension:
+			return fmt.Sprintf(i18n.M.AnswerNeededFromExtFmt, origin.Source, bodyPrompt)
+		case event.AskOriginMCP:
+			return fmt.Sprintf(i18n.M.AnswerNeededFromFmt, origin.Source, bodyPrompt)
+		}
 	}
 	return fmt.Sprintf(i18n.M.AnswerNeededFmt, bodyPrompt)
 }

@@ -1,6 +1,6 @@
 import "../RestoreNotice.css";
 import { useState } from "react";
-import { ExtensionView } from "./ExtensionView";
+import { ExtensionView, qualifyExtensionAction } from "./ExtensionView";
 import type { ExtensionSurface, ExtensionFormField } from "../../port/wire";
 import { LazyMarkdown } from "../LazyMarkdown";
 import { Sym } from "../Sym";
@@ -86,7 +86,7 @@ export function ExtensionCard({ ext, onInvoke, onSubmit }: Props) {
           {/* A composed surface draws itself from primitives. It comes first
               because an extension that sent one meant it as the surface, not
               as a decoration on the fixed fields. */}
-          {ext.view && <ExtensionView body={ext.view.body} onAction={onInvoke} />}
+          {ext.view && <ExtensionView body={ext.view.body} pluginId={ext.pluginId} onAction={onInvoke} />}
 
           {ext.status && (
             <div className="finds">
@@ -127,16 +127,20 @@ export function ExtensionCard({ ext, onInvoke, onSubmit }: Props) {
               )}
               {!!ext.card.actions?.length && (
                 <div className="extacts">
-                  {ext.card.actions.map((a) => (
-                    <button
-                      data-action="extensions.invoke"
-                      key={a.actionId}
-                      className="btn"
-                      onClick={() => onInvoke?.(`/${ext.pluginId}:${a.actionId}`)}
-                    >
-                      {a.label || a.actionId}
-                    </button>
-                  ))}
+                  {ext.card.actions.map((a) => {
+                    const target = qualifyExtensionAction(ext.pluginId, a.actionId);
+                    return (
+                      <button
+                        data-action="extensions.invoke"
+                        key={a.actionId}
+                        className="btn"
+                        disabled={!target}
+                        onClick={() => target && onInvoke?.(target)}
+                      >
+                        {a.label || a.actionId}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

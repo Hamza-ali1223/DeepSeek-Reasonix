@@ -330,6 +330,7 @@ export const CHAT: Messages = {
   "chat.places_map": { zh: "地点地图", en: "Places map" },
   "chat.plan_install_or_uninstall_a": { zh: "规划、安装或卸载技能、MCP 服务器或插件包；先预览，确认后再执行。", en: "Plan, install or uninstall a skill, MCP server or plugin package; it previews first and applies after confirmation." },
   "chat.plugin_name_is_asking": { zh: "插件 {name} 请求信息", en: "Plugin {name} is asking for information" },
+  "chat.plugin_name_is_asking_2": { zh: "插件 {name} 请求外部操作", en: "Plugin {name} is asking for an external interaction" },
   "chat.present_existing_final_files_to": { zh: "把已有的最终文件以可点击的卡片展示给你，包括命令行生成的文档；路径须在工作区或已授权的文件夹内，打开的是当前文件而不是快照，也不保证内容正确。", en: "Present existing final files to you as clickable cards, including shell-created documents; paths must be in the workspace or authorized folders, it opens the current files rather than snapshots, and it does not certify correctness." },
   "chat.preview_image_name": { zh: "查看图片 {name}", en: "Preview image {name}" },
   "chat.preview_is_not_available_for": { zh: "此文件暂不支持预览", en: "Preview is not available for this file." },

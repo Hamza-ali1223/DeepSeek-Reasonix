@@ -55,6 +55,14 @@ func renderItem(it *Item, width, shown int, hideRail bool) string {
 		if len(it.Ask.Questions) > 0 {
 			prompt = it.Ask.Questions[0].Prompt
 		}
+		if o := it.Ask.Origin; o != nil {
+			if msg := strings.TrimSpace(o.Message); msg != "" && (prompt == "" || prompt == i18n.M.TUIQuestion || prompt == "Answer") {
+				prompt = terminalURLText(msg)
+			}
+			if src := strings.TrimSpace(terminalURLText(o.Source)); src != "" {
+				prompt = src + ": " + prompt
+			}
+		}
 		return termrender.Dim("  ? " + oneLine(prompt, width/2) + " → " + oneLine(it.Verdict, width/2))
 	case ItemNotice:
 		return renderNotice(it)
