@@ -65,7 +65,10 @@ describe("the Claude Code mod block", () => {
     await userEvent.click(await screen.findByRole("switch", { name: "运行 Claude Code mod" }));
     expect(save).toHaveBeenCalledExactlyOnceWith({ enabled: true });
     await waitFor(() => expect(within(row("statusline-clock")).getByText(/运行中/)).toBeTruthy());
+    expect(within(row("statusline-clock")).getByText(/运行中/)).toBeTruthy();
+    expect(row("statusline-clock").querySelector(".modstate svg")).not.toBeNull();
     expect(within(row("git-guard")).getByText(/已停用/)).toBeTruthy();
+    expect(row("git-guard").querySelector(".modstate svg")).not.toBeNull();
     expect(within(row("git-guard")).getByText(/时间预算.*进程已被结束/)).toBeTruthy();
     expect(within(row("git-guard")).getByText("已重启 3 次")).toBeTruthy();
     expect(within(row("git-guard")).getByText(/本应用不会触发这些事件.*tool\.rewrite/)).toBeTruthy();
@@ -225,10 +228,21 @@ describe("Phase 3 Studio exposure from kernel readiness", () => {
 
   it("fails closed without fetching mods when modsSettings resolves available=false", async () => {
     const port = new MockPort();
+    const read = port.modsSettings.bind(port);
+    vi.spyOn(port, "modsSettings").mockImplementation(async () => ({ ...await read(), available: false }));
     const list = vi.spyOn(port, "mods");
     const { container } = render(<ModHost port={port} shown />);
     await waitFor(() => expect(container.querySelector(".modhost")).toBeNull());
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it("reports MockPort modsAvailable=true while keeping the mods switch off by default", async () => {
+    const port = new MockPort();
+    const status = await port.status();
+    const cfg = await port.modsSettings();
+    expect(status.modsAvailable).toBe(true);
+    expect(cfg.available).toBe(true);
+    expect(cfg.enabled).toBe(false);
   });
 
   it("maps only Studio mod settings into settingScreens while keeping TOML ceilings unmapped", () => {

@@ -40,8 +40,9 @@ func modTestServer(t *testing.T, allowEdit bool) *httptest.Server {
 }
 
 func TestModsRoutesReportReadinessAndPersistOnlyAuthorizedSettings(t *testing.T) {
+	was := modhost.Complete
 	modhost.Complete = false
-	t.Cleanup(func() { modhost.Complete = false })
+	t.Cleanup(func() { modhost.Complete = was })
 	served := modTestServer(t, true)
 	settings := readJSON[control.ModsSettings](t, served.URL, "/mods/settings")
 	if settings.Available || settings.Enabled || settings.HookBudgetMS != 0 || settings.Applies != "next_session" || settings.Path == "" {
@@ -104,8 +105,9 @@ func TestModSettingsCannotBeWrittenWithoutTheProviderEditGrant(t *testing.T) {
 }
 
 func TestModSettingsWriteFailureHasItsOwnWireIdentity(t *testing.T) {
+	was := modhost.Complete
 	modhost.Complete = false
-	t.Cleanup(func() { modhost.Complete = false })
+	t.Cleanup(func() { modhost.Complete = was })
 	served := modTestServer(t, true)
 	if err := os.Remove(config.UserConfigPath()); err != nil {
 		t.Fatal(err)
@@ -118,8 +120,9 @@ func TestModSettingsWriteFailureHasItsOwnWireIdentity(t *testing.T) {
 }
 
 func TestModSettingsAnUnparsedFileKeepsTheCommonConfigRefusal(t *testing.T) {
+	was := modhost.Complete
 	modhost.Complete = false
-	t.Cleanup(func() { modhost.Complete = false })
+	t.Cleanup(func() { modhost.Complete = was })
 	served := modTestServer(t, true)
 	if err := os.WriteFile(config.UserConfigPath(), []byte("default_model = [broken\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -151,5 +154,30 @@ func TestStatusReportsModsAvailability(t *testing.T) {
 	}
 	if !read(true) {
 		t.Fatal("GET /status reported modsAvailable = false while modhost.Complete is true")
+	}
+}
+
+func TestModHostDefaultsOffWhileReady(t *testing.T) {
+	if !modhost.Complete {
+		t.Fatal("modhost.Complete = false, want true once Phase 4 enables readiness")
+	}
+	served := modTestServer(t, true)
+	settings := readJSON[control.ModsSettings](t, served.URL, "/mods/settings")
+	if !settings.Available || settings.Enabled {
+		t.Fatalf("default settings = %+v, want Available=true and Enabled=false", settings)
+	}
+	resp, err := http.Get(served.URL + "/status")
+	if err != nil {
+		t.Fatalf("GET /status: %v", err)
+	}
+	defer resp.Body.Close()
+	var body struct {
+		ModsAvailable bool `json:"modsAvailable"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode /status: %v", err)
+	}
+	if !body.ModsAvailable {
+		t.Fatal("GET /status reported modsAvailable = false by default")
 	}
 }
