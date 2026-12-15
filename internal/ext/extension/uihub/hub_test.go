@@ -351,7 +351,7 @@ func TestRequestKindsTranslateToAskChannel(t *testing.T) {
 			rec := &eventRecorder{}
 			h := New(Options{
 				SessionID: "sess-1", Generation: 7, Emit: rec.emit,
-				Request: AskRequestFunc(func(_ context.Context, qs []event.AskQuestion) ([]event.AskAnswer, error) {
+				Request: AskRequestFunc(func(_ context.Context, _ *event.AskOrigin, qs []event.AskQuestion) ([]event.AskAnswer, error) {
 					gotQuestions = append([]event.AskQuestion(nil), qs...)
 					return tt.answers, nil
 				}),
@@ -396,7 +396,7 @@ func TestRequestKindsTranslateToAskChannel(t *testing.T) {
 func TestRequestCancelledWhenDismissed(t *testing.T) {
 	h := New(Options{
 		SessionID: "sess-1", Generation: 7,
-		Request: AskRequestFunc(func(context.Context, []event.AskQuestion) ([]event.AskAnswer, error) {
+		Request: AskRequestFunc(func(context.Context, *event.AskOrigin, []event.AskQuestion) ([]event.AskAnswer, error) {
 			return nil, nil // the controller's skip path: no selections at all
 		}),
 	})
@@ -716,7 +716,7 @@ func TestHubConcurrentUse(t *testing.T) {
 	h := New(Options{
 		SessionID: "sess-1", Generation: 7, Emit: rec.emit,
 		Resolve: func(string) ActionClient { return fake },
-		Request: AskRequestFunc(func(context.Context, []event.AskQuestion) ([]event.AskAnswer, error) {
+		Request: AskRequestFunc(func(context.Context, *event.AskOrigin, []event.AskQuestion) ([]event.AskAnswer, error) {
 			return []event.AskAnswer{{QuestionID: "value", Selected: []string{"Yes"}}}, nil
 		}),
 	})
@@ -794,5 +794,29 @@ func TestPublishPanelEmitsRedactedStandingSurface(t *testing.T) {
 		if strings.Contains(text, testCredential) {
 			t.Fatalf("panel text reached the frontend unredacted: %q", text)
 		}
+	}
+}
+
+func TestAskOriginRequestFuncAndValidActionID(t *testing.T) {
+	if !ValidActionID("press-0") {
+		t.Fatal("ValidActionID(\"press-0\") = false, want true")
+	}
+	if ValidActionID("press.0") {
+		t.Fatal("ValidActionID(\"press.0\") = true, want false")
+	}
+	var gotOrigin *event.AskOrigin
+	fn := AskRequestFunc(func(_ context.Context, origin *event.AskOrigin, qs []event.AskQuestion) ([]event.AskAnswer, error) {
+		gotOrigin = origin
+		return []event.AskAnswer{{QuestionID: qs[0].ID, Selected: []string{"yes"}}}, nil
+	})
+	vals, cancelled, err := fn(context.Background(), HubRequest{
+		PluginID: "git-guard", SurfaceID: "mod-ask", SessionID: "sess-1", Kind: protocol.UIRequestConfirm,
+		Title: "git-guard asks", Message: "Delete merged branch?",
+	})
+	if err != nil || cancelled || vals["value"] != true {
+		t.Fatalf("AskOriginRequestFunc = %+v, cancelled=%v, err=%v", vals, cancelled, err)
+	}
+	if gotOrigin == nil || gotOrigin.Kind != event.AskOriginExtension || gotOrigin.Source != "git-guard" || gotOrigin.Message != "Delete merged branch?" {
+		t.Fatalf("origin = %+v", gotOrigin)
 	}
 }

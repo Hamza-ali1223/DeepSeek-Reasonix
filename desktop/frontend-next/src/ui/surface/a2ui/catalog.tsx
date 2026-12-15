@@ -32,7 +32,7 @@ const implementations: ReactComponentImplementation[] = [
   createComponentImplementation({ name: "Divider", schema: z.object({}).strict() }, () => <hr className="xv-hr" />),
   createComponentImplementation({ name: "ExtensionButton", schema: z.object({ label: z.string(), actionId: z.string() }).strict() }, ({ props }) => {
     const { onAction, inputs, disabled, actionDisabled } = useContext(SurfaceContext);
-    const named = props.actionId !== "";
+    const named = props.actionId.trim() !== "";
     if (inputs) return <Button data-action="surface.action" data-target={props.actionId} disabled={disabled||actionDisabled||!named} onClick={()=>onAction?.(props.actionId)}>{props.label}</Button>;
     return <button className="act" data-action="extensions.invoke" disabled={!named} onClick={() => onAction?.(props.actionId)}>{props.label}</button>;
   }),

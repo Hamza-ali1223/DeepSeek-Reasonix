@@ -299,7 +299,7 @@ function toNode(el, depth = 0) {
     case "Button": {
       if (drawing.length >= MAX_BUTTONS) return { kind: "text", value: String(el.label ?? ""), tone: "dim" };
       drawing.push(el.onPress);
-      return { kind: "button", label: String(el.label ?? el.key ?? "").slice(0, 190), actionId: `press.${drawing.length - 1}` };
+      return { kind: "button", label: String(el.label ?? el.key ?? "").slice(0, 190), actionId: `press-${drawing.length - 1}` };
     }
     case "Box": {
       const children = [].concat(el.children ?? []).map((c) => toNode(c, depth + 1)).filter(Boolean);
@@ -446,7 +446,9 @@ async function handle(m) {
           return reply(m.id, { accepted: true, message: typeof text === "string" ? text.slice(0, 2000) : undefined });
         } catch (e) { return reply(m.id, { accepted: false, message: String(e?.message ?? e) }); }
       }
-      const slot = Number(String(m.params.actionId).replace("press.", ""));
+      const actionId = String(m.params.actionId ?? "");
+      if (!/^press-\d+$/.test(actionId)) return reply(m.id, { accepted: false });
+      const slot = Number(actionId.slice(6));
       try { await drawing[slot]?.({ surface: "desktop" }); } catch (e) { diag("mod.hook_threw", String(e)); }
       scheduleRedraw();
       return reply(m.id, { accepted: Boolean(drawing[slot]) });
@@ -481,7 +483,7 @@ async function init(m) {
   reply(m.id, {
     protocolVersion: m.params.protocolVersion, name: PLUGIN_NAME, version: "0.0.0-mod", stateSchemaVersion: 0,
     subscriptions: Object.keys(intercepts).filter((p) => CONFIG.intercepts?.includes(p) ?? true),
-    uiActions: [...Array.from({ length: MAX_BUTTONS }, (_, i) => ({ actionId: `press.${i}`, label: `press ${i}` })), ...[...registeredCommands.values()].map((c) => ({ actionId: c.name, label: c.description ?? c.name }))],
+    uiActions: [...Array.from({ length: MAX_BUTTONS }, (_, i) => ({ actionId: `press-${i}`, label: `press ${i}` })), ...[...registeredCommands.values()].map((c) => ({ actionId: c.name, label: c.description ?? c.name }))],
     tools: [...registeredTools.keys()],
     toolSpecs: [...registeredTools.values()].map((t) => ({ name: t.name, description: String(t.description ?? t.name), inputSchema: t.inputSchema ?? { type: "object" }, readOnly: Boolean(t.readOnly) })),
   });

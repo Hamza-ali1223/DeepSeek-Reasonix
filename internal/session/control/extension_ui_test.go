@@ -139,3 +139,36 @@ func TestInvokeExtensionActionRedactsResultMessage(t *testing.T) {
 		t.Fatalf("message not redacted: %q", message)
 	}
 }
+
+func TestAskFromPropagatesExtensionOrigin(t *testing.T) {
+	var emitted []event.Event
+	var c *Controller
+	c = New(Options{Sink: event.FuncSink(func(e event.Event) {
+		emitted = append(emitted, e)
+		if e.Kind == event.AskRequest {
+			_ = c.AnswerQuestion(e.Ask.ID, []event.AskAnswer{{QuestionID: e.Ask.Questions[0].ID, Selected: []string{"yes"}}})
+		}
+	})})
+	origin := &event.AskOrigin{Kind: event.AskOriginExtension, Source: "git-guard", Message: "Delete merged branch?"}
+	answers, err := c.AskFrom(context.Background(), origin, []event.AskQuestion{{ID: "answer", Header: "Answer", Prompt: "Delete merged branch?"}})
+	if err != nil {
+		t.Fatalf("AskFrom: %v", err)
+	}
+	if len(answers) != 1 || len(answers[0].Selected) != 1 || answers[0].Selected[0] != "yes" {
+		t.Fatalf("answers = %+v", answers)
+	}
+	var askEv *event.Event
+	for i := range emitted {
+		if emitted[i].Kind == event.AskRequest {
+			askEv = &emitted[i]
+			break
+		}
+	}
+	if askEv == nil || askEv.Ask.Origin == nil || askEv.Ask.Origin.Kind != event.AskOriginExtension || askEv.Ask.Origin.Source != "git-guard" {
+		t.Fatalf("emitted AskRequest = %+v", askEv)
+	}
+	note := askNotificationText(askEv.Ask.Questions, origin)
+	if !strings.Contains(note, "git-guard") || !strings.Contains(note, "Delete merged branch?") {
+		t.Fatalf("notification text = %q, want plugin source and message", note)
+	}
+}

@@ -305,7 +305,7 @@ export interface AskQuestion {
 
 // Who is asking, when it is not the agent: an MCP server's form.
 export interface AskOrigin {
-  kind: "mcp";
+  kind: "mcp" | "extension";
   source: string;
   message?: string;
   note?: string;
