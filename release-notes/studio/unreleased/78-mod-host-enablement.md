@@ -1,0 +1,2 @@
+- 新增：已启用 Claude Code mod 宿主支持，扩展设置与搜索现默认可见；运行开关与 `[mods] enabled` 仍保持默认关闭，需由用户明确开启后才会运行（见 PR #78）。
+- Added: Claude Code mod host readiness is now enabled so mod settings and status appear in Studio while `[mods] enabled` stays off by default until explicitly enabled (PR #78).
