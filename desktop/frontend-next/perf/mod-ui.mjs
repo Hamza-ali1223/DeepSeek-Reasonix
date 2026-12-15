@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 
 const BASE = process.env.PERF_URL ?? "http://localhost:4399/perf.html";
 const shotDir = process.env.SHOTS;
-const SHOWN = process.env.MODS_SHOWN === "1";
+const SHOWN = process.env.MODS_SHOWN !== "0";
 const fails = [];
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "  ok" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`);
@@ -86,7 +86,10 @@ for (const scheme of ["light", "dark"]) {
         const g = document.getElementById("set-mods");
         const r = g.getBoundingClientRect();
         const states = [...g.querySelectorAll(".modlist li")].map((li) => li.getAttribute("data-state"));
-        return { states, spill: r.right > innerWidth + 1 || g.scrollWidth > g.clientWidth + 1, marks: [...g.querySelectorAll(".modstate")].every((e) => /^\S+\s+\S+/.test(e.textContent.trim())) };
+        return { states, spill: r.right > innerWidth + 1 || g.scrollWidth > g.clientWidth + 1, marks: [...g.querySelectorAll(".modstate")].every((e) => {
+          const icon = e.querySelector("svg, .studio-icon")?.getBoundingClientRect();
+          return !!icon && icon.width > 0 && icon.height > 0 && /\S/.test(e.textContent.trim());
+        }) };
       });
       check(`${tag}: each state shows running, disabled, restarting or not running, with a mark as well as a word`, on.states.join() === "running,disabled,restarting,inactive" && on.marks, on.states.join());
       check(`${tag}: the block does not spill sideways`, !on.spill);
