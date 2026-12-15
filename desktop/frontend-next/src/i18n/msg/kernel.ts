@@ -872,4 +872,9 @@ export const KERNEL: Messages = {
   "kernel.you_have_not_trusted_this": { zh: "这个工作区还没有被你信任，不能从这里推送", en: "You have not trusted this workspace, so nothing can be pushed from it" },
   "kernel.you_stopped_this_call_what": { zh: "你停止了这条调用，它在外部已经做了什么无法确定", en: "You stopped this call; what it had already done outside the workspace is unknown" },
   "kernel.receipt_save_failed": { zh: "交付验收卡片的设置未能保存：{detail}", en: "The receipt card setting was not saved: {detail}" },
+  "kernel.mod_withheld": { zh: "这个版本的宿主还没有打开 mod 支持，已暂不启用", en: "Claude Code mod support is withheld in this build, so this mod is not active" },
+  "kernel.mod_bad_module": { zh: "这个 mod 的钩子入口无效或找不到", en: "This mod's hook module entry is invalid or cannot be read" },
+  "kernel.mod_unsupported_module": { zh: "这个 mod 用的模块格式不支持（.jsx 和 .tsx 需要先编译，宿主不能直接运行）", en: "This mod uses an unsupported module format (.jsx and .tsx require a build transform the host does not run)" },
+  "kernel.mod_start_failed": { zh: "这个 mod 的进程未能启动", en: "This mod's process failed to start" },
+  "kernel.mod_loosens_decision": { zh: "这个 mod 试图放宽工具权限决定，已被宿主拒绝（mod 只能收紧，不能放行）", en: "This mod tried to loosen a tool permission decision and was refused (mods can only tighten, never allow)" },
 };

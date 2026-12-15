@@ -279,6 +279,7 @@ export interface SessionStatus {
   approvalDefault?: ApprovalDefault;
   autoApproveTools: boolean;
   bypass: boolean;
+  modsAvailable?: boolean;
   goal: string;
   goalStatus: string;
   // Present while there is a goal; absent from a kernel that predates it.

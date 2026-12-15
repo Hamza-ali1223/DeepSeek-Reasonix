@@ -65,6 +65,8 @@ export const SETTING_SCREEN: Record<string, string> = {
   "desktop.update_mode": "common:update-mode",
   "network.proxy_mode": "network:network",
   "network.proxy_url": "network:network",
+  "mods.enabled": "ext:mods",
+  "mods.hook_budget_ms": "ext:mods",
 };
 
 /** What to hand the settings sheet for a setting id: its own row, else the top. */

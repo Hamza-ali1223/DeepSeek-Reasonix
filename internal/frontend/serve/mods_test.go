@@ -126,3 +126,30 @@ func TestModSettingsAnUnparsedFileKeepsTheCommonConfigRefusal(t *testing.T) {
 	}
 	modRefusal(t, postProvider(t, served.URL, "/mods/settings", `{"hook_budget_ms":12000}`), http.StatusConflict, "config.unparsed")
 }
+
+func TestStatusReportsModsAvailability(t *testing.T) {
+	was := modhost.Complete
+	t.Cleanup(func() { modhost.Complete = was })
+	read := func(complete bool) bool {
+		modhost.Complete = complete
+		served := modTestServer(t, true)
+		resp, err := http.Get(served.URL + "/status")
+		if err != nil {
+			t.Fatalf("GET /status: %v", err)
+		}
+		defer resp.Body.Close()
+		var body struct {
+			ModsAvailable bool `json:"modsAvailable"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatalf("decode /status: %v", err)
+		}
+		return body.ModsAvailable
+	}
+	if read(false) {
+		t.Fatal("GET /status reported modsAvailable = true while modhost.Complete is false")
+	}
+	if !read(true) {
+		t.Fatal("GET /status reported modsAvailable = false while modhost.Complete is true")
+	}
+}

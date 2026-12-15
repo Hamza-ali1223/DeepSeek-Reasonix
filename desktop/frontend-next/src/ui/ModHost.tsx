@@ -6,7 +6,6 @@ import type { AgentPort, ModState, ModStatus, ModsSettings, ModsSettingsEdit } f
 import { HttpError } from "../port/port";
 import { Group } from "./Group";
 import { Switch } from "./Switch";
-import { MODS_SHOWN } from "./modsgate";
 
 const BUDGET_MAX = 55000;
 
@@ -23,7 +22,7 @@ const STATE: Record<ModState, { icon: StudioIconName; word: string }> = {
  *  their own with the user's full trust. The switch is the only authorisation to
  *  run any of them, so it says what that means in plain words, and a client that
  *  may not edit it sees it read-only rather than failing on a click. */
-export function ModHost({ port, shown = MODS_SHOWN }: { port: AgentPort; shown?: boolean }) {
+export function ModHost({ port, shown = false }: { port: AgentPort; shown?: boolean }) {
   return shown ? <ModHostBlock port={port} /> : null;
 }
 
@@ -42,8 +41,13 @@ function ModHostBlock({ port }: { port: AgentPort }) {
 
   useEffect(() => {
     let alive = true;
-    port.modsSettings().then((s) => alive && adopt(s)).catch((e) => alive && setError(reason(e)));
-    port.mods().then((m) => alive && setMods(m)).catch(() => alive && setMods([]));
+    port.modsSettings().then((s) => {
+      if (!alive) return;
+      adopt(s);
+      if (s.available) {
+        port.mods().then((m) => alive && setMods(m)).catch(() => alive && setMods([]));
+      }
+    }).catch((e) => alive && setError(reason(e)));
     return () => {
       alive = false;
     };
@@ -70,6 +74,7 @@ function ModHostBlock({ port }: { port: AgentPort }) {
     if (n !== settings.hook_budget_ms) void save({ hook_budget_ms: n });
   };
 
+  if (!error && !settings?.available) return null;
   const locked = busy || readOnly;
   const body = !settings ? (
     <div className="empty">{error || t("ext.the_mod_settings_could_not")}</div>

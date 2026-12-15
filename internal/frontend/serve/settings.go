@@ -270,6 +270,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	if tariff, ok := s.ctl().Tariff(); ok {
 		sess["tariff"] = tariffBody(tariff)
 	}
+	sess["modsAvailable"] = s.ctl().ModsSettings().Available
 	writeJSON(w, sess)
 }
 
