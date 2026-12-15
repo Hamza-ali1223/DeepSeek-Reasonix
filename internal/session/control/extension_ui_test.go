@@ -168,7 +168,7 @@ func TestAskFromPropagatesExtensionOrigin(t *testing.T) {
 		t.Fatalf("emitted AskRequest = %+v", askEv)
 	}
 	note := askNotificationText(askEv.Ask.Questions, origin)
-	if !strings.Contains(note, "git-guard") || !strings.Contains(note, "Delete merged branch?") {
-		t.Fatalf("notification text = %q, want plugin source and message", note)
+	if !strings.Contains(note, "git-guard") || !strings.Contains(note, "Delete merged branch?") || strings.Contains(note, "MCP") {
+		t.Fatalf("notification text = %q, want plugin source and message without MCP", note)
 	}
 }

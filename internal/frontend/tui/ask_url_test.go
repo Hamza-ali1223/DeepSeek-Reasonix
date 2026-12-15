@@ -2,6 +2,7 @@ package tui
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -173,5 +174,40 @@ func TestURLAskShowsNormalizedLocalHost(t *testing.T) {
 		if !strings.Contains(lines, want) {
 			t.Fatalf("missing %q: %s", want, lines)
 		}
+	}
+}
+
+func TestExtensionNonURLAskShowsPluginAndMessage(t *testing.T) {
+	m, _ := testModel(t)
+	ev := eventwire.ToWire(event.Event{Kind: event.AskRequest, Ask: event.Ask{
+		ID:        "ext-ask",
+		Origin:    &event.AskOrigin{Kind: event.AskOriginExtension, Source: "git-guard", Message: "Delete merged\x1b[2J branch?"},
+		Questions: []event.AskQuestion{{ID: "answer", Header: "Answer", Prompt: "Answer"}},
+	}})
+	apply(m, ev)
+	it := m.tr.OpenPrompt()
+	lines := strings.Join(m.askPanel(it), "\n")
+	wantHeader := fmt.Sprintf(i18n.M.AskExtensionSourceFmt, "git-guard")
+	if !strings.Contains(lines, wantHeader) || !strings.Contains(lines, "Delete merged") || strings.Contains(lines, "\x1b[2J") || strings.Contains(lines, "MCP") {
+		t.Fatalf("extension ask panel = %q, want %q and message without ANSI or MCP", lines, wantHeader)
+	}
+	m.answerAsk(it, "enter")
+	m.typeAnswer(it, "enter")
+	settled := renderItem(&m.tr.Items[0], 80, 0, false)
+	if !strings.Contains(settled, "git-guard") || !strings.Contains(settled, "Delete merged") {
+		t.Fatalf("settled scrollback = %q, want plugin source and question", settled)
+	}
+}
+
+func TestExtensionURLAskShowsPluginHeader(t *testing.T) {
+	m, _ := testModel(t)
+	ev := urlAskEvent()
+	ev.Ask.Origin.Kind = event.AskOriginExtension
+	ev.Ask.Origin.Source = "auth-mod"
+	apply(m, ev)
+	lines := strings.Join(m.askPanel(m.tr.OpenPrompt()), "\n")
+	wantHeader := fmt.Sprintf(i18n.M.AskURLExtensionSourceFmt, "auth-mod")
+	if !strings.Contains(lines, wantHeader) || strings.Contains(lines, "MCP") {
+		t.Fatalf("extension URL panel = %q, want %q without MCP", lines, wantHeader)
 	}
 }

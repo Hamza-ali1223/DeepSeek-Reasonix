@@ -295,6 +295,13 @@ func (m *model) askPanel(it *Item) []string {
 		return nil
 	}
 	var lines []string
+	if it.Ask.Origin != nil {
+		lines = append(lines, termrender.Accent(askOriginFormHeader(it.Ask.Origin)))
+		if msg := strings.TrimSpace(it.Ask.Origin.Message); msg != "" {
+			lines = append(lines, wrapLines(terminalURLText(msg), max(m.width-6, 10))...)
+		}
+		lines = append(lines, "")
+	}
 	if len(qs) > 1 {
 		lines = append(lines, m.askTabs(it), "")
 	}

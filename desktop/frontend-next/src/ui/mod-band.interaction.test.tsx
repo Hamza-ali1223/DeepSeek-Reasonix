@@ -6,6 +6,7 @@ import { SlottedView } from "./SlottedView";
 import { Extensions } from "./panels/Extensions";
 import { placement } from "./slots";
 import { ExtensionCard } from "./cards/ExtensionCard";
+import { ToolCard } from "./cards/ToolCard";
 import type { ExtensionSurface, ExtensionViewNode } from "../port/wire";
 import { boot, STORAGE } from "../i18n";
 
@@ -23,16 +24,16 @@ describe("the band a mod draws above the prompt", () => {
     expect(placement(band([], "above_prompt"), { "statusline-clock:mod-above-prompt": "sidebar" })).toBe("sidebar");
   });
 
-  it("sends back exactly the actionId its button carries, and nothing else", async () => {
+  it("sends back the plugin-qualified actionId its button carries, and nothing else", async () => {
     const onAction = vi.fn();
     const ext = band([
       { kind: "text", value: "12:30" },
-      { kind: "button", label: "Snooze", actionId: "snooze:5" },
+      { kind: "button", label: "Snooze", actionId: "press-0" },
     ]);
     render(<SlottedView ext={ext} onAction={onAction} onMove={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     expect(onAction).toHaveBeenCalledTimes(1);
-    expect(onAction.mock.calls[0]).toEqual(["snooze:5"]);
+    expect(onAction.mock.calls[0]).toEqual(["/statusline-clock:press-0"]);
   });
 
   it("gives the page no way to name an action the surface did not carry", async () => {
@@ -91,7 +92,7 @@ describe("a question a mod asks", () => {
 });
 
 describe("Qualifying band actions from the host", () => {
-  it("qualifies a bare SlottedView actionId with the plugin id and keeps slash names unchanged", () => {
+  it("qualifies every SlottedView actionId with its owning plugin id and blocks cross-plugin targets", async () => {
     const onInvoke = vi.fn();
     const view: ExtensionSurface = {
       pluginId: "status-clock", surfaceId: "mod-above-prompt", sessionId: "s", generation: 1, kind: "view",
@@ -99,19 +100,41 @@ describe("Qualifying band actions from the host", () => {
         slot: "above_prompt",
         body: [{ kind: "row", children: [
           { kind: "button", label: "Snooze", actionId: "press-0" },
-          { kind: "button", label: "Custom", actionId: "/status-clock:custom" },
+          { kind: "button", label: "Spoof", actionId: "/other:custom" },
           { kind: "button", label: "No ID", actionId: "  " },
         ] }],
       },
     };
     render(<Extensions panels={[]} views={[view]} onInvoke={onInvoke} />);
-    fireEvent.click(screen.getByRole("button", { name: "Snooze" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     expect(onInvoke).toHaveBeenLastCalledWith("/status-clock:press-0");
-    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
-    expect(onInvoke).toHaveBeenLastCalledWith("/status-clock:custom");
+    fireEvent.click(screen.getByRole("button", { name: "Spoof" }));
+    expect(onInvoke).toHaveBeenLastCalledWith("/status-clock:/other:custom");
     const blank = screen.getByRole("button", { name: "No ID" }) as HTMLButtonElement;
     expect(blank.disabled).toBe(true);
     fireEvent.click(blank);
     expect(onInvoke).toHaveBeenCalledTimes(2);
+  });
+
+  it("qualifies bare button actionIds inside ExtensionCard view and ToolCard takeover views", async () => {
+    const onInvoke = vi.fn();
+    const extCard: ExtensionSurface = {
+      pluginId: "git-guard", surfaceId: "card-view", sessionId: "s", generation: 1, kind: "view",
+      view: { body: [{ kind: "row", children: [{ kind: "button", label: "Check", actionId: "press-0" }] }] },
+    };
+    const takeover: ExtensionSurface = {
+      pluginId: "diff-view", surfaceId: "takeover", sessionId: "s", generation: 1, kind: "view",
+      view: { anchor: "tool:c1", body: [{ kind: "row", children: [{ kind: "button", label: "Rerun", actionId: "rerun" }] }] },
+    };
+    render(
+      <>
+        <ExtensionCard ext={extCard} onInvoke={onInvoke} />
+        <ToolCard tool={{ id: "c1", name: "bash", output: "ok", readOnly: false }} running={false} pinned takeover={takeover} onExtInvoke={onInvoke} />
+      </>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Check" }));
+    expect(onInvoke).toHaveBeenLastCalledWith("/git-guard:press-0");
+    fireEvent.click(await screen.findByRole("button", { name: "Rerun" }));
+    expect(onInvoke).toHaveBeenLastCalledWith("/diff-view:rerun");
   });
 });

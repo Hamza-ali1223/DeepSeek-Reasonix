@@ -149,6 +149,13 @@ func (c *Controller) ProposeSetting(ctx context.Context, id string, raw json.Raw
 		receipt.Via = "unchanged"
 		return receipt, nil
 	}
+	if id == "mods.enabled" {
+		if on, ok := to.(bool); ok {
+			if err := checkModsEnabled(on); err != nil {
+				return tool.SettingReceipt{}, tool.Refusal{Code: codeModsWithheld, Message: err.Error()}
+			}
+		}
+	}
 	if c.settings.proposals.Add(1) > settingProposalsPerTurn {
 		return tool.SettingReceipt{}, tool.Refusal{Code: CodeSettingLimit,
 			Message: "Enough settings have been proposed this turn; carry on and ask again next turn if it still matters."}
@@ -158,9 +165,21 @@ func (c *Controller) ProposeSetting(ctx context.Context, id string, raw json.Raw
 		return tool.SettingReceipt{}, err
 	}
 	receipt.Via = via
+	if id == "mods.enabled" {
+		if on, ok := to.(bool); ok {
+			if err := checkModsEnabled(on); err != nil {
+				return tool.SettingReceipt{}, tool.Refusal{Code: codeModsWithheld, Message: err.Error()}
+			}
+		}
+	}
 	from, to, err = c.writeSetting(id, raw)
 	if err != nil {
 		return tool.SettingReceipt{}, err
+	}
+	if id == "mods.enabled" {
+		if on, ok := to.(bool); ok {
+			clearModsIfDisabled(on)
+		}
 	}
 	receipt.From, receipt.To = from, to
 	c.sink.Emit(event.Event{Kind: event.Notice, Level: event.LevelInfo, Code: event.NoticeCodeSettingChanged,

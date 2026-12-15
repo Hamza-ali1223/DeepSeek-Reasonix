@@ -178,10 +178,10 @@ type Messages struct {
 	ColdResumeMessages
 	UsageMessages
 	SettingMessages
-	ApprovalNeededFmt              string // notification text for a pending approval, tool only
-	ApprovalNeededWithSubjectFmt   string // notification text for a pending approval with subject
-	AnswerNeededFmt                string // notification text for a pending ask question
-	AnswerNeededFromFmt            string // notification text for a pending MCP elicitation, with the server
+	ApprovalNeededFmt            string // notification text for a pending approval, tool only
+	ApprovalNeededWithSubjectFmt string // notification text for a pending approval with subject
+	AnswerNeededFmt              string // notification text for a pending ask question
+	AskOriginMessages
 	ToolApprovalSourceFmt          string // "Source: %s" / "来源: %s"
 	ToolApprovalBuiltIn            string // built-in tool source label
 	ToolApprovalImageUse           string // image-understanding detail for understand_image-style tools
@@ -218,7 +218,6 @@ type Messages struct {
 	DiffFoldDisabled            string // notice when /diff-fold disables folding (shows all lines)
 
 	// `ask` tool question card.
-	AskURLSourceFmt      string
 	AskURLHint           string
 	AskURLWarning        string
 	AskURLLocalWarning   string

@@ -99,14 +99,31 @@ func modsSettingsFrom(m config.ModsConfig) ModsSettings {
 	return ModsSettings{Enabled: m.Enabled, HookBudgetMS: max(m.HookBudgetMS, 0), Path: config.UserConfigPath(), Available: modhost.Complete, Applies: "next_session"}
 }
 
+const codeModsWithheld = "mods.withheld"
+
+func checkModsEnabled(enabled bool) error {
+	if enabled && !modhost.Complete {
+		return ErrModsWithheld
+	}
+	return nil
+}
+
+func clearModsIfDisabled(enabled bool) {
+	if !enabled {
+		modhost.Default.Forget()
+	}
+}
+
 // SaveModsSettings writes the patch to the user file; sessions opened afterwards
 // run with it.
 func (c *Controller) SaveModsSettings(patch ModsPatch) (ModsSettings, error) {
 	if patch.HookBudgetMS != nil && (*patch.HookBudgetMS < 0 || *patch.HookBudgetMS > 55000) {
 		return c.ModsSettings(), fmt.Errorf("%w: %d", ErrModsBudgetInvalid, *patch.HookBudgetMS)
 	}
-	if patch.Enabled != nil && *patch.Enabled && !modhost.Complete {
-		return c.ModsSettings(), ErrModsWithheld
+	if patch.Enabled != nil {
+		if err := checkModsEnabled(*patch.Enabled); err != nil {
+			return c.ModsSettings(), err
+		}
 	}
 	got, err := config.UpdateUserMods(func(m *config.ModsConfig) error {
 		if patch.Enabled != nil {
@@ -120,8 +137,8 @@ func (c *Controller) SaveModsSettings(patch ModsPatch) (ModsSettings, error) {
 	if err != nil {
 		return c.ModsSettings(), fmt.Errorf("%w: %w", ErrModsSettingsUnwritable, err)
 	}
-	if patch.Enabled != nil && !*patch.Enabled {
-		modhost.Default.Forget()
+	if patch.Enabled != nil {
+		clearModsIfDisabled(*patch.Enabled)
 	}
 	return modsSettingsFrom(got), nil
 }

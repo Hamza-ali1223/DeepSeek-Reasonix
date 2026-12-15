@@ -25,7 +25,7 @@ export function SlottedView({
   const close = (then: () => void) => { setOpen(false); grip.current?.focus(); then(); };
   return (
     <div className="slotted">
-      <ExtensionView body={ext.view?.body ?? []} onAction={onAction} />
+      <ExtensionView body={ext.view?.body ?? []} pluginId={ext.pluginId} onAction={onAction} />
       <button
         ref={grip}
         className="movegrip"

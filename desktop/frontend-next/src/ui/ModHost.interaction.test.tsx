@@ -184,15 +184,6 @@ describe("Phase 3 Studio exposure from kernel readiness", () => {
     reloadAccount: () => {},
   });
 
-  const openPort = () => {
-    const port = new MockPort();
-    const read = port.modsSettings.bind(port);
-    const save = port.saveModsSettings.bind(port);
-    vi.spyOn(port, "modsSettings").mockImplementation(async () => ({ ...await read(), available: true }));
-    vi.spyOn(port, "saveModsSettings").mockImplementation(async (edit) => ({ ...await save(edit), available: true }));
-    return port;
-  };
-
   it("hides mods, skips mod fetches, and excludes it from search and counts when status.modsAvailable is false", async () => {
     const port = new MockPort();
     const read = vi.spyOn(port, "modsSettings");

@@ -97,6 +97,9 @@ func TestModsRouteProjectsStateWithoutCredentials(t *testing.T) {
 }
 
 func TestModSettingsCannotBeWrittenWithoutTheProviderEditGrant(t *testing.T) {
+	was := modhost.Complete
+	t.Cleanup(func() { modhost.Complete = was })
+	modhost.Complete = false
 	served := modTestServer(t, false)
 	modRefusal(t, postProvider(t, served.URL, "/mods/settings", `{"enabled":false,"hook_budget_ms":5000}`), http.StatusForbidden, "mods.editing_disabled")
 	if config.UserMods().Enabled || config.UserMods().HookBudgetMS != 0 {

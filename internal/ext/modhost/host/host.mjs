@@ -227,7 +227,7 @@ const $ = {
   command: {
     register: (spec) => {
       if (!registering) throw new ModError("mod.late_register", "a command is registered while the module loads, in session.start; it cannot be added later");
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(spec?.name ?? "")) throw new ModError("mod.bad_call", "a command name is letters, digits, _ and -, up to 64");
+      if (!/^[a-z0-9-]{1,64}$/.test(spec?.name ?? "")) throw new ModError("mod.bad_call", "a command name is lowercase letters, digits, and -, up to 64");
       registeredCommands.set(spec.name, spec);
     },
     run: async (name, args) => { const c = registeredCommands.get(name); if (!c) throw new ModError("mod.bad_call", `no command ${name}`); return c.run?.($, args); },
@@ -483,7 +483,7 @@ async function init(m) {
   reply(m.id, {
     protocolVersion: m.params.protocolVersion, name: PLUGIN_NAME, version: "0.0.0-mod", stateSchemaVersion: 0,
     subscriptions: Object.keys(intercepts).filter((p) => CONFIG.intercepts?.includes(p) ?? true),
-    uiActions: [...Array.from({ length: MAX_BUTTONS }, (_, i) => ({ actionId: `press-${i}`, label: `press ${i}` })), ...[...registeredCommands.values()].map((c) => ({ actionId: c.name, label: c.description ?? c.name }))],
+    uiActions: [...Array.from({ length: MAX_BUTTONS }, (_, i) => ({ actionId: `press-${i}`, label: `press ${i}` })), ...[...registeredCommands.values()].filter((c) => /^[a-z0-9-]+$/.test(c.name)).map((c) => ({ actionId: c.name, label: c.description ?? c.name }))],
     tools: [...registeredTools.keys()],
     toolSpecs: [...registeredTools.values()].map((t) => ({ name: t.name, description: String(t.description ?? t.name), inputSchema: t.inputSchema ?? { type: "object" }, readOnly: Boolean(t.readOnly) })),
   });

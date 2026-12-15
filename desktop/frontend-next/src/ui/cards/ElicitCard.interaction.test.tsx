@@ -110,4 +110,17 @@ describe("a plugin's ask form", () => {
     expect(answer).toHaveBeenCalledWith("row", "ask", [{ questionId: "answer", selected: ["yes"] }]);
     await settled();
   });
+
+  it("uses external-interaction wording for an extension URL prompt", () => {
+    const item = {
+      t: "ask", id: "row-url", ask: {
+        id: "ask-url",
+        origin: { kind: "extension", source: "auth-mod", message: "Sign in", url: "https://example.test/auth" },
+        questions: [{ id: "url", prompt: "Complete an external interaction", options: [] }],
+      },
+    } as Extract<Item, { t: "ask" }>;
+    render(<ElicitCard item={item} onAnswer={vi.fn(pending)} />);
+    expect(screen.getByText("插件 auth-mod 请求外部操作")).toBeTruthy();
+    expect(screen.queryByText(/MCP 服务器/)).toBeNull();
+  });
 });

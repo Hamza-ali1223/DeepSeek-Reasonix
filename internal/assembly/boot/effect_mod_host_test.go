@@ -261,6 +261,9 @@ func TestEffectAModThatCrashesOrHangsDoesNotFailTheTurn(t *testing.T) {
 		"hang": `export function register(on) { on('prompt.submit', async () => { while (true) {} }); }`,
 	} {
 		t.Run(name, func(t *testing.T) {
+			registry := modhost.Default
+			modhost.Default = modhost.NewRegistry()
+			t.Cleanup(func() { modhost.Default = registry })
 			_, _, prov := installMod(t, body)
 			cfg := config.LoadForEdit(config.UserConfigPath())
 			cfg.Mods.Enabled, cfg.Mods.HookBudgetMS = true, 500

@@ -13,6 +13,7 @@ import (
 	"reasonix/internal/contract/config"
 	"reasonix/internal/contract/event"
 	"reasonix/internal/contract/tool"
+	"reasonix/internal/ext/modhost"
 )
 
 type proposal struct {
@@ -380,5 +381,48 @@ func TestListShowsNoValueForABoundarySetting(t *testing.T) {
 		if r.ID == "agent.system_prompt" && (r.Value != nil || r.Class != "guarded") {
 			t.Fatalf("row = %+v, want the row without its value", r)
 		}
+	}
+}
+
+func TestProposingModsEnableRespectsWithheldGateAndDisableForgets(t *testing.T) {
+	was := modhost.Complete
+	t.Cleanup(func() { modhost.Complete = was })
+	modhost.Complete = false
+	c, requests, _ := settingController(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if _, err := c.ProposeSetting(ctx, "mods.enabled", json.RawMessage("true"), ""); refusalCode(err) != codeModsWithheld {
+		t.Fatalf("withheld enable err = %v, want %s", err, codeModsWithheld)
+	}
+	select {
+	case a := <-requests:
+		t.Fatalf("withheld enable opened an approval card: %+v", a)
+	default:
+	}
+
+	modhost.Complete = true
+	cfg := userFile()
+	cfg.Mods.Enabled = true
+	if err := cfg.SaveTo(config.UserConfigPath()); err != nil {
+		t.Fatal(err)
+	}
+	reg := modhost.Default
+	modhost.Default = modhost.NewRegistry()
+	t.Cleanup(func() { modhost.Default = reg })
+	for range modhost.MaxCrashes {
+		modhost.Default.Crashed("demo")
+	}
+	if !modhost.Default.Disabled("demo") {
+		t.Fatal("expected demo mod to be disabled after repeated crashes")
+	}
+	done := propose(c, "mods.enabled", "false", "")
+	a := nextApproval(t, requests)
+	c.Approve(a.ID, true, false, false)
+	got := <-done
+	if got.err != nil {
+		t.Fatalf("disable err = %v", got.err)
+	}
+	if modhost.Default.Disabled("demo") {
+		t.Fatal("modhost crash quarantine was not cleared on disable")
 	}
 }
