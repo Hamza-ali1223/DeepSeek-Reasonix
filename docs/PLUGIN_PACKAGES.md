@@ -712,7 +712,12 @@ Reasonix installs it like any Claude plugin.
 
 The module runs only while **Run Claude Code mods** is on, in Settings or as
 `[mods] enabled = true` in the user file. It is off by default, and a project
-file cannot turn it on.
+file cannot turn it on. The host's readiness gate keeps mods withheld until
+Phase 4. The settings report's `available` field reflects that same gate.
+
+- A hand-edited file or direct HTTP request cannot activate mods.
+- Saving settings affects sessions opened or rebuilt afterwards.
+- Availability does not promise a suitable runtime or a successful mod start.
 
 A mod is **full trust**:
 
