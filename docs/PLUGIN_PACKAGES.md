@@ -711,9 +711,9 @@ A Claude Code mod is a plugin whose `hooks/hooks.json` names one ES module
 Reasonix installs it like any Claude plugin.
 
 The module runs only while **Run Claude Code mods** is on, in Settings or as
-`[mods] enabled = true` in the user file. It is off by default, and a project
-file cannot turn it on. The host's readiness gate keeps mods withheld until
-Phase 4.
+`[mods] enabled = true` in the user file. Host readiness (`modhost.Complete`)
+is enabled by default while `[mods] enabled` stays `false`; a project file
+cannot turn it on.
 
 - `GET /status` carries `modsAvailable` and `GET /mods/settings` mirrors it as
   `available`. Studio derives visibility of the **Claude Code mod** block, its
