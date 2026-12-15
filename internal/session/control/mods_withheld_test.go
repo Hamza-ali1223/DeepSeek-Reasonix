@@ -11,6 +11,9 @@ import (
 )
 
 func TestSavingTheModsSwitchOnIsRefusedUntilItIsAvailable(t *testing.T) {
+	was := modhost.Complete
+	modhost.Complete = false
+	t.Cleanup(func() { modhost.Complete = was })
 	t.Setenv("REASONIX_HOME", testenv.TempDir(t))
 	on, off := true, false
 	c := &Controller{}
@@ -29,7 +32,6 @@ func TestSavingTheModsSwitchOnIsRefusedUntilItIsAvailable(t *testing.T) {
 	}
 
 	modhost.Complete = true
-	t.Cleanup(func() { modhost.Complete = false })
 	if _, err := c.SaveModsSettings(ModsPatch{Enabled: &on}); err != nil {
 		t.Fatalf("turning on once available = %v", err)
 	}

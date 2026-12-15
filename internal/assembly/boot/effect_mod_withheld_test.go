@@ -12,6 +12,8 @@ import (
 // Until the switch is available a mod never runs, whatever the user file says,
 // and its status names why.
 func TestEffectWithheldBootHandEditedConfigAndSettingsUseTheSameKernelGate(t *testing.T) {
+	was := modhost.Complete
+	t.Cleanup(func() { modhost.Complete = was })
 	installMod(t, denyingMod)
 	modhost.Complete = false
 	setModsSwitch(t, true)
@@ -30,6 +32,8 @@ func TestEffectWithheldBootHandEditedConfigAndSettingsUseTheSameKernelGate(t *te
 }
 
 func TestEffectAModStaysOffWhileTheSwitchIsWithheldEvenIfTheFileSaysOn(t *testing.T) {
+	was := modhost.Complete
+	t.Cleanup(func() { modhost.Complete = was })
 	_, _, prov := installMod(t, denyingMod)
 	modhost.Complete = false
 	setModsSwitch(t, true)
