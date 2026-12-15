@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "./testkit";
 import { SlottedView } from "./SlottedView";
+import { Extensions } from "./panels/Extensions";
 import { placement } from "./slots";
 import { ExtensionCard } from "./cards/ExtensionCard";
 import type { ExtensionSurface, ExtensionViewNode } from "../port/wire";
@@ -86,5 +87,31 @@ describe("a question a mod asks", () => {
     fireEvent.click(document.querySelector('[data-action="extensions.submit"]')!);
     expect(submit).toHaveBeenCalledExactlyOnceWith("git-guard", "mod-ask", { answer: "yes" });
     expect(document.querySelector('[data-action^="approval"], [data-action*="allow"]')).toBeNull();
+  });
+});
+
+describe("Qualifying band actions from the host", () => {
+  it("qualifies a bare SlottedView actionId with the plugin id and keeps slash names unchanged", () => {
+    const onInvoke = vi.fn();
+    const view: ExtensionSurface = {
+      pluginId: "status-clock", surfaceId: "mod-above-prompt", sessionId: "s", generation: 1, kind: "view",
+      view: {
+        slot: "above_prompt",
+        body: [{ kind: "row", children: [
+          { kind: "button", label: "Snooze", actionId: "press-0" },
+          { kind: "button", label: "Custom", actionId: "/status-clock:custom" },
+          { kind: "button", label: "No ID", actionId: "  " },
+        ] }],
+      },
+    };
+    render(<Extensions panels={[]} views={[view]} onInvoke={onInvoke} />);
+    fireEvent.click(screen.getByRole("button", { name: "Snooze" }));
+    expect(onInvoke).toHaveBeenLastCalledWith("/status-clock:press-0");
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(onInvoke).toHaveBeenLastCalledWith("/status-clock:custom");
+    const blank = screen.getByRole("button", { name: "No ID" }) as HTMLButtonElement;
+    expect(blank.disabled).toBe(true);
+    fireEvent.click(blank);
+    expect(onInvoke).toHaveBeenCalledTimes(2);
   });
 });

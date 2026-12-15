@@ -60,7 +60,11 @@ func (s *updateSink) elicitRequest(ctx context.Context, params map[string]any) (
 // elicitMessage says who is asking: the words are the server's, and a person must
 // not mistake them for the agent's.
 func elicitMessage(o *event.AskOrigin) string {
-	return clipPlain("MCP server "+o.Source+" asks: "+o.Message, elicitMessageLimit)
+	prefix := "MCP server "
+	if o.Kind == event.AskOriginExtension {
+		prefix = "Plugin "
+	}
+	return clipPlain(prefix+o.Source+" asks: "+o.Message, elicitMessageLimit)
 }
 
 func clipPlain(s string, limit int) string {

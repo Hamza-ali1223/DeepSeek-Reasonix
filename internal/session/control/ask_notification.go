@@ -20,12 +20,12 @@ func askNotificationText(questions []event.AskQuestion, origin *event.AskOrigin)
 	}
 	if origin != nil && origin.URL != "" {
 		prompt = "Complete an external interaction"
-	} else if origin != nil && origin.Kind == event.AskOriginMCP && strings.TrimSpace(origin.Message) != "" {
+	} else if origin != nil && (origin.Kind == event.AskOriginMCP || origin.Kind == event.AskOriginExtension) && strings.TrimSpace(origin.Message) != "" {
 		prompt = origin.Message
 	}
-	prompt = approvalTruncate(approvalCompactText(prompt), askNotificationPromptRunes)
-	if origin != nil && origin.Kind == event.AskOriginMCP && origin.Source != "" {
-		return fmt.Sprintf(i18n.M.AnswerNeededFromFmt, origin.Source, prompt)
+	bodyPrompt := approvalTruncate(approvalCompactText(prompt), askNotificationPromptRunes)
+	if origin != nil && (origin.Kind == event.AskOriginMCP || origin.Kind == event.AskOriginExtension) && origin.Source != "" {
+		return fmt.Sprintf(i18n.M.AnswerNeededFromFmt, origin.Source, bodyPrompt)
 	}
-	return fmt.Sprintf(i18n.M.AnswerNeededFmt, prompt)
+	return fmt.Sprintf(i18n.M.AnswerNeededFmt, bodyPrompt)
 }

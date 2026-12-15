@@ -149,3 +149,8 @@ func ParseExtensionActionArgs(fields []string) map[string]string {
 	}
 	return args
 }
+
+// AskFrom asks the user while preserving an external caller's AskOrigin attribution.
+func (c *Controller) AskFrom(ctx context.Context, origin *event.AskOrigin, questions []event.AskQuestion) ([]event.AskAnswer, error) {
+	return c.ask(ctx, questions, origin)
+}

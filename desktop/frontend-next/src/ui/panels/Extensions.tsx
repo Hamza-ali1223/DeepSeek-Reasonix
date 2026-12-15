@@ -29,7 +29,7 @@ export function Extensions({
         <div className="extpanel" key={`${v.pluginId}:${v.surfaceId}`}>
           <SlottedView
             ext={v}
-            onAction={onInvoke}
+            onAction={(id) => { if (id.trim()) onInvoke(id.startsWith("/") ? id : `/${v.pluginId}:${id}`); }}
             onMove={(slot) => onMove?.(v, slot)}
           />
         </div>

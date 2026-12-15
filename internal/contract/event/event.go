@@ -434,8 +434,11 @@ type AskOrigin struct {
 	URL     string // an external interaction shown only to the person
 }
 
-// AskOriginMCP is an MCP server's elicitation.
-const AskOriginMCP = "mcp"
+// AskOriginMCP is an MCP server's elicitation; AskOriginExtension is a plugin's ask.
+const (
+	AskOriginMCP       = "mcp"
+	AskOriginExtension = "extension"
+)
 
 // Ask carries an AskRequest: a batch of questions and the ID that correlates the
 // controller's AnswerQuestion(ID, …) reply.

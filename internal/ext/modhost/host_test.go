@@ -177,7 +177,7 @@ func TestToolsAndCommandsRegisteredAtSessionStartAreDescribedInTheHandshakeAndSe
 	for _, a := range result["uiActions"].([]any) {
 		actions = append(actions, a.(map[string]any)["actionId"].(string))
 	}
-	if !contains(actions, "replay") || !contains(actions, "press.0") {
+	if !contains(actions, "replay") || !contains(actions, "press-0") {
 		t.Fatalf("uiActions = %v", actions)
 	}
 	call := h.call("extension/tool/call", map[string]any{"name": "count_lines", "arguments": map[string]any{"text": "a\nb\nc"}, "timeoutMillis": 5000}, 10*time.Second)
@@ -219,10 +219,10 @@ export function register(on) {
 		t.Fatalf("root = %v", row)
 	}
 	kids := row["children"].([]any)
-	if kids[0].(map[string]any)["value"] != "Count: 0" || kids[0].(map[string]any)["tone"] != "ok" || kids[1].(map[string]any)["actionId"] != "press.0" {
+	if kids[0].(map[string]any)["value"] != "Count: 0" || kids[0].(map[string]any)["tone"] != "ok" || kids[1].(map[string]any)["actionId"] != "press-0" {
 		t.Fatalf("children = %v", kids)
 	}
-	pressed := h.call("extension/ui/action", map[string]any{"actionId": "press.0", "sessionId": "s1", "generation": 1}, 10*time.Second)
+	pressed := h.call("extension/ui/action", map[string]any{"actionId": "press-0", "sessionId": "s1", "generation": 1}, 10*time.Second)
 	if pressed["result"].(map[string]any)["accepted"] != true {
 		t.Fatalf("press = %v", pressed)
 	}

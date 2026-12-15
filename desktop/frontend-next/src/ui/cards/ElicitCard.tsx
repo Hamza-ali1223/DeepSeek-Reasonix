@@ -53,13 +53,13 @@ function ElicitFormCard({ item, onAnswer }: ElicitProps) {
       </div>
       <div className="c">
         <div className="hl">
-          <span className="nm">{t("chat.mcp_server_name_is_asking", { name: origin?.source ?? "" })}</span>
+          <span className="nm">{t(origin?.kind === "extension" ? "chat.plugin_name_is_asking" : "chat.mcp_server_name_is_asking", { name: origin?.source ?? "" })}</span>
           <span className="tag" data-pending={sealed ? undefined : ""}>{sealed ? t("chat.handled") : t("chat.needs_you")}</span>
         </div>
         <div className="out">
           <div className="ask" data-sealed={sealed ? "" : undefined} aria-busy={submitting}>
             <div className="ask-pane" data-on="">
-              <div className="ask-hint">{t("chat.this_request_comes_from_an")}</div>
+              <div className="ask-hint">{origin?.kind === "extension" ? t("chat.this_is_a_question_from", { id: origin.source }) : t("chat.this_request_comes_from_an")}</div>
               {origin?.message && <div className="ask-q">{origin.message}</div>}
               {origin?.note && !sealed && <div className="ask-hint">{t("chat.the_last_answer_was_not", { note: origin.note })}</div>}
             </div>

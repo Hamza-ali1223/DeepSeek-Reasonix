@@ -699,7 +699,9 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
                   key={slotKey(ext)}
                   ext={ext}
                   assigned={slots}
-                  onAction={(id) => void port.invokeExtensionAction(id).catch(notify)}
+                  onAction={(id) => {
+                    if (id.trim()) void port.invokeExtensionAction(id.startsWith("/") ? id : `/${ext.pluginId}:${id}`).catch(notify);
+                  }}
                   onMove={(slot) => void moveSurface(ext, slot)}
                 />
               ))}

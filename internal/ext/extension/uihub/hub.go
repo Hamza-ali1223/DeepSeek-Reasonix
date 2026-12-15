@@ -669,13 +669,9 @@ const (
 	confirmNo  = "No"
 )
 
-// AskRequestFunc adapts the host's Ask channel (agent.Asker-shaped, e.g.
-// control.Controller.Ask) to the hub's RequestFunc. Form fields translate
-// one-to-one into AskQuestions; answers map back to values keyed by field
-// key — a string for input/select/confirm-free text, a bool for confirm, a
-// string slice for multiselect. A prompt dismissed with no selections at all
-// reports cancelled, mirroring the controller's own skip semantics.
-func AskRequestFunc(ask func(ctx context.Context, questions []event.AskQuestion) ([]event.AskAnswer, error)) RequestFunc {
+// AskRequestFunc adapts the host's origin-aware Ask channel (control.Controller.AskFrom)
+// to the hub's RequestFunc, setting AskOrigin kind "extension" and the plugin ID as Source.
+func AskRequestFunc(ask func(ctx context.Context, origin *event.AskOrigin, questions []event.AskQuestion) ([]event.AskAnswer, error)) RequestFunc {
 	return func(ctx context.Context, req HubRequest) (map[string]any, bool, error) {
 		if ask == nil {
 			return nil, false, &protocol.ProtocolError{
@@ -715,7 +711,15 @@ func AskRequestFunc(ask func(ctx context.Context, questions []event.AskQuestion)
 			}
 			questions = append(questions, question)
 		}
-		answers, err := ask(ctx, questions)
+		var origin *event.AskOrigin
+		if req.PluginID != "" {
+			msg := req.Message
+			if msg == "" {
+				msg = req.Title
+			}
+			origin = &event.AskOrigin{Kind: event.AskOriginExtension, Source: req.PluginID, Message: msg}
+		}
+		answers, err := ask(ctx, origin, questions)
 		if err != nil {
 			return nil, false, err
 		}

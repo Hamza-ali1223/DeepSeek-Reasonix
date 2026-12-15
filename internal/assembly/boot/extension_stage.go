@@ -71,7 +71,7 @@ func startExtensions(ctx context.Context, opts Options, roots config.Roots, root
 		Request: func(reqCtx context.Context, req uihub.HubRequest) (map[string]any, bool, error) {
 			return gateExtensionUIRequest(reqCtx, ext.ctrl.Load, ext.ready, ext.failed,
 				func(c *control.Controller) (map[string]any, bool, error) {
-					return uihub.AskRequestFunc(c.Ask)(reqCtx, req)
+					return uihub.AskRequestFunc(c.AskFrom)(reqCtx, req)
 				})
 		},
 		Warn: func(msg string) {

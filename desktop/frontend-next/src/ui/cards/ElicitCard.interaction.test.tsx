@@ -90,3 +90,24 @@ describe("a form sent back", () => {
     await settled();
   });
 });
+
+describe("a plugin's ask form", () => {
+  it("names the plugin and states answering approves nothing when origin kind is extension", async () => {
+    const answer = vi.fn(pending);
+    const item = {
+      t: "ask", id: "row", ask: {
+        id: "ask",
+        origin: { kind: "extension", source: "git-guard", message: "Delete old-spike?" },
+        questions: [{ id: "answer", header: "Answer", prompt: "Delete old-spike?", options: [] }],
+      },
+    } as Extract<Item, { t: "ask" }>;
+    render(<ElicitCard item={item} onAnswer={answer} />);
+    expect(screen.getByText("插件 git-guard 请求信息")).toBeTruthy();
+    expect(screen.queryByText(/MCP 服务器/)).toBeNull();
+    expect(screen.getByText(/这是插件「git-guard」的提问；回答它不会批准任何工具调用或权限/)).toBeTruthy();
+    await userEvent.type(screen.getByRole("textbox", { name: "Answer" }), "yes");
+    await userEvent.click(screen.getByRole("button", { name: "提交" }));
+    expect(answer).toHaveBeenCalledWith("row", "ask", [{ questionId: "answer", selected: ["yes"] }]);
+    await settled();
+  });
+});
