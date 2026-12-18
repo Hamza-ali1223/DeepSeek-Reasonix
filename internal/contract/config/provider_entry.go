@@ -188,6 +188,8 @@ func validateProvider(e ProviderEntry) error {
 		return fmt.Errorf("provider %q: balance_format %q is not one of %s", e.Name, e.BalanceFormat, walletformat.List())
 	case e.IdleTimeoutSeconds != 0 && (e.IdleTimeoutSeconds < provider.MinIdleTimeoutSeconds || e.IdleTimeoutSeconds > provider.MaxIdleTimeoutSeconds):
 		return fmt.Errorf("provider %q: idle_timeout_seconds must be 0 (use the default) or between %d and %d", e.Name, provider.MinIdleTimeoutSeconds, provider.MaxIdleTimeoutSeconds)
+	case e.CacheTTLMinutes != 0 && (e.CacheTTLMinutes < MinCacheTTLMinutes || e.CacheTTLMinutes > MaxCacheTTLMinutes):
+		return fmt.Errorf("provider %q: cache_ttl_minutes must be 0 (use the default) or between %d and %d", e.Name, MinCacheTTLMinutes, MaxCacheTTLMinutes)
 	}
 	return nil
 }

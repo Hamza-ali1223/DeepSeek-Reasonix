@@ -195,6 +195,7 @@ export class MockProvider extends MockBoundary {
             ...p, models: edit.models, default: edit.default, visionModels: edit.vision,
             contextWindow: edit.contextWindow, maxOutputTokens: edit.maxOutputTokens,
             idleTimeoutSeconds: edit.idleTimeoutSeconds || undefined,
+            cacheTtlMinutes: edit.cacheTtlMinutes === undefined ? p.cacheTtlMinutes : edit.cacheTtlMinutes || undefined,
             balanceUrl: edit.balanceUrl ?? p.balanceUrl, balanceFormat: edit.balanceFormat ?? p.balanceFormat,
             headers: edit.headers, extraBody: edit.extraBody,
             reasoningProtocol: edit.reasoningProtocol,

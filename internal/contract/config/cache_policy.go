@@ -5,6 +5,13 @@ import (
 	"time"
 )
 
+const (
+	// MinCacheTTLMinutes and MaxCacheTTLMinutes bound explicit cache_ttl_minutes
+	// overrides (1 minute to 7 days). Zero selects the vendor default.
+	MinCacheTTLMinutes = 1
+	MaxCacheTTLMinutes = 10080
+)
+
 // DefaultCacheTTL returns the vendor's known prefix-cache retention based on
 // the provider's base_url. Used by cold-resume prune to decide whether the
 // provider cache is still warm after a session idle period.
