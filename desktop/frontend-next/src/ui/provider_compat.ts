@@ -57,6 +57,10 @@ export function parseEffortLevels(text: string): string[] {
 export const IDLE_TIMEOUT_MIN = 1;
 export const IDLE_TIMEOUT_MAX = 32767;
 
+// The kernel's own bounds for a provider's cache_ttl_minutes (1 min to 7 days).
+export const CACHE_TTL_MIN = 1;
+export const CACHE_TTL_MAX = 10080;
+
 /** Empty is the default, which the kernel stores as 0; anything else has to be
  *  a plain integer inside the bounds, because a silently coerced "1.5" would
  *  save a different number than the one typed. */
@@ -66,6 +70,14 @@ export function parseIdleTimeout(text: string): { ok: true; secs: number } | { o
   if (!/^[1-9]\d*$/.test(v)) return { ok: false };
   const secs = Number(v);
   return secs >= IDLE_TIMEOUT_MIN && secs <= IDLE_TIMEOUT_MAX ? { ok: true, secs } : { ok: false };
+}
+
+export function parseCacheTTL(text: string): { ok: true; mins: number } | { ok: false } {
+  const v = text.trim();
+  if (v === "") return { ok: true, mins: 0 };
+  if (!/^[1-9]\d*$/.test(v)) return { ok: false };
+  const mins = Number(v);
+  return mins >= CACHE_TTL_MIN && mins <= CACHE_TTL_MAX ? { ok: true, mins } : { ok: false };
 }
 
 /** The body a request would carry for a level, built from the protocol's dotted

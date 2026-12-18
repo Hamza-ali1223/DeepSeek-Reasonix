@@ -339,3 +339,54 @@ it("keeps the listing read when the kernel says nothing about it", async () => {
   render(<EditConn entry={entry} port={port} busy="" setBusy={() => {}} onDone={() => {}} onRevert={() => {}} />);
   expect(screen.getByRole("button", { name: "从服务商读取可用模型" })).toBeTruthy();
 });
+
+const cacheEntry = (cacheTtlMinutes?: number): ProviderEntry => ({
+  name: "local-claude", kind: "anthropic", baseUrl: "http://127.0.0.1:8317",
+  models: ["claude-sonnet-4-6"], default: "claude-sonnet-4-6", hasKey: true, inUse: false, preset: false, canSetVision: false,
+  cacheTtlMinutes, cacheTtlDefaultMinutes: 1440,
+});
+
+async function openCacheTtl(entry: ProviderEntry) {
+  const editProvider = vi.fn(async () => {});
+  render(<EditConn entry={entry} port={{ editProvider } as unknown as Port} busy="" setBusy={() => {}} onDone={() => {}} onRevert={() => {}} />);
+  await userEvent.click(screen.getByText("思考参数与推理档位"));
+  return { editProvider, field: (await screen.findByLabelText("缓存有效期")) as HTMLInputElement };
+}
+
+it("shows, edits, and clears cache lifetime in the advanced section", async () => {
+  const { editProvider, field } = await openCacheTtl(cacheEntry(60));
+  expect(field.value).toBe("60");
+  expect(field.placeholder).toBe("默认 1440");
+  await userEvent.clear(field);
+  await userEvent.type(field, "5");
+  await userEvent.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(editProvider).toHaveBeenCalledWith(expect.objectContaining({ cacheTtlMinutes: 5 })));
+
+  cleanup();
+  const cleared = await openCacheTtl(cacheEntry(60));
+  await userEvent.clear(cleared.field);
+  await userEvent.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(cleared.editProvider).toHaveBeenCalledWith(expect.objectContaining({ cacheTtlMinutes: 0 })));
+});
+
+it("refuses an invalid cache lifetime and words kernel refusal", async () => {
+  for (const bad of ["0", "10081", "1.5", "abc"]) {
+    cleanup();
+    const { editProvider, field } = await openCacheTtl(cacheEntry());
+    await userEvent.type(field, bad);
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    const save = screen.getByRole("button", { name: "保存" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    await userEvent.click(save);
+    expect(editProvider).not.toHaveBeenCalled();
+  }
+
+  cleanup();
+  const editProvider = vi.fn(async () => {
+    throw new HttpError(400, "bad", { code: "provider.bad_cache_ttl", error: "bad", params: { min: 1, max: 10080 } });
+  });
+  render(<EditConn entry={cacheEntry()} port={{ editProvider } as unknown as Port} busy="" setBusy={() => {}} onDone={() => {}} onRevert={() => {}} />);
+  await userEvent.type(screen.getByLabelText("上下文窗口"), "1");
+  await userEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(await screen.findByText("缓存有效期须在 1 到 10080 分钟之间；留空使用默认值")).toBeTruthy();
+});

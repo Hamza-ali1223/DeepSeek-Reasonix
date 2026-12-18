@@ -169,6 +169,7 @@ export const COMMON: Messages = {
   "common.running": { zh: "运行中", en: "Running" },
   "common.running_stop_it_before_deleting": { zh: "正在运行，停止后才能删除", en: "Running; stop it before deleting" },
   "common.s": { zh: "秒", en: "s" },
+  "common.min": { zh: "分钟", en: "min" },
   "common.save": { zh: "保存", en: "Save" },
   "common.saved_not_applied_yet": { zh: "已保存，尚未生效", en: "Saved, not applied yet" },
   "common.saving": { zh: "保存中…", en: "Saving…" },
