@@ -327,21 +327,30 @@ func (c *client) Stream(ctx context.Context, req provider.Request) (<-chan provi
 func (c *client) buildRequest(_ context.Context, req provider.Request) anthRequest {
 	var system []textBlock
 	var msgs []anthMessage
+	cache := newDurableCacheTracker()
 
-	// appendBlocks adds blocks under role, merging into the previous message when
-	// it shares the role (keeps user/assistant strictly alternating).
-	appendBlocks := func(role string, blocks ...contentBlock) {
+	// appendBlocks merges consecutive same-role turns and tracks durable cache hosts.
+	appendBlocks := func(role string, durable bool, blocks ...contentBlock) {
 		if len(blocks) == 0 {
 			return
 		}
-		if n := len(msgs); n > 0 && msgs[n-1].Role == role {
-			msgs[n-1].Content = append(msgs[n-1].Content, blocks...)
-			return
+		msgIdx, baseIdx := len(msgs), 0
+		if msgIdx > 0 && msgs[msgIdx-1].Role == role {
+			msgIdx--
+			baseIdx = len(msgs[msgIdx].Content)
+			msgs[msgIdx].Content = append(msgs[msgIdx].Content, blocks...)
+		} else {
+			msgs = append(msgs, anthMessage{Role: role, Content: blocks})
 		}
-		msgs = append(msgs, anthMessage{Role: role, Content: blocks})
+		if durable {
+			for i, b := range blocks {
+				cache.record(msgIdx, baseIdx+i, b)
+			}
+		}
 	}
 
 	for _, m := range provider.SanitizeToolPairing(provider.WithoutVideosAll(req.Messages, provider.VideoNotSentNote)) {
+		durable := !m.Derived
 		switch m.Role {
 		case provider.RoleSystem:
 			if m.Content != "" {
@@ -349,12 +358,12 @@ func (c *client) buildRequest(_ context.Context, req provider.Request) anthReque
 			}
 		case provider.RoleUser:
 			if m.Content != "" {
-				appendBlocks("user", contentBlock{Type: "text", Text: m.Content})
+				appendBlocks("user", durable, contentBlock{Type: "text", Text: m.Content})
 			}
 			if c.vision {
 				for _, url := range m.Images {
 					if mt, data, ok := provider.ParseImageDataURL(url); ok {
-						appendBlocks("user", contentBlock{Type: "image", Source: &imageSource{Type: "base64", MediaType: mt, Data: data}})
+						appendBlocks("user", durable, contentBlock{Type: "image", Source: &imageSource{Type: "base64", MediaType: mt, Data: data}})
 					}
 				}
 			}
@@ -369,7 +378,7 @@ func (c *client) buildRequest(_ context.Context, req provider.Request) anthReque
 					block.Content = blocks
 				}
 			}
-			appendBlocks("user", block)
+			appendBlocks("user", durable, block)
 		case provider.RoleAssistant:
 			var blocks []contentBlock
 			if block := c.replayThinking(m); block != nil {
@@ -385,7 +394,7 @@ func (c *client) buildRequest(_ context.Context, req provider.Request) anthReque
 				}
 				blocks = append(blocks, contentBlock{Type: "tool_use", ID: tc.ID, Name: tc.Name, Input: input})
 			}
-			appendBlocks("assistant", blocks...)
+			appendBlocks("assistant", durable, blocks...)
 		}
 	}
 
@@ -404,27 +413,11 @@ func (c *client) buildRequest(_ context.Context, req provider.Request) anthReque
 		tools = append(tools, anthTool{Name: t.Name, Description: t.Description, InputSchema: schema})
 	}
 
-	// Prompt-cache breakpoints (ephemeral, prefix-match). DeepSeek ignores
-	// cache_control and manages prefix caching automatically, so keep those fields
-	// off its wire entirely. Render order for native Anthropic is
-	// tools → system → messages, so a marker on the last system block caches
-	// tools+system together; with no system, mark the last tool. A marker on the
-	// last block of the last message caches the conversation prefix, accruing hits
-	// incrementally as turns are appended. Max 4 breakpoints; we use ≤2. Keep
-	// Anthropic's default 5m TTL by omitting the ttl field. Besides being cheaper
-	// than the opt-in 1h write, this keeps provider-visible request bytes stable
-	// across turns, retries, and wall-clock timing.
+	// DeepSeek caches automatically and rejects cache_control. For Anthropic
+	// wires, mark system/tools plus up to 2 durable message breakpoints (<=3
+	// total), omitting ttl so request bytes stay stable on the 5m default.
 	if !c.deepseek {
-		if n := len(system); n > 0 {
-			system[n-1].CacheControl = ephemeral()
-		} else if n := len(tools); n > 0 {
-			tools[n-1].CacheControl = ephemeral()
-		}
-		if n := len(msgs); n > 0 {
-			if k := len(msgs[n-1].Content); k > 0 {
-				msgs[n-1].Content[k-1].CacheControl = ephemeral()
-			}
-		}
+		cache.apply(system, tools, msgs)
 	}
 
 	maxTokens := req.MaxTokens
