@@ -74,6 +74,7 @@ function matches(p: PluginPackage, query: string): boolean {
     ...(p.hooks?.flatMap((hook) => [hook.event, hook.description, hook.command, hook.contextFile]) ?? []),
     p.runtime && [p.runtime.command, ...(p.runtime.args ?? [])].join(" "),
     ...(p.runtime?.tools ?? []),
+    ...(p.mods ?? []),
   ];
   return fields.some((field) => field?.toLowerCase().includes(query));
 }
@@ -95,6 +96,7 @@ function summary(p: PluginPackage): string {
   add(p.themes?.length, "ext.n_palettes");
   add(p.hooks?.length, "ext.n_hooks");
   add(p.mcpServers?.length, "settings.n_services");
+  if (p.mods?.length) parts.push(p.mods.length === 1 ? t("ext.one_mod") : t("ext.n_mods", { n: p.mods.length }));
   if (p.runtime) parts.push(t("ext.long_running_process"));
   return parts.join(" · ");
 }
@@ -300,6 +302,13 @@ function PackagePeek({ p }: { p: PluginPackage }) {
             <span className="d"><StudioIcon name="chevron" /></span>
             <span>{t("common.tool")}</span>
             <span className="sc">{name}</span>
+          </div>
+        ))}
+        {p.mods?.map((mod) => (
+          <div className="row" data-run key={"mod:" + mod}>
+            <span className="d"><StudioIcon name="chevron" /></span>
+            <span>{t("ext.claude_code_mod")}</span>
+            <span className="sc">{mod}</span>
           </div>
         ))}
         {p.hooks?.map((h, index) => (

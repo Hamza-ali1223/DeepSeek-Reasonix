@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"reasonix/internal/base/i18n"
 	"reasonix/internal/contract/event"
@@ -368,23 +369,7 @@ func (c *Controller) submitCommandOrTurnReady(trimmed, input, display string, sc
 			return turnNoTurn
 		}
 		if IsBuiltinDocsSlash(fields[0], c.Commands(), c.SlashSkills()) {
-			query := strings.TrimSpace(strings.TrimPrefix(trimmed, fields[0]))
-			if query == "" {
-				text, err := DocsCommandOverviewFor(fields[0])
-				if err != nil {
-					c.notice("docs: " + err.Error())
-				} else {
-					c.notice(text)
-				}
-				return turnNoTurn
-			}
-			return c.runGuarded(func(ctx context.Context) error {
-				sent, err := docsCommandPrompt(ctx, query)
-				if err != nil {
-					return fmt.Errorf("docs: %w", err)
-				}
-				return runTurnLoop(ctx, sent, sent, display)
-			})
+			return c.submitBuiltinDocsSlash(fields[0], trimmed, display, runTurnLoop)
 		}
 		// A custom command wins over a skill of the same name; both resolve to a
 		// turn. Built-ins and their explicit Reasonix namespace are handled above.
@@ -402,11 +387,61 @@ func (c *Controller) submitCommandOrTurnReady(trimmed, input, display string, sc
 				return runTurnLoop(withInvokedSkills(ctx, []string{sk.Name}), sent, input, display)
 			})
 		}
+		if c.tryInvokeExtensionActionSlash(trimmed, fields) {
+			return turnNoTurn
+		}
 		return c.answerUnresolvedSlash(fields[0], tags.refuseUnknownSlash, func() admissionResult { return runRefTurn(input, display) })
 	default:
 		return runRefTurn(input, display)
 	}
 	return turnNoTurn
+}
+
+func (c *Controller) submitBuiltinDocsSlash(verb, trimmed, display string, runTurnLoop func(context.Context, string, string, string) error) admissionResult {
+	query := strings.TrimSpace(strings.TrimPrefix(trimmed, verb))
+	if query == "" {
+		text, err := DocsCommandOverviewFor(verb)
+		if err != nil {
+			c.notice("docs: " + err.Error())
+		} else {
+			c.notice(text)
+		}
+		return turnNoTurn
+	}
+	return c.runGuarded(func(ctx context.Context) error {
+		sent, err := docsCommandPrompt(ctx, query)
+		if err != nil {
+			return fmt.Errorf("docs: %w", err)
+		}
+		return runTurnLoop(ctx, sent, sent, display)
+	})
+}
+
+func (c *Controller) tryInvokeExtensionActionSlash(trimmed string, fields []string) bool {
+	action, ok := c.resolveExtensionActionSlash(fields[0])
+	if !ok {
+		return false
+	}
+	args := ParseExtensionActionArgs(fields[1:])
+	if raw := strings.TrimSpace(strings.TrimPrefix(trimmed, fields[0])); raw != "" {
+		if args == nil {
+			args = map[string]string{}
+		}
+		args["_raw"] = raw
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		msg, err := c.InvokeExtensionAction(ctx, action.Slash, args)
+		if err != nil {
+			c.notice(err.Error())
+			return
+		}
+		if strings.TrimSpace(msg) != "" {
+			c.notice(msg)
+		}
+	}()
+	return true
 }
 
 // slashSubagent runs a typed /skill that runs as a subagent. With no task a

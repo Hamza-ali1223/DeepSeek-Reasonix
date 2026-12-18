@@ -169,6 +169,23 @@ func (c *Controller) completionNames(commands []command.Command, skills []skill.
 			items = append(items, promptSlashItem(p))
 		}
 	}
+	for _, a := range c.ExtensionActions() {
+		if strings.HasPrefix(a.ActionID, "press-") {
+			continue
+		}
+		name := a.ActionID
+		if name == "" || seen[name] {
+			name = strings.TrimPrefix(a.Slash, "/")
+		}
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		items = append(items, SlashItem{
+			Label: "/" + name, Insert: "/" + name + " ",
+			Hint: sourcedHint(a.PluginID, a.Label), Kind: "command",
+		})
+	}
 	return items
 }
 

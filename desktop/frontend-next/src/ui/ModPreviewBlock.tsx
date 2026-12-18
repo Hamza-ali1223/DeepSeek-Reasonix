@@ -28,7 +28,7 @@ const SESSION_READ = new Set(["messages", "usage"]);
 
 const IMPORT_KIND: Record<string, string> = { static: "import", require: "require", dynamic: "import()" };
 
-const list = (xs: string[]) => xs.join("、");
+const list = (xs: string[]) => xs.join(t("common.list_separator"));
 
 /** What the install preview says about a Claude Code mod: it runs on this
  *  machine with the user's full trust, and the listing below is read from the
@@ -43,7 +43,6 @@ export function ModPreviewBlock({ mod }: { mod: ModPreview }) {
         <span className="lb">{t("ext.claude_code_mod_full_trust")}</span>
         <span className="why">{t("ext.its_code_runs_on_this")}</span>
       </div>
-      <p className="why">{t("ext.what_follows_is_a_static")}</p>
       {!mod.listed ? (
         <div className="risk" data-kind="secret">
           <span className="lb">{t("ext.not_previewed")}</span>
@@ -53,10 +52,11 @@ export function ModPreviewBlock({ mod }: { mod: ModPreview }) {
       ) : (
         <>
           <div className="risk"><span className="lb">{t("ext.events_it_hooks")}</span><span className="dt">{mod.events.filter((e) => !e.dynamic).map((e) => e.name).join(", ") || t("ext.none_listed")}</span></div>
-          {dynamic > 0 && <div className="risk" data-kind="secret"><span className="lb">{t("ext.events_whose_names_cannot_be")}</span><span className="dt">{dynamic}</span></div>}
           {calls.length > 0 && <div className="risk"><span className="lb">{t("ext.api_it_uses")}</span><span className="dt">{calls.join(", ")}</span></div>}
           {mod.session.some((m) => SESSION_READ.has(m)) && <div className="risk"><span className="lb">{t("ext.reads_your_conversation")}</span><span className="dt">{mod.session.filter((m) => SESSION_READ.has(m)).join(", ")}</span></div>}
           {mod.session.includes("submit") && <div className="risk" data-kind="secret"><span className="lb">{t("ext.queues_prompts_in_front_of")}</span><span className="dt">{t("ext.under_its_own_name_never")}</span></div>}
+          {mod.unserved.length > 0 && <div className="risk"><span className="lb">{t("ext.events_this_app_never_raises")}</span><span className="dt">{mod.unserved.join(", ")}</span></div>}
+          {dynamic > 0 && <div className="risk" data-kind="secret"><span className="lb">{t("ext.events_whose_names_cannot_be")}</span><span className="dt">{dynamic}</span></div>}
           {mod.imports.length > 0 && (
             <div className="risk" data-kind="secret">
               <span className="lb">{t("ext.code_it_pulls_in_not")}</span>
@@ -69,13 +69,13 @@ export function ModPreviewBlock({ mod }: { mod: ModPreview }) {
               <span className="dt">{list(mod.findings.map((f) => t(FINDING[f.kind] ?? f.kind)))}</span>
             </div>
           )}
-          {mod.unserved.length > 0 && <div className="risk"><span className="lb">{t("ext.events_this_app_never_raises")}</span><span className="dt">{mod.unserved.join(", ")}</span></div>}
         </>
       )}
       <div className="risk">
         <span className="lb">{t("ext.module")}</span>
         <span className="dt" title={mod.sha256}>{mod.module} · {mod.sha256.slice(0, 12)}</span>
       </div>
+      <p className="why">{t("ext.what_follows_is_a_static")}</p>
     </section>
   );
 }

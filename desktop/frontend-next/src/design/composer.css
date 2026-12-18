@@ -37,7 +37,7 @@
 .compose .changedpill i[data-io="up"] { color: var(--add); }
 .compose .changedpill i[data-io="down"] { color: var(--del); }
 
-.compose > .composeaux { overflow-y: auto; overscroll-behavior: contain; }
+.compose > .composeaux { width: auto; overflow-y: auto; overscroll-behavior: contain; }
 .compose > .composeaux > * { flex: none; min-height: auto; }
 .compose:not(:has(.composenotes > *)) > .composeaux { max-height: var(--aux-budget); }
 .compose > .composeaux:not(:empty) { margin: 6px 10px 0; }
@@ -313,3 +313,22 @@ dialog.shortcut-sheet::backdrop { background: rgb(0 0 0 / .32); backdrop-filter:
 .compose .refine-card > footer .btn { height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--raised); color: var(--text); font: var(--w-med) var(--fs-ui)/1 var(--ui); }
 .compose .refine-card > footer .btn[data-primary] { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
 .compose .refine-card > footer .btn[data-weak] { height: 24px; padding: 0 10px; border-color: transparent; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: var(--w-med) var(--fs-meta)/1 var(--ui); }
+.compose .slotrail {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+  width: fit-content; max-width: 100%; box-sizing: border-box;
+  padding: 5px 10px; max-height: 72px; overflow-y: auto;
+  border: 1px solid var(--hair); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--page) 72%, transparent);
+}
+.compose .slotrail .slotted { min-width: 0; gap: 4px; }
+.compose .slotrail .xview { flex-direction: row; align-items: center; gap: 6px; }
+.compose .slotrail .xv-row { gap: 6px; }
+.compose .slotrail .xv-t { font: var(--w-reg) var(--fs-meta)/1.35 var(--ui); color: var(--muted); }
+.compose .slotrail .xv-t[data-tone="strong"] { color: var(--text); font-weight: var(--w-med); }
+.compose .slotrail .xv-t[data-tone="dim"] { color: var(--faint); }
+.compose .slotrail .xv-t[data-tone="ok"] { color: var(--ok-ink); }
+.compose .slotrail .xv-t[data-tone="warn"] { color: var(--warn-ink); }
+.compose .slotrail .xv-t[data-tone="err"] { color: var(--err-ink); }
+.compose .slotrail .xv-t[data-tone="accent"] { color: var(--accent-ink); }
+.compose .slotrail .movegrip { width: 20px; height: 20px; padding: 0; display: inline-grid; place-items: center; border-radius: var(--r-xs); }
+.compose .slotrail .movegrip:hover { background: var(--overlay); color: var(--text); }

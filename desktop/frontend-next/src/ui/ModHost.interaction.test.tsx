@@ -81,10 +81,11 @@ describe("the Claude Code mod block", () => {
     boot();
     try {
       const port = openPort();
-      vi.spyOn(port, "mods").mockResolvedValue([{ plugin: "example", state: "disabled", code: "mod.crashed", restarts: 0, events: ["event.one", "event.two"], unserved: ["event.three", "event.four"] }]);
+      vi.spyOn(port, "mods").mockResolvedValue([{ plugin: "example", state: "disabled", code: "mod.crashed", restarts: 0, events: ["event.one", "event.two"], unserved: ["event.three", "event.four"], unsupported_api: ["$.model.fork", "$.process.spawn"] }]);
       render(<ModHost port={port} shown />);
       expect(await screen.findByText(/event\.one, event\.two/)).toBeTruthy();
       expect(screen.getByText(/event\.three, event\.four/)).toBeTruthy();
+      expect(screen.getByText(/APIs this app does not serve.*\$\.model\.fork, \$\.process\.spawn/)).toBeTruthy();
     } finally {
       cleanup();
       localStorage.setItem(STORAGE, "zh");

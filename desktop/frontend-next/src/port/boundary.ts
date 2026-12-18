@@ -422,6 +422,7 @@ export interface ModStatus {
   // Literal event names the module registered; `unserved` are the ones this host never raises.
   events?: string[];
   unserved?: string[];
+  unsupported_api?: string[];
 }
 
 /** The user file's [mods] table. Turning `enabled` on is Elevated: the module
