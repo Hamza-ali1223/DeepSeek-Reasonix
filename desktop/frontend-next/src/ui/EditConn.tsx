@@ -5,7 +5,7 @@ import { checkedFact, clearModelCheckFacts, ModelChoice, type ModelFact } from "
 import type { Port } from "./Providers";
 import { savedNotApplied, reason, say } from "../i18n/kernel";
 import { checkFailure } from "./provider_check";
-import { IDLE_TIMEOUT_MAX, IDLE_TIMEOUT_MIN, THINKING, headerLines, parseEffortLevels, parseExtraBody, parseHeaders, parseIdleTimeout } from "./provider_compat";
+import { CACHE_TTL_MAX, CACHE_TTL_MIN, IDLE_TIMEOUT_MAX, IDLE_TIMEOUT_MIN, THINKING, headerLines, parseCacheTTL, parseEffortLevels, parseExtraBody, parseHeaders, parseIdleTimeout } from "./provider_compat";
 import { ModelEfforts } from "./ModelEfforts";
 import { EffortShape } from "./EffortShape";
 import type { ModelEffort, ModelLimit, ProviderEdit } from "../port/port";
@@ -62,6 +62,8 @@ export function EditConn({
   const [maxOut, setMaxOut] = useState(entry.maxOutputTokens ? String(entry.maxOutputTokens) : "");
   const [idleText, setIdleText] = useState(entry.idleTimeoutSeconds ? String(entry.idleTimeoutSeconds) : "");
   const idle = parseIdleTimeout(idleText);
+  const [cacheText, setCacheText] = useState(entry.cacheTtlMinutes ? String(entry.cacheTtlMinutes) : "");
+  const cacheTtl = parseCacheTTL(cacheText);
   const [limitText, setLimitText] = useState<Record<string, LimitText>>(
     () => Object.fromEntries(Object.entries(entry.modelLimits ?? {}).map(([m, l]) => [m, limitTextOf(l)])),
   );
@@ -236,6 +238,7 @@ export function EditConn({
     contextWindow: Number(win.replace(/\D/g, "")) || 0,
     maxOutputTokens: Number(maxOut.replace(/\D/g, "")) || 0,
     idleTimeoutSeconds: idle.ok ? idle.secs : 0,
+    cacheTtlMinutes: cacheTtl.ok ? cacheTtl.mins : 0,
     ...(billing !== (entry.billingMode || PAYG) && { billingMode: billing }),
     ...(balUrl.trim() !== (entry.balanceUrl ?? "") && { balanceUrl: balUrl.trim() }),
     ...(balFormat !== (entry.balanceFormat ?? "") && { balanceFormat: balFormat }),
@@ -255,7 +258,7 @@ export function EditConn({
   // a row off and on again, or typing a value back, is no change.
   const fingerprint = (readers = vision) => JSON.stringify({
     ...draft(), models: [...picked].sort(), vision: readers.filter((m) => picked.includes(m)).sort(),
-    idle: idle.ok ? idle.secs : idleText, extra: parseExtraBody(extra) ?? extra,
+    idle: idle.ok ? idle.secs : idleText, cacheTtl: cacheTtl.ok ? cacheTtl.mins : cacheText, extra: parseExtraBody(extra) ?? extra,
   });
   // The baseline is the saved configuration; image support a connection test
   // seeded into the form is a change until it is saved.
@@ -273,7 +276,7 @@ export function EditConn({
   const [edited, setEdited] = useState(false);
   if (dirty && !edited) setEdited(true);
 
-  const canSave = (dirty || err?.kind === "unapplied") && busy === "" && !testing && picked.length > 0 && !extraBad && idle.ok && !picked.some((m) => incomplete(priceText[m]) || sourceBad(priceText[m]));
+  const canSave = (dirty || err?.kind === "unapplied") && busy === "" && !testing && picked.length > 0 && !extraBad && idle.ok && cacheTtl.ok && !picked.some((m) => incomplete(priceText[m]) || sourceBad(priceText[m]));
   const phase: Phase = saving ? "saving"
     : err?.kind === "save" && dirty ? "failed"
       : dirty ? "dirty"
@@ -450,7 +453,7 @@ export function EditConn({
             <small>{t("models.plus_extra_headers_and_body")}</small>
           </span>
           <span className="summary-value">
-            {compatSummary(think, heads, extra, levels.length, picked.filter((m) => ownEfforts[m]?.supportedEfforts.length).length, idle.ok ? idle.secs : 0) || t("common.optional")}
+            {compatSummary(think, heads, extra, levels.length, picked.filter((m) => ownEfforts[m]?.supportedEfforts.length).length, idle.ok ? idle.secs : 0, cacheTtl.ok ? cacheTtl.mins : 0) || t("common.optional")}
           </span>
         </summary>
         {more && (
@@ -526,8 +529,28 @@ export function EditConn({
                 {t("models.if_the_server_sends_nothing")}
               </i>
             </label>
+            <label className="grow">
+              <span>{t("models.cache_lifetime")}</span>
+              <span className="unit-field">
+                <input
+                  aria-label={t("models.cache_lifetime")}
+                  data-action="provider.draft"
+                  data-value="cache-ttl"
+                  inputMode="numeric"
+                  value={cacheText}
+                  placeholder={entry.cacheTtlDefaultMinutes ? t("models.default_n", { n: entry.cacheTtlDefaultMinutes }) : t("common.default")}
+                  aria-invalid={!cacheTtl.ok || undefined}
+                  onChange={(e) => setCacheText(e.target.value)}
+                />
+                <i>{t("common.min")}</i>
+              </span>
+              <i className="tip">
+                {t("models.cache_lifetime_tip")}
+              </i>
+            </label>
             <BalanceFields entry={entry} url={balUrl} format={balFormat} onUrl={setBalUrl} onFormat={setBalFormat} />
             {!idle.ok && <div className="why">{t("models.enter_a_whole_number_of", { min: IDLE_TIMEOUT_MIN, max: IDLE_TIMEOUT_MAX })}</div>}
+            {!cacheTtl.ok && <div className="why">{t("models.enter_a_whole_number_of_minutes", { min: CACHE_TTL_MIN, max: CACHE_TTL_MAX })}</div>}
             <label className="grow full">
               <span>{t("models.extra_request_headers")}</span>
               <textarea
@@ -611,13 +634,14 @@ function catalogDiff(before: string[], found: string[], fresh: boolean) {
   };
 }
 
-function compatSummary(think: string, heads: string, extra: string, levels: number, ownModels: number, idleSecs: number): string {
+function compatSummary(think: string, heads: string, extra: string, levels: number, ownModels: number, idleSecs: number, cacheMins: number): string {
   const parts: string[] = [];
   const protocol = THINKING.find(([value]) => value === think);
   if (think && protocol) parts.push(t(protocol[1]));
   if (levels) parts.push(t("models.n_levels", { n: levels }));
   if (ownModels) parts.push(t("models.n_models_with_their_own", { n: ownModels }));
   if (idleSecs) parts.push(t("models.n_s_no_answer_timeout", { n: idleSecs }));
+  if (cacheMins) parts.push(t("models.n_min_cache_lifetime", { n: cacheMins }));
   const headCount = Object.keys(parseHeaders(heads)).length;
   if (headCount) parts.push(t("models.n_headers", { n: headCount }));
   const body = parseExtraBody(extra);

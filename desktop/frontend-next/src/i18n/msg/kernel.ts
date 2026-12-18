@@ -541,6 +541,7 @@ export const KERNEL: Messages = {
   "kernel.the_network_works_and_the": { zh: "网络通了，是 key 的问题，去「模型」那页换一个", en: "The network works and the key is the problem; replace it on the Models page" },
   "kernel.the_new_conversation_start_mode": { zh: "新对话起始模式设置未能保存：{detail}", en: "The new-conversation start mode setting was not saved: {detail}" },
   "kernel.the_no_answer_timeout_must": { zh: "无响应超时须在 {min} 到 {max} 秒之间；留空使用默认值", en: "The no-answer timeout must be between {min} and {max} seconds; leave it empty for the default" },
+  "kernel.the_cache_ttl_must": { zh: "缓存有效期须在 {min} 到 {max} 分钟之间；留空使用默认值", en: "The cache lifetime must be between {min} and {max} minutes; leave it empty for the default" },
   "kernel.the_node_runtime_found_is": { zh: "找到的 Node 运行时版本过低，不能运行这个 mod", en: "The Node runtime found is too old to run this mod" },
   "kernel.the_notification_settings_could_not": { zh: "通知设置没能保存：{error}", en: "The notification settings could not be saved: {error}" },
   "kernel.the_number_of_days_is": { zh: "天数超出允许范围，未做任何修改：{detail}", en: "The number of days is out of range; nothing was changed: {detail}" },

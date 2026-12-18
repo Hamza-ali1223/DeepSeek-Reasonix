@@ -285,6 +285,7 @@ const SAID: Record<string, string> = {
   "provider.bad_token_limit": "kernel.the_token_limit_cannot_be",
   "provider.bad_max_output_tokens": "kernel.the_maximum_output_tokens_cannot",
   "provider.bad_idle_timeout": "kernel.the_no_answer_timeout_must",
+  "provider.bad_cache_ttl": "kernel.the_cache_ttl_must",
   "provider.bad_reasoning_protocol": "kernel.unrecognised_reasoning_protocol_protocol",
   "provider.default_effort_not_listed": "kernel.the_default_level_level_is",
   "provider.model_default_effort_not_listed": "kernel.the_default_level_level_for",
