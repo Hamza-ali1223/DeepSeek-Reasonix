@@ -1,4 +1,4 @@
-@layer legacy, design;
+@layer mantine, legacy, design;
 @import "./tokens.css" layer(legacy);
 @import "./app.css" layer(legacy);
 @import "./kit.css" layer(legacy);

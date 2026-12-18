@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"reasonix/internal/ext/hook"
@@ -22,6 +23,48 @@ var Intercepts = []string{"tool.before", "permission.decision", "input.receive",
 
 // Served are the Claude events this host raises; the rest are named as unserved.
 var Served = map[string]bool{"tool.call": true, "tool.check": true, "prompt.submit": true, "session.start": true, "session.end": true, "turn.start": true, "ui.render": true, "ui.press": true, "command.run": true}
+
+// ServedAPI are the $.namespace.method members host.mjs implements.
+var ServedAPI = map[string]bool{
+	"plugin.name": true, "plugin.root": true,
+	"state.get": true, "state.set": true,
+	"store.get": true, "store.set": true, "store.delete": true, "store.keys": true,
+	"clock.now": true, "clock.sleep": true, "clock.after": true, "clock.every": true,
+	"fs.read": true, "fs.write": true, "fs.list": true, "fs.exists": true, "fs.stat": true, "fs.ancestors": true,
+	"process.run": true,
+	"http.fetch":  true,
+	"env.get":     true,
+	"session.id":  true, "session.cwd": true, "session.root": true, "session.model": true, "session.turns": true, "session.messages": true, "session.usage": true,
+	"tool.register": true, "tool.call": true, "tool.list": true,
+	"command.register": true, "command.run": true, "command.list": true,
+	"ui.resolve": true, "ui.invalidate": true, "ui.toast": true, "ui.notice": true, "ui.status": true, "ui.log": true, "ui.ask": true, "ui.open": true, "ui.close": true, "ui.panes": true,
+	"prompt.submit": true,
+}
+
+func inspectModule(m Module) (events, unserved, unsupportedAPI []string) {
+	p, err := Preview(m)
+	if err != nil || !p.Listed {
+		return nil, nil, nil
+	}
+	for _, e := range p.Events {
+		if !e.Dynamic && !slices.Contains(events, e.Name) {
+			events = append(events, e.Name)
+		}
+	}
+	unserved = append(unserved, p.Unserved...)
+	for _, c := range p.API {
+		if c.Dynamic || c.Namespace == "" || c.Method == "" {
+			continue
+		}
+		if !ServedAPI[c.Namespace+"."+c.Method] {
+			name := "$." + c.Namespace + "." + c.Method
+			if !slices.Contains(unsupportedAPI, name) {
+				unsupportedAPI = append(unsupportedAPI, name)
+			}
+		}
+	}
+	return events, unserved, unsupportedAPI
+}
 
 // Settings are the user's switches for mods.
 type Settings struct {
@@ -62,7 +105,8 @@ func Packages(ctx context.Context, d Deps, installed []pluginpkg.InstalledPackag
 			code = CodeWithheld
 		}
 		for _, m := range mods {
-			reg.Set(Status{Plugin: m.Plugin, State: StateInactive, Code: code})
+			events, unserved, unsupportedAPI := inspectModule(m)
+			reg.Set(Status{Plugin: m.Plugin, State: StateInactive, Code: code, Events: events, Unserved: unserved, UnsupportedAPI: unsupportedAPI})
 		}
 		return nil, nil
 	}
@@ -73,14 +117,16 @@ func Packages(ctx context.Context, d Deps, installed []pluginpkg.InstalledPackag
 			code = CodeRuntimeUnsupport
 		}
 		for _, m := range mods {
-			reg.Set(Status{Plugin: m.Plugin, State: StateInactive, Code: code, Detail: err.Error()})
+			events, unserved, unsupportedAPI := inspectModule(m)
+			reg.Set(Status{Plugin: m.Plugin, State: StateInactive, Code: code, Detail: err.Error(), Events: events, Unserved: unserved, UnsupportedAPI: unsupportedAPI})
 		}
 		return nil, nil
 	}
 	script, err := WriteScript(filepath.Join(d.StateRoot, "modhost"))
 	if err != nil {
 		for _, m := range mods {
-			reg.Set(Status{Plugin: m.Plugin, State: StateInactive, Code: CodeStartFailed, Detail: err.Error()})
+			events, unserved, unsupportedAPI := inspectModule(m)
+			reg.Set(Status{Plugin: m.Plugin, State: StateInactive, Code: CodeStartFailed, Detail: err.Error(), Events: events, Unserved: unserved, UnsupportedAPI: unsupportedAPI})
 		}
 		return nil, []string{"mod host script: " + err.Error()}
 	}
@@ -94,7 +140,9 @@ func Packages(ctx context.Context, d Deps, installed []pluginpkg.InstalledPackag
 			reg.Set(Status{Plugin: m.Plugin, State: StateInactive, Code: CodeUnsupportedType, Detail: "JSX and TSX modules need a transform this host does not run"})
 			continue
 		}
+		events, unserved, unsupportedAPI := inspectModule(m)
 		reg.Starting(m.Plugin, rt)
+		reg.SetInspection(m.Plugin, events, unserved, unsupportedAPI)
 		out = append(out, Synthesize(d, m, rt, script))
 	}
 	return out, warnings

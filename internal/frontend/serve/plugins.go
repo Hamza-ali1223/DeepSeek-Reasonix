@@ -53,6 +53,7 @@ type pluginView struct {
 	Hooks      []pluginHook   `json:"hooks,omitempty"`
 	MCPServers []pluginServer `json:"mcpServers,omitempty"`
 	Runtime    *pluginRuntime `json:"runtime,omitempty"`
+	Mods       []string       `json:"mods,omitempty"`
 	Warnings   []string       `json:"warnings,omitempty"`
 	Error      string         `json:"error,omitempty"`
 }
@@ -174,6 +175,9 @@ func pluginViewFor(home, workspaceRoot string, p pluginpkg.InstalledPlugin) plug
 			Command: rt.Command, Args: rt.Args, Intercepts: rt.Intercepts,
 			Replaces: rt.Replaces, Capabilities: rt.Capabilities, Tools: pluginpkg.DisplayIdentities(rt.ToolNames()),
 		}
+	}
+	if len(pkg.Manifest.Mods) > 0 {
+		view.Mods = pluginpkg.DisplayIdentities(pkg.Manifest.Mods)
 	}
 	view.Warnings = pluginpkg.DisplayLines(append(view.Warnings, hookRuntimeWarnings(pkg, workspaceRoot)...))
 	return view

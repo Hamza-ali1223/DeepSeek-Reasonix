@@ -35,14 +35,15 @@ const MaxCrashes = 3
 
 // Status is one installed mod and what became of it.
 type Status struct {
-	Plugin   string
-	State    State
-	Code     string
-	Detail   string
-	Restarts int
-	Runtime  *Runtime
-	Events   []string
-	Unserved []string
+	Plugin         string
+	State          State
+	Code           string
+	Detail         string
+	Restarts       int
+	Runtime        *Runtime
+	Events         []string
+	Unserved       []string
+	UnsupportedAPI []string
 }
 
 // Registry remembers the state of every mod this process has seen. Several
@@ -79,6 +80,17 @@ func (r *Registry) Starting(plugin string, rt Runtime) {
 		return
 	}
 	r.status[plugin] = &Status{Plugin: plugin, State: StateStarting, Runtime: &rt, Restarts: r.crashes[plugin]}
+}
+
+// SetInspection records the events and unsupported APIs found in a mod's module.
+func (r *Registry) SetInspection(plugin string, events, unserved, unsupportedAPI []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cur := r.status[plugin]; cur != nil {
+		cur.Events = events
+		cur.Unserved = unserved
+		cur.UnsupportedAPI = unsupportedAPI
+	}
 }
 
 // Crashed counts one death of a mod's process and reports whether the mod has

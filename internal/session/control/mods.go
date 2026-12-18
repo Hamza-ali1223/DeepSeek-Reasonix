@@ -57,8 +57,9 @@ type ModStatus struct {
 	Runtime *ModRuntime `json:"runtime,omitempty"`
 	// Events are the literal event names the module registered; Unserved are the
 	// ones among them this host never raises (named, never silently ignored).
-	Events   []string `json:"events,omitempty"`
-	Unserved []string `json:"unserved,omitempty"`
+	Events         []string `json:"events,omitempty"`
+	Unserved       []string `json:"unserved,omitempty"`
+	UnsupportedAPI []string `json:"unsupported_api,omitempty"`
 }
 
 // ModsSettings is the user file's [mods] table.
@@ -148,7 +149,7 @@ func (c *Controller) Mods() []ModStatus {
 	snap := modhost.Default.Snapshot()
 	out := make([]ModStatus, 0, len(snap))
 	for _, s := range snap {
-		st := ModStatus{Plugin: s.Plugin, State: ModState(s.State), Code: s.Code, Detail: secrets.RedactCredentials(s.Detail), Restarts: s.Restarts, Events: s.Events, Unserved: s.Unserved}
+		st := ModStatus{Plugin: s.Plugin, State: ModState(s.State), Code: s.Code, Detail: secrets.RedactCredentials(s.Detail), Restarts: s.Restarts, Events: s.Events, Unserved: s.Unserved, UnsupportedAPI: s.UnsupportedAPI}
 		if s.Runtime != nil {
 			st.Runtime = &ModRuntime{Kind: s.Runtime.Kind, Path: s.Runtime.Path, Version: s.Runtime.Version}
 		}

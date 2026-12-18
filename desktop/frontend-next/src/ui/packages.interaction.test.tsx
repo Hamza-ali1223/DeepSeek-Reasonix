@@ -79,4 +79,21 @@ describe("installed package operations", () => {
     expect(row.getByRole<HTMLButtonElement>("button", { name: "导出" }).disabled).toBe(false);
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
+
+  it("counts mods in the summary so mod-only packages do not say nothing usable inside", () => {
+    const port = new MockPort();
+    render(
+      <Packages
+        port={port}
+        packages={[{ name: "git-guard", root: "/plugins/git-guard", enabled: true, mods: ["./hooks/register.mjs"] }]}
+        onChanged={vi.fn()}
+        updating=""
+        onUpdate={vi.fn()}
+      />,
+    );
+    const row = within(document.querySelector('[data-extension-name="git-guard"]') as HTMLElement);
+    expect(row.getByText("1 个 mod")).toBeTruthy();
+    expect(row.queryByText("没有可用的贡献")).toBeNull();
+    expect(row.getByText("./hooks/register.mjs")).toBeTruthy();
+  });
 });

@@ -113,6 +113,7 @@ export interface PluginPackage {
   hooks?: PluginHook[];
   mcpServers?: PluginServer[];
   runtime?: PluginRuntime;
+  mods?: string[];
   warnings?: string[];
   error?: string;
 }

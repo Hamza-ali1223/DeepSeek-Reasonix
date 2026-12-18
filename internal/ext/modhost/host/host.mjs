@@ -140,7 +140,7 @@ function runProcess(spec, opts = {}) {
     child.stdout.on("data", (d) => { if (stdout.length < LIMITS.httpBytes) stdout += d; });
     child.stderr.on("data", (d) => { if (stderr.length < LIMITS.httpBytes) stderr += d; });
     child.on("error", (err) => { clearTimeout(timer); reject(new ModError("mod.process_failed", String(err.message))); });
-    child.on("close", (code, signal) => { clearTimeout(timer); resolve({ code, signal, stdout, stderr, timedOut: killed }); });
+    child.on("close", (code, signal) => { clearTimeout(timer); resolve({ code, exitCode: code, signal, stdout, stderr, timedOut: killed }); });
     if (options.input != null) child.stdin.end(String(options.input)); else child.stdin.end();
   });
 }
@@ -364,11 +364,27 @@ const pass = { decision: "continue" };
 const block = (reason) => ({ decision: "block", reason: String(reason).slice(0, 4096) });
 const SAME = Symbol("same");
 
+const TOOL_ENVELOPE = new Set(["tool", "input", "id"]);
+function resolveToolInput(e, final) {
+  const inputChanged = JSON.stringify(final.input) !== JSON.stringify(e.input) && final.input && typeof final.input === "object";
+  const base = inputChanged ? { ...final.input } : { ...e.input };
+  if (!inputChanged) {
+    for (const k of Object.keys(e.input)) {
+      if (!TOOL_ENVELOPE.has(k) && !(k in final)) delete base[k];
+    }
+  }
+  for (const [k, v] of Object.entries(final)) {
+    if (TOOL_ENVELOPE.has(k)) continue;
+    if (JSON.stringify(v) !== JSON.stringify(e[k])) base[k] = v;
+  }
+  return base;
+}
+
 const intercepts = {
   "tool.before": async (p) => {
     const tool = toClaudeTool(p.name);
     const input = toClaudeInput(p.name, parseArgs(p.arguments));
-    const e = { tool, input, id: p.callId };
+    const e = { ...input, tool, input, id: p.callId };
     const out = await runChain("tool.call", e, (ev) => ({ [SAME]: ev }));
     if (out && typeof out === "object" && !(SAME in out)) {
       if (typeof out.deny === "string") return block(out.deny);
@@ -376,11 +392,14 @@ const intercepts = {
       return pass;
     }
     const final = out?.[SAME];
-    if (!final || JSON.stringify(final.input) === JSON.stringify(e.input)) return pass;
-    return { decision: "replace", replacement: { name: p.name, arguments: JSON.stringify(fromClaudeInput(p.name, final.input)), callId: p.callId } };
+    if (!final) return pass;
+    const nextInput = resolveToolInput(e, final);
+    if (JSON.stringify(nextInput) === JSON.stringify(e.input)) return pass;
+    return { decision: "replace", replacement: { name: p.name, arguments: JSON.stringify(fromClaudeInput(p.name, nextInput)), callId: p.callId } };
   },
   "permission.decision": async (p) => {
-    const e = { tool: toClaudeTool(p.name), input: toClaudeInput(p.name, parseArgs(p.arguments)) };
+    const input = toClaudeInput(p.name, parseArgs(p.arguments));
+    const e = { ...input, tool: toClaudeTool(p.name), input };
     const out = await runChain("tool.check", e, () => ({ decision: p.hostDecision }));
     const d = out?.decision;
     if (d === "deny") return { decision: "deny" };
@@ -441,8 +460,14 @@ async function handle(m) {
       const cmd = registeredCommands.get(m.params.actionId);
       if (cmd) {
         try {
-          const out = await runChain("command.run", { name: cmd.name, args: m.params.args ?? {} }, async (ev) => cmd.run?.($, ev.args));
+          const rawArgs = formatCommandArgs(m.params.args);
+          const out = await runChain(
+            "command.run",
+            { command: cmd.name, name: cmd.name, args: rawArgs },
+            async (ev) => cmd.run?.($, typeof cmd.run === "function" && m.params.args !== undefined ? m.params.args : ev.args),
+          );
           const text = typeof out === "string" ? out : out?.text;
+          scheduleRedraw();
           return reply(m.id, { accepted: true, message: typeof text === "string" ? text.slice(0, 2000) : undefined });
         } catch (e) { return reply(m.id, { accepted: false, message: String(e?.message ?? e) }); }
       }
@@ -462,6 +487,16 @@ async function handle(m) {
     case "extension/shutdown": reply(m.id, { accepted: true }); setTimeout(() => process.exit(0), 20); return;
     default: if (m.id !== undefined) fail(m.id, -32601, `unknown method ${m.method}`, "unknown_method");
   }
+}
+
+function formatCommandArgs(args) {
+  if (typeof args === "string") return args;
+  if (!args || typeof args !== "object") return "";
+  if (typeof args._raw === "string") return args._raw;
+  return Object.entries(args)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => (/^arg\d+$/.test(k) ? String(v) : `${k}=${v}`))
+    .join(" ");
 }
 
 async function init(m) {

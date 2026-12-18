@@ -427,4 +427,73 @@ export function register(on) {
 	}
 }
 
+func TestToolCallAndCheckSpreadTopLevelInputFields(t *testing.T) {
+	mod := writeMod(t, "spread.mjs", `
+export function register(on) {
+  on('tool.call', { tool: 'Bash', command: /^git / }, async ($, e, next) => {
+    if (e.tool !== 'Bash' || e.id !== 'c1' || e.input.command !== e.command) return { deny: 'envelope broken' };
+    return next({ ...e, command: e.command + ' --short' });
+  });
+  on('tool.check', { tool: 'Read' }, async ($, e, next) => {
+    if (e.file_path === '/etc/passwd' && e.input.file_path === '/etc/passwd') return { decision: 'deny' };
+    return next(e);
+  });
+}`)
+	h := startHost(t, mod, toolCfg())
+	if res := h.initialize(); res["error"] != nil {
+		t.Fatalf("initialize: %v", res["error"])
+	}
+	rewrite := h.intercept("tool.before", map[string]any{"name": "bash", "arguments": `{"command":"git status","tool":"clobber","id":"clobber"}`, "callId": "c1"})
+	if decision(rewrite) != "replace" {
+		t.Fatalf("rewrite = %v", rewrite)
+	}
+	var rep struct{ Name, Arguments, CallID string }
+	b, _ := json.Marshal(rewrite["replacement"])
+	_ = json.Unmarshal(b, &rep)
+	if rep.Name != "bash" || !strings.Contains(rep.Arguments, "git status --short") || rep.CallID != "c1" {
+		t.Fatalf("replacement = %+v", rep)
+	}
+	deny := h.intercept("permission.decision", map[string]any{"name": "read_file", "arguments": `{"path":"/etc/passwd"}`, "hostDecision": "allow"})
+	if decision(deny) != "deny" {
+		t.Fatalf("tool.check deny = %v", deny)
+	}
+}
+
+func TestProcessRunIncludesExitCode(t *testing.T) {
+	mod := writeMod(t, "proc.mjs", `
+export function register(on) {
+  on('session.start', async ($, e, next) => {
+    $.tool.register({
+      name: 'check_exit',
+      description: 'check exitCode',
+      inputSchema: { type: 'object' },
+      readOnly: true,
+      run: async () => {
+        const ok = await $.process.run([process.execPath, '-e', 'process.stdout.write("hi")']);
+        const bad = await $.process.run([process.execPath, '-e', 'process.exit(7)']);
+        return JSON.stringify({ okCode: ok.code, okExit: ok.exitCode, badCode: bad.code, badExit: bad.exitCode });
+      },
+    });
+    return next(e);
+  });
+}`)
+	h := startHost(t, mod, nil)
+	if res := h.initialize(); res["error"] != nil {
+		t.Fatalf("initialize: %v", res["error"])
+	}
+	call := h.call("extension/tool/call", map[string]any{"name": "check_exit", "arguments": map[string]any{}}, 10*time.Second)
+	var got struct {
+		OkCode  int `json:"okCode"`
+		OkExit  int `json:"okExit"`
+		BadCode int `json:"badCode"`
+		BadExit int `json:"badExit"`
+	}
+	if err := json.Unmarshal([]byte(call["result"].(map[string]any)["content"].(string)), &got); err != nil {
+		t.Fatalf("parse result %v: %v", call, err)
+	}
+	if got.OkCode != 0 || got.OkExit != 0 || got.BadCode != 7 || got.BadExit != 7 {
+		t.Fatalf("process.run exit codes = %+v, want 0/0 and 7/7", got)
+	}
+}
+
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }

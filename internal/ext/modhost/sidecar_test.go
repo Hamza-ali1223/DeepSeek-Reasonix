@@ -110,3 +110,28 @@ func TestAHookStuckInASynchronousLoopKillsTheProcessAndTheMessageNamesTheCause(t
 		t.Fatalf("a call after the kill = %v after %v, want a fast failure", err, time.Since(begin))
 	}
 }
+
+func TestPackagesRecordsRegisteredEventsUnservedEventsAndUnsupportedAPIs(t *testing.T) {
+	_, reg := startMod(t, `
+export function register(on) {
+  on('tool.call', async ($, e, next) => {
+    await $.model.fork({});
+    return next(e);
+  });
+  on('turn.step', async ($, e, next) => next(e));
+}`, 0)
+	snap := reg.Snapshot()
+	if len(snap) != 1 {
+		t.Fatalf("snapshot = %+v", snap)
+	}
+	st := snap[0]
+	if !contains(st.Events, "tool.call") || !contains(st.Events, "turn.step") {
+		t.Fatalf("events = %v", st.Events)
+	}
+	if !contains(st.Unserved, "turn.step") {
+		t.Fatalf("unserved = %v", st.Unserved)
+	}
+	if !contains(st.UnsupportedAPI, "$.model.fork") {
+		t.Fatalf("unsupportedAPI = %v", st.UnsupportedAPI)
+	}
+}

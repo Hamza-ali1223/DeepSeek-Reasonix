@@ -128,6 +128,35 @@ func (c *Controller) SubmitExtensionForm(ctx context.Context, pluginID, surfaceI
 	return nil
 }
 
+// resolveExtensionActionSlash matches a leading "/<plugin>:<action>" or an
+// unambiguous "/<action>" against registered extension UI actions, ignoring
+// internal button press slots ("press-*").
+func (c *Controller) resolveExtensionActionSlash(verb string) (ExtensionActionView, bool) {
+	verb = strings.TrimSpace(verb)
+	if !strings.HasPrefix(verb, "/") {
+		return ExtensionActionView{}, false
+	}
+	short := strings.TrimPrefix(verb, "/")
+	var matched ExtensionActionView
+	matches := 0
+	for _, a := range c.ExtensionActions() {
+		if strings.HasPrefix(a.ActionID, "press-") {
+			continue
+		}
+		if a.Slash == verb {
+			return a, true
+		}
+		if a.ActionID == short {
+			matched = a
+			matches++
+		}
+	}
+	if matches == 1 {
+		return matched, true
+	}
+	return ExtensionActionView{}, false
+}
+
 // ParseExtensionActionArgs maps the trailing fields of a
 // "/<plugin>:<action> args…" invocation onto the action's string map:
 // key=value fields become named entries, bare fields land in positional
