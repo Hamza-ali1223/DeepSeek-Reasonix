@@ -16,6 +16,7 @@ window.addEventListener("message", (event: MessageEvent) => {
         htmlLabels: false,
         flowchart: { htmlLabels: false },
         theme: request.theme === "dark" ? "dark" : "default",
+        themeCSS: ".node rect, .node circle, .node ellipse, .node polygon, .node path, .cluster rect { filter: none !important; }",
         suppressErrorRendering: true,
       });
       const { svg } = await mermaid.render(`mermaid-${request.id}`, request.source);
