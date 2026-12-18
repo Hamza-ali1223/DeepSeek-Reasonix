@@ -101,6 +101,10 @@ export interface ProviderEntry {
   idleTimeoutSeconds?: number;
   // What a source without one waits; the kernel owns the number.
   idleTimeoutDefault?: number;
+  // Minutes the endpoint retains prompt-cache prefixes; absent uses the vendor default.
+  cacheTtlMinutes?: number;
+  // Vendor default cache TTL in minutes; the kernel owns the number.
+  cacheTtlDefaultMinutes?: number;
   // The wallet endpoint and the format its answer is read in. impliedBalanceFormat
   // is what the saved address's own host implies when none is declared, empty for
   // a relay, which must declare one; balanceFormats is the closed set to offer.
@@ -280,6 +284,8 @@ export interface ProviderEdit {
   maxOutputTokens?: number;
   // 0 is the built-in default; omitted leaves the stored value alone.
   idleTimeoutSeconds?: number;
+  // 0 uses the vendor default; omitted leaves the stored value alone.
+  cacheTtlMinutes?: number;
   // The wallet endpoint and its format; omitted leaves them alone, an empty
   // address removes the readout and its format.
   balanceUrl?: string;

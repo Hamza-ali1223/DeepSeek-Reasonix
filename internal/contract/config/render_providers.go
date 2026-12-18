@@ -84,6 +84,9 @@ func renderProviderEntryAnnotatedTuning(b *strings.Builder, p ProviderEntry) {
 	} else {
 		b.WriteString("# idle_timeout_seconds = 300   # per-provider stream idle watchdog; default 300s\n")
 	}
+	if p.CacheTTLMinutes > 0 {
+		fmt.Fprintf(b, "cache_ttl_minutes = %d   # prefix-cache retention used by cold-resume prune; 0 = vendor default\n", p.CacheTTLMinutes)
+	}
 	if p.Price != nil {
 		fmt.Fprintf(b, "price       = %s   # provider-wide fallback, per 1M tokens\n", renderPricingInline(p.Price))
 	}
@@ -202,6 +205,9 @@ func renderProviderEntryPlainTuning(b *strings.Builder, p ProviderEntry) {
 	}
 	if p.IdleTimeoutSeconds > 0 {
 		fmt.Fprintf(b, "idle_timeout_seconds = %d\n", p.IdleTimeoutSeconds)
+	}
+	if p.CacheTTLMinutes > 0 {
+		fmt.Fprintf(b, "cache_ttl_minutes = %d\n", p.CacheTTLMinutes)
 	}
 	renderPerseverationRetries(b, p.PerseverationRetries, nil)
 	if p.Price != nil {

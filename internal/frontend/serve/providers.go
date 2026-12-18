@@ -129,9 +129,13 @@ type providerView struct {
 	// Stored idle_timeout_seconds; zero is "not set", the built-in default.
 	IdleTimeoutSeconds int `json:"idleTimeoutSeconds,omitempty"`
 	// What a source without one waits, so a form can name the default.
-	IdleTimeoutDefault int               `json:"idleTimeoutDefault"`
-	Headers            map[string]string `json:"headers,omitempty"`
-	ExtraBody          map[string]any    `json:"extraBody,omitempty"`
+	IdleTimeoutDefault int `json:"idleTimeoutDefault"`
+	// Stored cache_ttl_minutes; zero uses the vendor default.
+	CacheTTLMinutes int `json:"cacheTtlMinutes,omitempty"`
+	// Vendor default cache TTL in minutes, so a form can name the default.
+	CacheTTLDefaultMinutes int               `json:"cacheTtlDefaultMinutes"`
+	Headers                map[string]string `json:"headers,omitempty"`
+	ExtraBody              map[string]any    `json:"extraBody,omitempty"`
 	// Which request shape controls thinking here, as declared. Empty is "not
 	// declared", which is a different answer from "none" and the reason the
 	// effort ladder can come out empty on a relay.
@@ -173,53 +177,55 @@ func (s *Server) providers(w http.ResponseWriter, _ *http.Request) {
 		p := &cfg.Providers[i]
 		settable := visionSettableOf(cfg, p)
 		out = append(out, providerView{
-			LastCheck:            lastCheckOf(p),
-			Name:                 p.Name,
-			DisplayName:          strings.TrimSpace(p.DisplayName),
-			Kind:                 strings.ToLower(strings.TrimSpace(p.Kind)),
-			BaseURL:              p.BaseURL,
-			Models:               nonNilStrings(p.ChatModelList()),
-			ModelAliases:         p.ModelAliases,
-			HideModelPrefix:      p.HideModelPrefix,
-			ModelShorts:          modelShorts(p),
-			VisionModels:         nonNilStrings(visionModelsOf(cfg, p)),
-			CanSetVision:         len(settable) > 0 || config.CanConfigureVision(p),
-			VisionSettable:       nonNilStrings(settable),
-			CanWebSearch:         config.HasServerWebSearchCapability(p),
-			WebSearch:            config.EffectiveWebSearch(p),
-			CanListModels:        config.CanListModels(p),
-			CanSetThinking:       config.CanConfigureThinkingParams(p),
-			SendsThinking:        config.SendsThinkingParams(p),
-			EffortField:          config.EffortFieldForEntry(p),
-			CanSetContinuation:   config.CanConfigureContinuation(p),
-			Continuation:         string(config.ContinuationOf(p)),
-			Default:              p.DefaultModel(),
-			HasKey:               p.APIKey() != "",
-			KeyEnv:               p.APIKeyEnv,
-			InUse:                p.Name == current,
-			Preset:               strings.TrimSpace(p.PresetID) != "",
-			Mark:                 providerMark(p),
-			ReasoningProtocol:    strings.ToLower(strings.TrimSpace(p.ReasoningProtocol)),
-			SupportedEfforts:     config.StoredEffortLevels(p.SupportedEfforts),
-			DefaultEffort:        strings.ToLower(strings.TrimSpace(p.DefaultEffort)),
-			ModelEfforts:         modelEffortsOf(p),
-			InheritedEfforts:     inheritedEffortsOf(p),
-			ModelProtocols:       modelProtocolsOf(p),
-			ModelLimits:          modelLimitsOf(p),
-			InheritedLimits:      inheritedLimitsOf(p),
-			ModelPrices:          modelPricesOf(p),
-			BillingMode:          p.ProviderBillingMode(),
-			OfficialPricing:      officialPricingOf(p),
-			ContextWindow:        p.ContextWindow,
-			MaxOutputTokens:      p.MaxOutputTokens,
-			IdleTimeoutSeconds:   p.IdleTimeoutSeconds,
-			IdleTimeoutDefault:   int(provider.StreamIdleTimeout / time.Second),
-			Headers:              p.Headers,
-			ExtraBody:            p.ExtraBody,
-			BalanceURL:           strings.TrimSpace(p.BalanceURL),
-			BalanceFormat:        strings.TrimSpace(p.BalanceFormat),
-			ImpliedBalanceFormat: string(billing.ImpliedFormat(p.BalanceURL)),
-			BalanceFormats:       balanceFormatNames(),
+			LastCheck:              lastCheckOf(p),
+			Name:                   p.Name,
+			DisplayName:            strings.TrimSpace(p.DisplayName),
+			Kind:                   strings.ToLower(strings.TrimSpace(p.Kind)),
+			BaseURL:                p.BaseURL,
+			Models:                 nonNilStrings(p.ChatModelList()),
+			ModelAliases:           p.ModelAliases,
+			HideModelPrefix:        p.HideModelPrefix,
+			ModelShorts:            modelShorts(p),
+			VisionModels:           nonNilStrings(visionModelsOf(cfg, p)),
+			CanSetVision:           len(settable) > 0 || config.CanConfigureVision(p),
+			VisionSettable:         nonNilStrings(settable),
+			CanWebSearch:           config.HasServerWebSearchCapability(p),
+			WebSearch:              config.EffectiveWebSearch(p),
+			CanListModels:          config.CanListModels(p),
+			CanSetThinking:         config.CanConfigureThinkingParams(p),
+			SendsThinking:          config.SendsThinkingParams(p),
+			EffortField:            config.EffortFieldForEntry(p),
+			CanSetContinuation:     config.CanConfigureContinuation(p),
+			Continuation:           string(config.ContinuationOf(p)),
+			Default:                p.DefaultModel(),
+			HasKey:                 p.APIKey() != "",
+			KeyEnv:                 p.APIKeyEnv,
+			InUse:                  p.Name == current,
+			Preset:                 strings.TrimSpace(p.PresetID) != "",
+			Mark:                   providerMark(p),
+			ReasoningProtocol:      strings.ToLower(strings.TrimSpace(p.ReasoningProtocol)),
+			SupportedEfforts:       config.StoredEffortLevels(p.SupportedEfforts),
+			DefaultEffort:          strings.ToLower(strings.TrimSpace(p.DefaultEffort)),
+			ModelEfforts:           modelEffortsOf(p),
+			InheritedEfforts:       inheritedEffortsOf(p),
+			ModelProtocols:         modelProtocolsOf(p),
+			ModelLimits:            modelLimitsOf(p),
+			InheritedLimits:        inheritedLimitsOf(p),
+			ModelPrices:            modelPricesOf(p),
+			BillingMode:            p.ProviderBillingMode(),
+			OfficialPricing:        officialPricingOf(p),
+			ContextWindow:          p.ContextWindow,
+			MaxOutputTokens:        p.MaxOutputTokens,
+			IdleTimeoutSeconds:     p.IdleTimeoutSeconds,
+			IdleTimeoutDefault:     int(provider.StreamIdleTimeout / time.Second),
+			CacheTTLMinutes:        p.CacheTTLMinutes,
+			CacheTTLDefaultMinutes: int(config.DefaultCacheTTL(p.BaseURL) / time.Minute),
+			Headers:                p.Headers,
+			ExtraBody:              p.ExtraBody,
+			BalanceURL:             strings.TrimSpace(p.BalanceURL),
+			BalanceFormat:          strings.TrimSpace(p.BalanceFormat),
+			ImpliedBalanceFormat:   string(billing.ImpliedFormat(p.BalanceURL)),
+			BalanceFormats:         balanceFormatNames(),
 		})
 	}
 	writeJSON(w, out)

@@ -893,3 +893,89 @@ func TestEditProviderStoresTheCanonicalProtocolName(t *testing.T) {
 		t.Fatalf("status %d kind %q, want the canonical responses", resp.StatusCode, got)
 	}
 }
+
+func cacheTTLOf(t *testing.T, name string) int {
+	t.Helper()
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, ok := cfg.Provider(name)
+	if !ok {
+		t.Fatalf("provider %q went missing", name)
+	}
+	return entry.CacheTTLMinutes
+}
+
+func TestEditProviderStoresCacheTTLAndListsDefault(t *testing.T) {
+	srv := newRichProviderServer(t)
+	for _, want := range []int{5, 60, config.MaxCacheTTLMinutes} {
+		resp := postProvider(t, srv.URL, "/providers/edit", fmt.Sprintf(
+			`{"name":"rich","models":["alpha"],"default":"alpha","vision":[],"cacheTtlMinutes":%d}`, want))
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("cacheTtlMinutes=%d: status = %d", want, resp.StatusCode)
+		}
+		if got := cacheTTLOf(t, "rich"); got != want {
+			t.Fatalf("stored %d, want %d", got, want)
+		}
+	}
+	listed, err := http.Get(srv.URL + "/providers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listed.Body.Close()
+	var rows []struct {
+		Name                   string `json:"name"`
+		CacheTTLMinutes        int    `json:"cacheTtlMinutes"`
+		CacheTTLDefaultMinutes int    `json:"cacheTtlDefaultMinutes"`
+	}
+	if err := json.NewDecoder(listed.Body).Decode(&rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.Name == "rich" && r.CacheTTLDefaultMinutes != 1440 {
+			t.Fatalf("listed cacheTtlDefaultMinutes = %d, want 1440", r.CacheTTLDefaultMinutes)
+		}
+		if r.Name == "rich" && r.CacheTTLMinutes != config.MaxCacheTTLMinutes {
+			t.Fatalf("listed cacheTtlMinutes = %d, want %d", r.CacheTTLMinutes, config.MaxCacheTTLMinutes)
+		}
+	}
+}
+
+func TestEditProviderCacheTTLZeroClearsAndUnsentPreservesAndRefusesOutOfRange(t *testing.T) {
+	srv := newRichProviderServer(t)
+	postProvider(t, srv.URL, "/providers/edit", `{"name":"rich","models":["alpha"],"default":"alpha","vision":[],"cacheTtlMinutes":60}`).Body.Close()
+	// Unsent leaves stored value intact.
+	postProvider(t, srv.URL, "/providers/edit", `{"name":"rich","models":["alpha"],"default":"alpha","vision":[]}`).Body.Close()
+	if got := cacheTTLOf(t, "rich"); got != 60 {
+		t.Fatalf("unsent cacheTtlMinutes cleared value to %d", got)
+	}
+	// Out-of-range is refused without mutating stored value.
+	for _, bad := range []string{"-1", fmt.Sprintf("%d", config.MaxCacheTTLMinutes+1)} {
+		resp := postProvider(t, srv.URL, "/providers/edit", `{"name":"rich","models":["alpha"],"default":"alpha","vision":[],"cacheTtlMinutes":`+bad+`}`)
+		var reason Reason
+		_ = json.NewDecoder(resp.Body).Decode(&reason)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest || reason.Code != "provider.bad_cache_ttl" {
+			t.Fatalf("cacheTtlMinutes=%s: status %d code %q, want 400 provider.bad_cache_ttl", bad, resp.StatusCode, reason.Code)
+		}
+		if got := cacheTTLOf(t, "rich"); got != 60 {
+			t.Fatalf("refused edit mutated stored value to %d", got)
+		}
+	}
+	// Zero clears back to default.
+	resp := postProvider(t, srv.URL, "/providers/edit", `{"name":"rich","models":["alpha"],"default":"alpha","vision":[],"cacheTtlMinutes":0}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent || cacheTTLOf(t, "rich") != 0 {
+		t.Fatalf("zero clear failed: status=%d stored=%d", resp.StatusCode, cacheTTLOf(t, "rich"))
+	}
+}
+
+func TestCacheTTLChangeReachesAssemblyShape(t *testing.T) {
+	a := &config.ProviderEntry{Name: "x", BaseURL: "http://127.0.0.1:8317"}
+	b := &config.ProviderEntry{Name: "x", BaseURL: "http://127.0.0.1:8317", CacheTTLMinutes: 5}
+	if assemblyShape(a) == assemblyShape(b) {
+		t.Fatal("cache_ttl_minutes change must register in assemblyShape")
+	}
+}

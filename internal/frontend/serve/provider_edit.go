@@ -65,7 +65,7 @@ func (s *Server) editProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	applyVisionSelection(entry, trimmedNonEmpty(body.Vision))
 
-	if !applyNumericFields(w, entry, body.ContextWindow, body.MaxOutputTokens, body.IdleTimeoutSeconds) {
+	if !applyNumericFields(w, entry, body.ContextWindow, body.MaxOutputTokens, body.IdleTimeoutSeconds, body.CacheTTLMinutes) {
 		return
 	}
 	if bad := applyModelDeclarations(entry, models, body.ModelLimits, body.ModelPrices); bad != nil {
@@ -136,9 +136,11 @@ type providerEditBody struct {
 	// Seconds the endpoint may stay silent, before its response headers or
 	// between stream events, before the call is read as dropped. Zero is
 	// the built-in default.
-	IdleTimeoutSeconds *int               `json:"idleTimeoutSeconds"`
-	Headers            *map[string]string `json:"headers"`
-	ExtraBody          *map[string]any    `json:"extraBody"`
+	IdleTimeoutSeconds *int `json:"idleTimeoutSeconds"`
+	// Minutes the endpoint retains prompt-cache prefixes; zero uses the vendor default.
+	CacheTTLMinutes *int               `json:"cacheTtlMinutes"`
+	Headers         *map[string]string `json:"headers"`
+	ExtraBody       *map[string]any    `json:"extraBody"`
 	// Which request shape this endpoint controls thinking with. No probe
 	// answers it — a relay forwards a vendor's models under its own name —
 	// so the declaration has to come from whoever knows what is behind it.
@@ -234,7 +236,7 @@ func assemblyShape(e *config.ProviderEntry) string {
 		e.BalanceURL, e.BalanceFormat, e.Kind, e.BaseURL, orNil(len(e.Models), e.Models), e.Vision, orNil(len(e.VisionModels), e.VisionModels),
 		orNil(len(e.ModelOverrides), e.ModelOverrides), e.ContextWindow, e.MaxOutputTokens,
 		orNil(len(e.Headers), e.Headers), orNil(len(e.ExtraBody), e.ExtraBody), e.ReasoningProtocol,
-		orNil(len(e.SupportedEfforts), e.SupportedEfforts), e.DefaultEffort, e.IdleTimeoutSeconds,
+		orNil(len(e.SupportedEfforts), e.SupportedEfforts), e.DefaultEffort, e.IdleTimeoutSeconds, e.CacheTTLMinutes,
 		orNil(len(e.Prices), priceRates(e.Prices)), e.ProviderBillingMode(), orNil(len(e.VideoModels), e.VideoModels), e.VideoProtocol,
 	}
 	b, err := json.Marshal(shape)
@@ -488,7 +490,7 @@ func applyEndpointSwitches(w http.ResponseWriter, entry *config.ProviderEntry, w
 // a real answer for the window — it turns automatic compaction off — and for the
 // idle timeout it is the built-in default, so only negatives and out-of-range
 // idle values are mistakes.
-func applyNumericFields(w http.ResponseWriter, entry *config.ProviderEntry, window, maxOut, idle *int) bool {
+func applyNumericFields(w http.ResponseWriter, entry *config.ProviderEntry, window, maxOut, idle, cacheTTL *int) bool {
 	if window != nil {
 		if *window < 0 {
 			refuse(w, http.StatusBadRequest, "provider.bad_context_window", "context window cannot be negative", nil)
@@ -510,6 +512,14 @@ func applyNumericFields(w http.ResponseWriter, entry *config.ProviderEntry, wind
 			return false
 		}
 		entry.IdleTimeoutSeconds = *idle
+	}
+	if cacheTTL != nil {
+		if *cacheTTL != 0 && (*cacheTTL < config.MinCacheTTLMinutes || *cacheTTL > config.MaxCacheTTLMinutes) {
+			refuse(w, http.StatusBadRequest, "provider.bad_cache_ttl", "cache lifetime is outside the allowed range",
+				map[string]any{"min": config.MinCacheTTLMinutes, "max": config.MaxCacheTTLMinutes})
+			return false
+		}
+		entry.CacheTTLMinutes = *cacheTTL
 	}
 	return true
 }
