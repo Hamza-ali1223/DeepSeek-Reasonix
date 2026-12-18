@@ -1116,3 +1116,160 @@ func TestNewNativeEffortEngagesExtendedThinking(t *testing.T) {
 		t.Fatalf("effort auto = %+v / %+v, want no thinking fields", r.Thinking, r.OutputConfig)
 	}
 }
+
+func countRequestCacheBreakpoints(r anthRequest) int {
+	total := 0
+	for _, s := range r.System {
+		if s.CacheControl != nil {
+			total++
+		}
+	}
+	for _, tl := range r.Tools {
+		if tl.CacheControl != nil {
+			total++
+		}
+	}
+	for _, m := range r.Messages {
+		for _, b := range m.Content {
+			if b.CacheControl != nil {
+				total++
+			}
+		}
+	}
+	return total
+}
+
+func TestBuildRequestCacheSkipsDerivedTailCoalescedWithToolResult(t *testing.T) {
+	c := &client{name: "anthropic", model: "claude-opus-4-8"}
+	r := c.buildRequest(context.Background(), provider.Request{
+		Messages: []provider.Message{
+			{Role: provider.RoleSystem, Content: "System prompt."},
+			{Role: provider.RoleUser, Content: "Run tool"},
+			{Role: provider.RoleAssistant, ToolCalls: []provider.ToolCall{{ID: "t1", Name: "bash", Arguments: `{"cmd":"ls"}`}}},
+			{Role: provider.RoleTool, ToolCallID: "t1", Content: "ok"},
+			{Role: provider.RoleUser, Content: "[todo reminder]", Derived: true},
+		},
+	})
+	last := r.Messages[len(r.Messages)-1]
+	if last.Role != "user" || len(last.Content) != 2 {
+		t.Fatalf("expected tool_result and derived note coalesced into 1 user turn, got %+v", last)
+	}
+	if last.Content[1].CacheControl != nil {
+		t.Fatalf("ephemeral Derived tail block must not receive cache_control: %+v", last.Content[1])
+	}
+	if last.Content[0].CacheControl == nil {
+		t.Fatalf("durable tool_result before Derived tail should receive cache_control: %+v", last.Content[0])
+	}
+	// Backup breakpoint on the previous durable turn (assistant tool_use).
+	if r.Messages[1].Content[0].CacheControl == nil {
+		t.Fatalf("previous durable turn should receive backup cache_control: %+v", r.Messages[1])
+	}
+	if got := countRequestCacheBreakpoints(r); got > 3 {
+		t.Fatalf("total cache breakpoints = %d, want <= 3", got)
+	}
+}
+
+func TestBuildRequestCacheSkipsTrailingDerivedMessage(t *testing.T) {
+	c := &client{name: "anthropic", model: "claude-opus-4-8"}
+	r := c.buildRequest(context.Background(), provider.Request{
+		Messages: []provider.Message{
+			{Role: provider.RoleSystem, Content: "System prompt."},
+			{Role: provider.RoleUser, Content: "hello"},
+			{Role: provider.RoleAssistant, Content: "hi there"},
+			{Role: provider.RoleUser, Content: "[ephemeral plan note]", Derived: true},
+		},
+	})
+	if len(r.Messages) != 3 {
+		t.Fatalf("len(messages) = %d, want 3", len(r.Messages))
+	}
+	if r.Messages[2].Content[0].CacheControl != nil {
+		t.Fatalf("standalone trailing Derived message must not receive cache_control")
+	}
+	if r.Messages[1].Content[0].CacheControl == nil {
+		t.Fatalf("latest durable assistant message should receive cache_control")
+	}
+	if r.Messages[0].Content[0].CacheControl == nil {
+		t.Fatalf("previous durable user message should receive backup cache_control")
+	}
+	if got := countRequestCacheBreakpoints(r); got != 3 {
+		t.Fatalf("total cache breakpoints = %d, want 3 (system + prev + latest)", got)
+	}
+}
+
+func TestBuildRequestCacheSkipsThinkingAndWhitespaceTextBlocks(t *testing.T) {
+	c := &client{name: "anthropic", model: "claude-opus-4-8", thinking: "adaptive"}
+	r := c.buildRequest(context.Background(), provider.Request{
+		Messages: []provider.Message{
+			{Role: provider.RoleSystem, Content: "System prompt."},
+			{Role: provider.RoleUser, Content: "question"},
+			{Role: provider.RoleAssistant, Content: "   \n\t ", ReasoningContent: "thought", ReasoningSignature: "sig1"},
+		},
+	})
+	if len(r.Messages) != 2 {
+		t.Fatalf("len(messages) = %d, want 2", len(r.Messages))
+	}
+	for i, b := range r.Messages[1].Content {
+		if b.CacheControl != nil {
+			t.Fatalf("non-cacheable assistant block[%d] (%s) must not carry cache_control", i, b.Type)
+		}
+	}
+	if r.Messages[0].Content[0].CacheControl == nil {
+		t.Fatalf("durable user message should receive cache_control when trailing blocks are non-cacheable")
+	}
+}
+
+func TestBuildRequestCacheAllDerivedDoesNotPanicOrMarkDerived(t *testing.T) {
+	c := &client{name: "anthropic", model: "claude-opus-4-8"}
+	r := c.buildRequest(context.Background(), provider.Request{
+		Messages: []provider.Message{
+			{Role: provider.RoleSystem, Content: "System prompt."},
+			{Role: provider.RoleUser, Content: "[ephemeral only]", Derived: true},
+		},
+	})
+	if r.System[0].CacheControl == nil {
+		t.Fatal("system block should still carry cache_control")
+	}
+	if r.Messages[0].Content[0].CacheControl != nil {
+		t.Fatal("Derived-only message must not carry cache_control")
+	}
+	if got := countRequestCacheBreakpoints(r); got != 1 {
+		t.Fatalf("total cache breakpoints = %d, want 1", got)
+	}
+}
+
+func TestLocalhostProxyAnthropicProtocolGetsDepthReplayAndCleanCache(t *testing.T) {
+	p, err := New(provider.Config{
+		Name: "local-claude", BaseURL: "http://127.0.0.1:8317", Model: "claude-sonnet-4-6",
+		Extra: map[string]any{"effort": "high", "reasoning_protocol": "anthropic"},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	c := p.(*client)
+	r := c.buildRequest(context.Background(), provider.Request{
+		Messages: []provider.Message{
+			{Role: provider.RoleSystem, Content: "System."},
+			{Role: provider.RoleUser, Content: "inspect"},
+			{Role: provider.RoleAssistant, ReasoningContent: "step 1", ReasoningSignature: "sig-abc",
+				ToolCalls: []provider.ToolCall{{ID: "t1", Name: "read", Arguments: `{"path":"a"}`}}},
+			{Role: provider.RoleTool, ToolCallID: "t1", Content: "file body"},
+			{Role: provider.RoleUser, Content: "[ephemeral host context]", Derived: true},
+		},
+	})
+	if r.Thinking == nil || r.Thinking.Type != "adaptive" || r.OutputConfig == nil || r.OutputConfig.Effort != "high" {
+		t.Fatalf("localhost proxy with reasoning_protocol=anthropic got thinking=%+v output=%+v", r.Thinking, r.OutputConfig)
+	}
+	if len(r.Messages[1].Content) < 2 || r.Messages[1].Content[0].Type != "thinking" || r.Messages[1].Content[0].Signature != "sig-abc" {
+		t.Fatalf("expected signed thinking replay on assistant turn, got %+v", r.Messages[1].Content)
+	}
+	last := r.Messages[len(r.Messages)-1]
+	if last.Content[len(last.Content)-1].CacheControl != nil {
+		t.Fatal("Derived tail note must not get cache_control")
+	}
+	if last.Content[0].CacheControl == nil {
+		t.Fatal("durable tool_result must get cache_control")
+	}
+	if got := countRequestCacheBreakpoints(r); got > 3 {
+		t.Fatalf("total cache breakpoints = %d, want <= 3", got)
+	}
+}
