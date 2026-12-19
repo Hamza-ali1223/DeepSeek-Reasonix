@@ -4,7 +4,9 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
+	"sync"
 
 	"reasonix/internal/base/tokencount"
 	"reasonix/internal/contract/event"
@@ -69,6 +71,55 @@ func NormalizeToolSchemas(schemas []provider.ToolSchema) []provider.ToolSchema {
 		}
 		return string(out[i].Parameters) < string(out[j].Parameters)
 	})
+	return out
+}
+
+// bodyChainCache memoizes the cumulative BodyChain across consecutive requests.
+// Prefix entries whose Message values are deeply identical reuse their prior
+// hashes without re-marshaling or re-hashing; any change (including extension
+// rewrites or compaction) recomputes from the first differing index onward.
+type bodyChainCache struct {
+	mu    sync.Mutex
+	msgs  []provider.Message
+	chain []string
+}
+
+func (c *bodyChainCache) Compute(msgs []provider.Message) []string {
+	n := 0
+	for n < len(msgs) && !msgs[n].Derived {
+		n++
+	}
+	if n == 0 {
+		c.mu.Lock()
+		c.msgs = nil
+		c.chain = nil
+		c.mu.Unlock()
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	matched := 0
+	limit := min(n, len(c.msgs), len(c.chain))
+	for matched < limit && reflect.DeepEqual(c.msgs[matched], msgs[matched]) {
+		matched++
+	}
+	chain := make([]string, n)
+	copy(chain, c.chain[:matched])
+	acc := ""
+	if matched > 0 {
+		acc = chain[matched-1]
+	}
+	for i := matched; i < n; i++ {
+		acc = shortHash([2]string{acc, string(mustMarshal(msgs[i]))})
+		chain[i] = acc
+	}
+	stored := make([]provider.Message, n)
+	copy(stored, msgs[:n])
+	c.msgs = stored
+	c.chain = chain
+	out := make([]string, n)
+	copy(out, chain)
 	return out
 }
 

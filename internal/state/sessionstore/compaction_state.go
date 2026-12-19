@@ -1,6 +1,7 @@
 package sessionstore
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -281,37 +282,46 @@ func ProviderVisibleFingerprint(msgs []provider.Message) string {
 		ToolCalls          []wireCall        `json:"tc,omitempty"`
 		ResponsesItems     []json.RawMessage `json:"ri,omitempty"`
 	}
-	wire := make([]wireMsg, 0, len(msgs))
-	for _, m := range msgs {
+	h := sha256.New()
+	_, _ = h.Write([]byte{'['})
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	var calls []wireCall
+	for i, m := range msgs {
+		if i > 0 {
+			_, _ = h.Write([]byte{','})
+		}
+		calls = calls[:0]
+		for _, tc := range m.ToolCalls {
+			calls = append(calls, wireCall{
+				ID: tc.ID, Name: tc.Name, Arguments: tc.Arguments, ThoughtSignature: tc.ThoughtSignature,
+			})
+		}
 		wm := wireMsg{
 			Role:               string(m.Role),
 			Content:            m.Content,
-			Images:             append([]string(nil), m.Images...),
+			Images:             m.Images,
 			ReasoningContent:   m.ReasoningContent,
 			ReasoningID:        m.ReasoningID,
 			ReasoningStatus:    m.ReasoningStatus,
 			ReasoningSignature: m.ReasoningSignature,
 			ToolCallID:         m.ToolCallID,
 			Name:               m.Name,
+			ToolCalls:          calls,
+			ResponsesItems:     m.ResponsesItems,
 		}
-		for _, tc := range m.ToolCalls {
-			wm.ToolCalls = append(wm.ToolCalls, wireCall{
-				ID: tc.ID, Name: tc.Name, Arguments: tc.Arguments, ThoughtSignature: tc.ThoughtSignature,
-			})
+		buf.Reset()
+		if err := enc.Encode(&wm); err != nil {
+			return ""
 		}
-		if len(m.ResponsesItems) > 0 {
-			wm.ResponsesItems = make([]json.RawMessage, len(m.ResponsesItems))
-			for i, item := range m.ResponsesItems {
-				wm.ResponsesItems[i] = append(json.RawMessage(nil), item...)
-			}
+		b := buf.Bytes()
+		if len(b) > 0 && b[len(b)-1] == '\n' {
+			b = b[:len(b)-1]
 		}
-		wire = append(wire, wm)
+		_, _ = h.Write(b)
 	}
-	b, err := json.Marshal(wire)
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(b)
+	_, _ = h.Write([]byte{']'})
+	sum := h.Sum(nil)
 	return hex.EncodeToString(sum[:16])
 }
 

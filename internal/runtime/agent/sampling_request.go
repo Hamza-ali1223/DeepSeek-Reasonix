@@ -85,11 +85,12 @@ func (a *Agent) prepareSamplingRequest(ctx context.Context) (samplingRequest, er
 		if rerr != nil {
 			return samplingRequest{}, rerr
 		}
-		if _, _, budgetErr2 := a.window().effectiveOutputBudget(rebuilt.req); budgetErr2 != nil {
+		budget2, clipped2, budgetErr2 := a.window().effectiveOutputBudget(rebuilt.req)
+		if budgetErr2 != nil {
 			return samplingRequest{}, budgetErr2
 		}
 		// Re-apply clipping on the recovered view.
-		if budget2, clipped2, err2 := a.window().effectiveOutputBudget(rebuilt.req); err2 == nil && clipped2 {
+		if clipped2 {
 			rebuilt.req.MaxTokens = budget2
 		}
 		shape := a.window().requestCalibrationShape(rebuilt.req)
@@ -148,7 +149,7 @@ func (a *Agent) buildSamplingRequest(ctx context.Context, trigger string) (sampl
 		req.EffortOverride = level
 	}
 	sent := usageAnchor{
-		visible:           a.window().visibleRequestShape(prepared.Messages),
+		visible:           prepared.VisibleShape,
 		projectionVersion: prepared.ProjectionVersion,
 	}
 	return samplingRequest{req: req, sent: sent}, nil
