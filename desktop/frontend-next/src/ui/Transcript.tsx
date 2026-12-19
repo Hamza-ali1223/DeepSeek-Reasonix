@@ -107,7 +107,8 @@ interface Props {
   brought?: { ids: string[]; bring: (id: string) => void; dismiss: (id: string) => void };
 }
 
-export const Transcript = memo(function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = {}, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, foldUserMessages = false, turnRunning = false, orbital, scope = "" }: Props) {
+const NO_TAKEOVERS: Record<string, ExtensionSurface> = {};
+export const Transcript = memo(function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = NO_TAKEOVERS, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, foldUserMessages = false, turnRunning = false, orbital, scope = "" }: Props) {
   // A block the selection touches must not leave the DOM. Unmounting the node a
   // selection is anchored to makes the browser remap that selection onto
   // whatever is still mounted — which reads as "I selected up there and the
@@ -149,7 +150,8 @@ export const Transcript = memo(function Transcript({ items: every, port, history
     if (target <= 0 || Math.abs(root.scrollTop - target) <= 1) return;
     self.current = true;
     root.scrollTop = root.scrollHeight;
-    if (!followRaf.current) followRaf.current = requestAnimationFrame(() => { followRaf.current = 0; self.current = false; });
+    if (followRaf.current) cancelAnimationFrame(followRaf.current);
+    followRaf.current = requestAnimationFrame(() => { followRaf.current = 0; self.current = false; });
   }, [scroll]);
 
   useFindPaint(flow, hidden, query ?? "", find?.id ?? null, find?.nth ?? 0, find?.mode);

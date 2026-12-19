@@ -118,7 +118,7 @@ function balanceFences(md: string) {
 // there would render two lists where the author wrote one.
 const CONTINUES = /^(\s|[-*+] |\d+[.)] |>)/;
 
-interface CutCursor {
+export interface CutCursor {
   text: string;
   scanned: number;
   cuts: number[];
@@ -129,7 +129,7 @@ interface CutCursor {
 // Nothing before a safe blank line can change as more text arrives, so each
 // span between two of them is parsed once and then held. Scanning only the
 // newly completed lines past the last newline keeps streaming O(delta) per frame.
-function advanceCuts(md: string, cur: CutCursor): number[] {
+export function advanceCuts(md: string, cur: CutCursor): number[] {
   if (!md.startsWith(cur.text)) {
     cur.text = "";
     cur.scanned = 0;

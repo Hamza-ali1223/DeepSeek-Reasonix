@@ -73,6 +73,11 @@ export function createPacer(deliver: (ev: WireEvent) => void, flushMs = BACKGROU
     show(next) {
       shown = next;
       if (next) flush();
+      else if (raf !== undefined) {
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+        raf = undefined;
+        timer ??= setTimeout(flush, flushMs);
+      }
     },
     drop() {
       cancel();
