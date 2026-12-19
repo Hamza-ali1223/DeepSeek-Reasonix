@@ -83,3 +83,21 @@ describe("a pane nobody is looking at", () => {
     expect(seen.map((e) => e.text)).toEqual(["a", "c"]);
   });
 });
+
+describe("frame-coalesced visible pane", () => {
+  it("delivers the first token immediately, coalesces same-frame deltas, and flushes before non-deltas", () => {
+    const seen: WireEvent[] = [];
+    const p = createPacer((e) => seen.push(e), BACKGROUND_FLUSH_MS, true);
+    p.show(true);
+    p.push(ev("text", "a"));
+    expect(seen.map((e) => e.text)).toEqual(["a"]);
+    p.push(ev("text", "b"));
+    p.push(ev("text", "c"));
+    expect(seen).toHaveLength(1);
+    vi.advanceTimersByTime(20);
+    expect(seen.map((e) => e.text)).toEqual(["a", "bc"]);
+    p.push(ev("text", "d"));
+    p.push(ev("tool_dispatch"));
+    expect(seen.map((e) => [e.kind, e.text])).toEqual([["text", "a"], ["text", "bc"], ["text", "d"], ["tool_dispatch", ""]]);
+  });
+});

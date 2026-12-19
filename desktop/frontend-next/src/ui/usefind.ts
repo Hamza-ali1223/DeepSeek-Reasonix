@@ -25,14 +25,49 @@ export interface Finding {
   setMode: (mode: Partial<FindMode>) => void;
 }
 
+const LIVE_FIND_THROTTLE_MS = 250;
+
 /** The find bar's whole state. pulse is the window asking; only the pane that
  *  has focus answers it, so one chord does not open a bar in every session. */
-export function useFind(items: Item[], pulse: number, active: boolean, onOpen: () => void, togglePulse = 0, pref?: ReceiptPref): Finding {
+export function useFind(items: Item[], pulse: number, active: boolean, onOpen: () => void, togglePulse = 0, pref?: ReceiptPref, running = false): Finding {
   const [held, setHeld] = useState<{ q: string; i: number; focus: number; re?: boolean; cs?: boolean; sc?: FindScope } | null>(null);
   const receipts = useShowsReceipt(pref);
+  const committedItems = useRef(items);
+  const [, setTick] = useState(0);
+  const throttling = running && held !== null && held.q !== "";
+  const lastHeld = useRef(held);
+  const latestItems = useRef(items);
+  latestItems.current = items;
+  // Query/mode edits search immediately; live streaming tokens throttle re-indexing.
+  const immediate = !throttling || lastHeld.current !== held;
+  lastHeld.current = held;
+  if (immediate) committedItems.current = items;
+  const timerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!throttling) {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      return;
+    }
+    if (timerRef.current === null) {
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        if (committedItems.current !== latestItems.current) {
+          committedItems.current = latestItems.current;
+          setTick((n) => n + 1);
+        }
+      }, LIVE_FIND_THROTTLE_MS);
+    }
+  }, [items, throttling]);
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
+  const searchItems = committedItems.current;
   const hits = useMemo(
-    () => (held ? search(items, held.q, { regex: held.re, caseSensitive: held.cs, scope: held.sc, receipts }) : NO_HITS),
-    [items, held, receipts],
+    () => (held ? search(searchItems, held.q, { regex: held.re, caseSensitive: held.cs, scope: held.sc, receipts }) : NO_HITS),
+    [searchItems, held, receipts],
   );
   const i = held ? Math.min(held.i, hits.length - 1) : -1;
   const at = i >= 0 ? hits[i] : null;
@@ -79,6 +114,11 @@ export function useFind(items: Item[], pulse: number, active: boolean, onOpen: (
     [],
   );
 
+  const atHit = useMemo(
+    () => (at ? { id: at.id, nth, n: nonce, mode: { regex: held?.re ?? false, caseSensitive: held?.cs ?? false, scope: held?.sc ?? "all" } } : null),
+    [at?.id, nth, nonce, held?.re, held?.cs, held?.sc],
+  );
+
   return {
     open: held !== null,
     query: held?.q ?? "",
@@ -86,7 +126,7 @@ export function useFind(items: Item[], pulse: number, active: boolean, onOpen: (
     focus: held?.focus ?? 0,
     total,
     capped: total >= MAX,
-    at: at ? { id: at.id, nth, n: nonce, mode: { regex: held?.re ?? false, caseSensitive: held?.cs ?? false, scope: held?.sc ?? "all" } } : null,
+    at: atHit,
     ask,
     step,
     close,

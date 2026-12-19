@@ -266,7 +266,7 @@ function AgentBrowserView({ tabs, shown, showTabs = true, onOpenDocument, editPa
     const resize = new ResizeObserver(schedule);
     resize.observe(el);
     const overlays = new MutationObserver(schedule);
-    overlays.observe(document.body, { childList: true, subtree: true, attributes: true });
+    overlays.observe(document.body, { childList: true });
     overlays.observe(document.documentElement, { attributes: true, attributeFilter: [SWAP_MARK, "style", "class"] });
     // A layer can leave without touching the DOM: a transition or an animation
     // ending, a hover, a scroll. The two events catch most of it; the poll is what

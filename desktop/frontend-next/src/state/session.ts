@@ -176,6 +176,7 @@ export function reduce(s: SessionState, ev: SessionEvent): SessionState {
   if (next.items === s.items) return next;
   const streamed = ev.kind === "text" || ev.kind === "reasoning";
   const bumped = streamed ? next : { ...next, revision: next.revision + 1 };
+  if (streamed && bumped.items.length === s.items.length) return bumped;
   return { ...bumped, ...entering(s, bumped, ev) };
 }
 

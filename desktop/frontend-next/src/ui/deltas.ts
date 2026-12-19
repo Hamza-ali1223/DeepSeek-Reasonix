@@ -17,15 +17,33 @@ export interface Pacer {
 // wire's rate: each delta re-renders the whole pane. Only a delta continuing
 // the same stream is held, so the first token of each stream and every other
 // kind of event land at once, in order, and stamp the moment they really came.
-export function createPacer(deliver: (ev: WireEvent) => void, flushMs = BACKGROUND_FLUSH_MS): Pacer {
+export function createPacer(deliver: (ev: WireEvent) => void, flushMs = BACKGROUND_FLUSH_MS, frameCoalesce = false): Pacer {
   let held: WireEvent[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let raf: number | undefined;
   let shown = true;
   let last: WireEvent["kind"] | "" = "";
 
-  const flush = () => {
+  const cancel = () => {
     clearTimeout(timer);
     timer = undefined;
+    if (raf !== undefined && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+    raf = undefined;
+  };
+
+  const hold = (ev: WireEvent) => {
+    if (frameCoalesce && held.length > 0) {
+      const prev = held[held.length - 1];
+      if (prev.kind === ev.kind && prev.source === ev.source && prev.modelRef === ev.modelRef) {
+        held[held.length - 1] = { ...prev, text: (prev.text ?? "") + (ev.text ?? "") };
+        return;
+      }
+    }
+    held.push(ev);
+  };
+
+  const flush = () => {
+    cancel();
     const batch = held;
     held = [];
     batch.forEach(deliver);
@@ -37,8 +55,16 @@ export function createPacer(deliver: (ev: WireEvent) => void, flushMs = BACKGROU
       const continues = DELTAS.has(ev.kind) && ev.kind === last;
       last = ev.kind;
       if (!shown && continues) {
-        held.push(ev);
+        hold(ev);
         timer ??= setTimeout(flush, flushMs);
+        return;
+      }
+      if (shown && frameCoalesce && continues) {
+        hold(ev);
+        if (raf === undefined && timer === undefined) {
+          if (typeof requestAnimationFrame === "function") raf = requestAnimationFrame(flush);
+          else timer = setTimeout(flush, 16);
+        }
         return;
       }
       flush();
@@ -49,8 +75,7 @@ export function createPacer(deliver: (ev: WireEvent) => void, flushMs = BACKGROU
       if (next) flush();
     },
     drop() {
-      clearTimeout(timer);
-      timer = undefined;
+      cancel();
       held = [];
       last = "";
     },
@@ -66,7 +91,7 @@ export function useBackgroundDeltas(visible: boolean, state: Sink, trajectory: S
     () => createPacer((ev) => {
       state(ev);
       trajectory(ev);
-    }),
+    }, BACKGROUND_FLUSH_MS, true),
     [state, trajectory],
   );
   useEffect(() => pacer.show(shown), [pacer, shown]);
