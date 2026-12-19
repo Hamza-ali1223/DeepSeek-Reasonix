@@ -1,5 +1,11 @@
 const PREFIX = "rx-studio-draft-v1:";
 const MAX_DRAFT_BYTES = 32 * 1024;
+const encoder = new TextEncoder();
+
+function fitsDraftLimit(text: string): boolean {
+  if (text.length * 3 <= MAX_DRAFT_BYTES) return true;
+  return encoder.encode(text).length <= MAX_DRAFT_BYTES;
+}
 
 export function draftKey(host: string, root: string, path: string): string {
   return path ? PREFIX + encodeURIComponent(JSON.stringify([host, root, path])) : "";
@@ -9,7 +15,7 @@ export function readDraft(key: string): string {
   if (!key) return "";
   try {
     const text = localStorage.getItem(key) ?? "";
-    return new TextEncoder().encode(text).length <= MAX_DRAFT_BYTES ? text : "";
+    return fitsDraftLimit(text) ? text : "";
   } catch {
     return "";
   }
@@ -19,7 +25,7 @@ export function writeDraft(key: string, text: string): void {
   if (!key) return;
   try {
     if (!text) localStorage.removeItem(key);
-    else if (new TextEncoder().encode(text).length <= MAX_DRAFT_BYTES) localStorage.setItem(key, text);
+    else if (fitsDraftLimit(text)) localStorage.setItem(key, text);
     else localStorage.removeItem(key);
   } catch {
     // Storage can be disabled or full. The composer still keeps its live draft.

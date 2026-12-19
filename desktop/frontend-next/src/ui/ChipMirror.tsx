@@ -9,19 +9,21 @@ interface Held {
   list: SkillChip[];
 }
 
+const EMPTY_CHIPS: SkillChip[] = [];
+
 // useSkillChips keeps the chips in step with a plain textarea. Every change to
 // the text, typed or set by code, is reconciled from the text the chips were
 // last placed in, so no path into the box has to remember to tell them.
 export function useSkillChips(box: RefObject<HTMLTextAreaElement | null>, text: string, set: (text: string, caret: number) => void) {
-  const [held, setHeld] = useState<Held>({ base: "", list: [] });
+  const [held, setHeld] = useState<Held>({ base: "", list: EMPTY_CHIPS });
   useLayoutEffect(() => {
-    if (held.base === text) return;
+    if (held.base === text || held.list.length === 0) return;
     const el = box.current;
     const r = reconcile(held.base, text, held.list, el ? el.selectionStart : undefined);
-    setHeld({ base: r.text, list: r.chips });
+    setHeld({ base: r.text, list: r.chips.length > 0 ? r.chips : EMPTY_CHIPS });
     if (r.text !== text) set(r.text, r.caret ?? r.text.length);
   }, [text, held, box, set]);
-  const list = held.base === text ? held.list : [];
+  const list = held.base === text ? held.list : EMPTY_CHIPS;
   return {
     list,
     held: () => held,
@@ -58,6 +60,17 @@ const COPIED = [
 // distance that timeline spans.
 export function ChipMirror({ box, text, chips }: { box: RefObject<HTMLTextAreaElement | null>; text: string; chips: SkillChip[] }) {
   const mirror = useRef<HTMLDivElement>(null);
+  const lastTravel = useRef("");
+  const syncTravel = useCallback(() => {
+    const el = box.current;
+    const m = mirror.current;
+    if (!el || !m) return;
+    const travel = `${el.scrollHeight - el.clientHeight}px`;
+    if (travel !== lastTravel.current) {
+      lastTravel.current = travel;
+      m.style.setProperty("--travel", travel);
+    }
+  }, [box]);
   const sync = useCallback(() => {
     const el = box.current;
     const m = mirror.current;
@@ -65,16 +78,21 @@ export function ChipMirror({ box, text, chips }: { box: RefObject<HTMLTextAreaEl
     const cs = getComputedStyle(el);
     for (const k of COPIED) m.style.setProperty(k, cs.getPropertyValue(k));
     m.style.paddingRight = `${parseFloat(cs.paddingRight) + el.offsetWidth - el.clientWidth}px`;
-    m.style.setProperty("--travel", `${el.scrollHeight - el.clientHeight}px`);
-  }, [box]);
+    syncTravel();
+  }, [box, syncTravel]);
   useLayoutEffect(() => {
-    sync();
     const el = box.current;
-    if (!el || chips.length === 0 || typeof ResizeObserver === "undefined") return;
+    if (!el || chips.length === 0) return;
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(sync);
     ro.observe(el);
     return () => ro.disconnect();
-  });
+  }, [sync, box, chips.length]);
+  useLayoutEffect(() => {
+    if (chips.length === 0) return;
+    syncTravel();
+  }, [syncTravel, text, chips.length]);
   if (chips.length === 0) return null;
   const parts: React.ReactNode[] = [];
   let from = 0;
