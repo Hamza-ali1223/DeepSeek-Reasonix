@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"reasonix/internal/contract/provider"
@@ -19,12 +20,12 @@ type fileStampOnDisk struct {
 }
 
 type blobStamp struct {
-	path  string
+	name  string
 	stamp fileStampOnDisk
 }
 
-func statFileOnDisk(name string) fileStampOnDisk {
-	if info, err := os.Stat(name); err == nil {
+func stampFromFileInfo(info os.FileInfo, err error) fileStampOnDisk {
+	if err == nil {
 		return fileStampOnDisk{size: info.Size(), mod: info.ModTime().UnixNano(), here: true}
 	}
 	return fileStampOnDisk{}
@@ -38,39 +39,81 @@ type baselineStamp [5]fileStampOnDisk
 func stampBaseline(path string) baselineStamp {
 	var out baselineStamp
 	for i, name := range []string{path, store.SessionEventLog(path), store.SessionMeta(path), store.SessionEventLogDamaged(path), store.SessionBlobsDir(path)} {
-		out[i] = statFileOnDisk(name)
+		if info, err := os.Stat(name); err == nil {
+			out[i] = fileStampOnDisk{size: info.Size(), mod: info.ModTime().UnixNano(), here: true}
+		}
 	}
 	return out
 }
 
 func collectImageBlobStamps(path string, msgs []provider.Message) []blobStamp {
 	blobsDir := store.SessionBlobsDir(path)
+	if blobsDir == "" {
+		return nil
+	}
 	var seen map[string]struct{}
-	var out []blobStamp
+	var names []string
 	for _, m := range msgs {
 		for _, url := range m.Images {
 			if !isDataURL(url) {
 				continue
 			}
 			key := sessionImageKey(url)
+			name, ok := strings.CutPrefix(key, sessionImageBlobScheme)
+			if !ok || !sessionImageBlobName.MatchString(name) || filepath.Base(name) != name {
+				continue
+			}
 			if seen == nil {
 				seen = make(map[string]struct{})
 			}
-			if _, dup := seen[key]; dup {
+			if _, dup := seen[name]; dup {
 				continue
 			}
-			seen[key] = struct{}{}
-			if bp, ok := sessionImageBlobPath(blobsDir, key); ok {
-				out = append(out, blobStamp{path: bp, stamp: statFileOnDisk(bp)})
-			}
+			seen[name] = struct{}{}
+			names = append(names, name)
 		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	// Confine blob stats to blobsDir so symlinks or forged names cannot escape it.
+	root, err := os.OpenRoot(blobsDir)
+	if err != nil {
+		out := make([]blobStamp, len(names))
+		for i, name := range names {
+			out[i] = blobStamp{name: name}
+		}
+		return out
+	}
+	defer root.Close()
+	out := make([]blobStamp, len(names))
+	for i, name := range names {
+		info, statErr := root.Stat(name)
+		out[i] = blobStamp{name: name, stamp: stampFromFileInfo(info, statErr)}
 	}
 	return out
 }
 
-func blobStampsMatch(blobs []blobStamp) bool {
+func blobStampsMatch(path string, blobs []blobStamp) bool {
+	if len(blobs) == 0 {
+		return true
+	}
+	root, err := os.OpenRoot(store.SessionBlobsDir(path))
+	if err != nil {
+		for _, b := range blobs {
+			if b.stamp.here {
+				return false
+			}
+		}
+		return true
+	}
+	defer root.Close()
 	for _, b := range blobs {
-		if statFileOnDisk(b.path) != b.stamp {
+		if !sessionImageBlobName.MatchString(b.name) || filepath.Base(b.name) != b.name {
+			return false
+		}
+		info, statErr := root.Stat(b.name)
+		if stampFromFileInfo(info, statErr) != b.stamp {
 			return false
 		}
 	}
@@ -139,7 +182,7 @@ func (s *Session) fastSnapshotDecision(path string, next []provider.Message, pre
 		return snapshotWriteDecision{}, false
 	}
 	n := st.disk.n
-	if n > len(next) || prefix != st.digest || stampBaseline(path) != st.disk.stamp || !blobStampsMatch(st.disk.blobs) {
+	if n > len(next) || prefix != st.digest || stampBaseline(path) != st.disk.stamp || !blobStampsMatch(path, st.disk.blobs) {
 		return snapshotWriteDecision{}, false
 	}
 	for i, m := range next {
