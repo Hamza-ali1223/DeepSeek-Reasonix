@@ -3,6 +3,7 @@ package sessionstore
 import (
 	"context"
 	"crypto/sha256"
+	"encoding"
 	"encoding/json"
 	"io"
 	"os"
@@ -17,13 +18,14 @@ type fileStampOnDisk struct {
 	here      bool
 }
 
-// baselineStamp prints the four files a save is judged against: the
-// checkpoint, the event log, the ledger sidecar and the damage marker.
-type baselineStamp [4]fileStampOnDisk
+// baselineStamp prints the five paths a save is judged against: the
+// checkpoint, the event log, the ledger sidecar, the damage marker, and the
+// externalized image blobs directory.
+type baselineStamp [5]fileStampOnDisk
 
 func stampBaseline(path string) baselineStamp {
 	var out baselineStamp
-	for i, name := range []string{path, store.SessionEventLog(path), store.SessionMeta(path), store.SessionEventLogDamaged(path)} {
+	for i, name := range []string{path, store.SessionEventLog(path), store.SessionMeta(path), store.SessionEventLogDamaged(path), store.SessionBlobsDir(path)} {
 		if info, err := os.Stat(name); err == nil {
 			out[i] = fileStampOnDisk{size: info.Size(), mod: info.ModTime().UnixNano(), here: true}
 		}
@@ -32,24 +34,41 @@ func stampBaseline(path string) baselineStamp {
 }
 
 // persistedDisk is what this runtime knows about disk right after its own
-// completed save: the files' print and how many messages they hold.
+// completed save: the files' print, how many messages they hold, and the
+// serialized SHA-256 prefix state for O(delta) append hashing.
 type persistedDisk struct {
-	stamp baselineStamp
-	n     int
-	armed bool
+	stamp          baselineStamp
+	n              int
+	version        uint64
+	rewriteVersion int
+	hashState      []byte
+	bytes          int64
+	armed          bool
 }
 
 // armDiskBaseline records the print of the files this save just wrote. It runs
 // under the save locks, so no cooperating writer can land between the write and
 // the print.
-func (s *Session) armDiskBaseline(path string, digest [sha256.Size]byte, n int) {
+func (s *Session) armDiskBaseline(path string, digest [sha256.Size]byte, n int, version uint64, rewriteVersion int, hashState []byte, contentBytes int64) {
 	stamp := stampBaseline(path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.persisted.ok || !s.persisted.saveVerified || s.persisted.path != canonicalSessionSavePath(path) || s.persisted.digest != digest {
 		return
 	}
-	s.persisted.disk = persistedDisk{stamp: stamp, n: n, armed: true}
+	var copiedState []byte
+	if len(hashState) > 0 {
+		copiedState = append([]byte(nil), hashState...)
+	}
+	s.persisted.disk = persistedDisk{
+		stamp:          stamp,
+		n:              n,
+		version:        version,
+		rewriteVersion: rewriteVersion,
+		hashState:      copiedState,
+		bytes:          contentBytes,
+		armed:          true,
+	}
 }
 
 // diskPrefixLen is how many leading messages the next save must account for to
@@ -76,8 +95,8 @@ func (s *Session) fastSnapshotDecision(path string, next []provider.Message, pre
 	if n > len(next) || prefix != st.digest || stampBaseline(path) != st.disk.stamp {
 		return snapshotWriteDecision{}, false
 	}
-	for _, m := range next {
-		if len(m.Images) > 0 || len(m.UnavailableImages) > 0 {
+	for i, m := range next {
+		if len(m.UnavailableImages) > 0 || (i >= n && len(m.Images) > 0) {
 			return snapshotWriteDecision{}, false
 		}
 	}
@@ -89,10 +108,57 @@ func (s *Session) fastSnapshotDecision(path string, next []provider.Message, pre
 	}, true
 }
 
+// digestSizeAndPrefixFromBaseline computes the transcript digest, encoded size,
+// prefix digest, and serialized SHA-256 state. When the session has an armed
+// baseline whose prefix is guaranteed append-only (same rewriteVersion and
+// exact 1-per-message version delta), it resumes from the saved SHA-256 state
+// and encodes only msgs[n:] in O(delta) time.
+func (s *Session) digestSizeAndPrefixFromBaseline(ctx context.Context, path string, msgs []provider.Message, version uint64, rewriteVersion int) (digest [sha256.Size]byte, size int64, prefix [sha256.Size]byte, hashState []byte, err error) {
+	st := s.persistState(path)
+	if st.ok && st.saveVerified && st.revisionKnown && st.disk.armed &&
+		st.disk.rewriteVersion == rewriteVersion &&
+		len(st.disk.hashState) > 0 &&
+		len(msgs) >= st.disk.n &&
+		version >= st.disk.version &&
+		version-st.disk.version == uint64(len(msgs)-st.disk.n) {
+		h := sha256.New()
+		if unmarshaler, ok := h.(encoding.BinaryUnmarshaler); ok && unmarshaler.UnmarshalBinary(st.disk.hashState) == nil {
+			prefix = st.digest
+			w := &countingWriter{w: h, n: st.disk.bytes}
+			enc := json.NewEncoder(w)
+			var m provider.Message
+			for i := st.disk.n; i < len(msgs); i++ {
+				if err := ctx.Err(); err != nil {
+					return digest, 0, prefix, nil, err
+				}
+				m = messageForSessionIdentity(msgs[i])
+				if err := enc.Encode(&m); err != nil {
+					return digest, 0, prefix, nil, err
+				}
+			}
+			if marshaler, ok := h.(encoding.BinaryMarshaler); ok {
+				hashState, _ = marshaler.MarshalBinary()
+			}
+			copy(digest[:], h.Sum(nil))
+			return digest, w.n, prefix, hashState, nil
+		}
+	}
+	k := -1
+	if st.ok && st.saveVerified && st.revisionKnown && st.disk.armed {
+		k = st.disk.n
+	}
+	return digestSizeAndPrefixWithState(ctx, msgs, k)
+}
+
 // digestSizeAndPrefix is digestAndSizeSessionMessagesContext that also reports
 // the digest of the first k messages, accumulated in the same pass. k < 0 asks
 // for none.
 func digestSizeAndPrefix(ctx context.Context, msgs []provider.Message, k int) (digest [sha256.Size]byte, size int64, prefix [sha256.Size]byte, err error) {
+	digest, size, prefix, _, err = digestSizeAndPrefixWithState(ctx, msgs, k)
+	return digest, size, prefix, err
+}
+
+func digestSizeAndPrefixWithState(ctx context.Context, msgs []provider.Message, k int) (digest [sha256.Size]byte, size int64, prefix [sha256.Size]byte, hashState []byte, err error) {
 	h := sha256.New()
 	if k == 0 {
 		copy(prefix[:], h.Sum(nil))
@@ -102,18 +168,21 @@ func digestSizeAndPrefix(ctx context.Context, msgs []provider.Message, k int) (d
 	var m provider.Message
 	for i := range msgs {
 		if err := ctx.Err(); err != nil {
-			return digest, 0, prefix, err
+			return digest, 0, prefix, nil, err
 		}
 		m = messageForSessionIdentity(msgs[i])
 		if err := enc.Encode(&m); err != nil {
-			return digest, 0, prefix, err
+			return digest, 0, prefix, nil, err
 		}
 		if i+1 == k {
 			copy(prefix[:], h.Sum(nil))
 		}
 	}
+	if marshaler, ok := h.(encoding.BinaryMarshaler); ok {
+		hashState, _ = marshaler.MarshalBinary()
+	}
 	copy(digest[:], h.Sum(nil))
-	return digest, w.n, prefix, nil
+	return digest, w.n, prefix, hashState, nil
 }
 
 // countingWriter lets the encoder write each message and its newline straight

@@ -49,7 +49,8 @@ func (a *contextWindow) contextUsedTokens() int {
 		return cached.tokens
 	}
 	visible := a.modelVisibleMessages()
-	tokens := a.promptPressure(a.visibleRequestShape(visible), projectionVersion, a.estimatedVisibleRequestTokens(visible))
+	shape := a.visibleRequestShape(visible)
+	tokens := a.promptPressure(shape, projectionVersion, a.estimatedShapeTokens(shape))
 
 	a.sess.output.contextUsage.Store(&contextUsage{
 		transcriptVersion:  transcriptVersion,

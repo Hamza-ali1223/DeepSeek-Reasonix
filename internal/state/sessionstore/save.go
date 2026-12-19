@@ -273,7 +273,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 	// stalest capture written last would then read the newer transcript it
 	// lost the race to as a bogus stale-prefix conflict.
 	msgs, version, rewriteVersion := s.SnapshotWithVersion()
-	digest, contentBytes, prefixDigest, err := digestSizeAndPrefix(context.Background(), msgs, s.diskPrefixLen(path))
+	digest, contentBytes, prefixDigest, hashState, err := s.digestSizeAndPrefixFromBaseline(context.Background(), path, msgs, version, rewriteVersion)
 	if err != nil {
 		return err
 	}
@@ -310,7 +310,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 			// that failure deferred to, and skipping here would strand the
 			// ledger on the old digest forever. Record now, reproducing
 			// the state the interrupted save would have left.
-			revision, err := recordSessionContentRevision(path, digest, decision.revision)
+			revision, err := recordSessionContentRevisionWithListing(path, digest, decision.revision, msgs)
 			if err != nil {
 				return err
 			}
@@ -333,10 +333,10 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 					slog.Warn("session: keeping save after display index write failure", "path", path, "err", err)
 				}
 			}
-			s.markPersistedWithListing(path, digest, version, revision, rewriteVersion, msgs)
+			s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, len(msgs), hashState, contentBytes)
 			return nil
 		}
-		s.markPersistedWithListing(path, digest, version, decision.revision, rewriteVersion, msgs)
+		s.markPersistedWithListingAndState(path, digest, version, decision.revision, rewriteVersion, msgs, hashState, contentBytes)
 		return nil
 	}
 	if decision.appendOnly && probe.native && mode != sessionSaveRewriteCompact {
@@ -371,7 +371,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 		// the transcript from before this save; republishing it also re-arms
 		// the append fast path for every later save.
 		displayModelCurrent, indexFrom := settleDisplayReadModel(path, msgs, displayModelCurrent, decision.appendFrom)
-		revision, err := recordSessionContentRevision(path, digest, decision.revision)
+		revision, err := recordSessionContentRevisionWithListing(path, digest, decision.revision, msgs)
 		if err != nil {
 			return err
 		}
@@ -390,7 +390,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 				slog.Warn("session: keeping save after display index write failure", "path", path, "err", err)
 			}
 		}
-		s.markPersistedWithListing(path, digest, version, revision, rewriteVersion, msgs)
+		s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, len(msgs), hashState, contentBytes)
 		return nil
 	}
 	baseRevision = decision.revision
@@ -435,7 +435,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 	if err := writeSessionMessages(path, msgs); err != nil {
 		return err
 	}
-	revision, err := recordSessionContentRevision(path, digest, baseRevision)
+	revision, err := recordSessionContentRevisionWithListing(path, digest, baseRevision, msgs)
 	if err != nil {
 		return err
 	}
@@ -451,7 +451,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 		// derived sidecar and must never fail a save.
 		slog.Warn("session: keeping save after display index write failure", "path", path, "err", err)
 	}
-	s.markPersistedWithListing(path, digest, version, revision, rewriteVersion, msgs)
+	s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, len(msgs), hashState, contentBytes)
 	return nil
 }
 
@@ -1033,42 +1033,7 @@ func sessionContentRevision(path string) (int64, string, error) {
 }
 
 func recordSessionContentRevision(path string, digest [sha256.Size]byte, baseRevision int64) (int64, error) {
-	// Revision allocation is a read-modify-write transaction. Holding only the
-	// final SaveBranchMeta lock would still let another writer replace the
-	// sidecar between our read and write, so keep the ledger lock across the
-	// increment and read-back as well.
-	unlock, err := LockSessionMetaPath(path)
-	if err != nil {
-		return 0, err
-	}
-	defer unlock()
-
-	meta, ok, err := loadBranchMetaRetry(path)
-	if err != nil {
-		// Fail the save instead of rebuilding the ledger from a bad read: the
-		// transcript bytes already landed, so a later save can record the
-		// revision once the sidecar reads cleanly again — a content-bearing
-		// save lands here again, and a same-content retry heals through the
-		// up-to-date ledgerStale path in save().
-		return 0, err
-	}
-	var persisted *BranchMeta
-	if ok {
-		read := meta
-		persisted = &read
-	} else {
-		meta = BranchMeta{ID: BranchID(path)}
-	}
-	if meta.Revision < baseRevision {
-		meta.Revision = baseRevision
-	}
-	meta.Revision++
-	meta.ContentDigest = digestString(digest)
-	meta.WriterID = SessionWriterID()
-	if err := saveBranchMetaAfter(path, meta, false, persisted); err != nil {
-		return 0, err
-	}
-	return meta.Revision, nil
+	return recordSessionContentRevisionOpt(path, digest, baseRevision, false, "", 0)
 }
 
 func digestString(digest [sha256.Size]byte) string {

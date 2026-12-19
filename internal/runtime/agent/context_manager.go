@@ -62,6 +62,7 @@ type PreparedContext struct {
 	Messages          []provider.Message
 	InputTokens       int
 	ProjectionVersion uint64
+	VisibleShape      requestCalibrationShape
 	// Maintenance is what this preparation did to the context, and when it did
 	// nothing, which economics declined it.
 	Maintenance CompactVerdict
@@ -103,6 +104,7 @@ func (m ContextManager) prepareOnce(ctx context.Context, policy ContextPreparePo
 		Messages:          append([]provider.Message(nil), visible...),
 		InputTokens:       est,
 		ProjectionVersion: a.currentProjectionVersion(),
+		VisibleShape:      visibleShape,
 	}
 	if a.effectiveContextWindow() <= 0 || len(visible) == 0 {
 		return prepared, nil
@@ -252,10 +254,12 @@ func (m ContextManager) currentPrepared() PreparedContext {
 		return PreparedContext{}
 	}
 	visible := m.agent.modelVisibleMessages()
+	shape := m.agent.visibleRequestShape(visible)
 	return PreparedContext{
 		Messages:          append([]provider.Message(nil), visible...),
-		InputTokens:       m.agent.estimatedVisibleRequestTokens(visible),
+		InputTokens:       m.agent.estimatedShapeTokens(shape),
 		ProjectionVersion: m.agent.currentProjectionVersion(),
+		VisibleShape:      shape,
 	}
 }
 
