@@ -19,6 +19,7 @@ import (
 type Broadcaster struct {
 	mu              sync.Mutex
 	subs            map[*subscriber]struct{}
+	subsList        []*subscriber
 	ledger          *pricing.Ledger
 	displayCurrency string
 	workMs          int64
@@ -127,6 +128,21 @@ func (b *Broadcaster) SessionCostQuote() pricing.CostQuote {
 // shouldn't stall the stream.
 func (b *Broadcaster) Emit(e event.Event) {
 	drop := droppable(e)
+	w := eventwire.ToWire(e)
+	if drop {
+		data, err := json.Marshal(w)
+		if err != nil {
+			return
+		}
+		frame := Frame{Data: data, Kind: w.Kind, NonPersistable: w.NonPersistable}
+		b.mu.Lock()
+		subs := b.subsList
+		for _, s := range subs {
+			s.push(frame, true)
+		}
+		b.mu.Unlock()
+		return
+	}
 	b.mu.Lock()
 	defer func() {
 		observer := b.onTreeChanged
@@ -145,18 +161,13 @@ func (b *Broadcaster) Emit(e event.Event) {
 			}
 		}
 	}()
-	w := eventwire.ToWire(e)
-	if !drop {
-		b.seq++
-		w.Seq = b.seq
-	}
+	b.seq++
+	w.Seq = b.seq
 	data, err := json.Marshal(w)
 	if err != nil {
 		return
 	}
-	if !drop {
-		b.replay.add(b.seq, e.Kind, data)
-	}
+	b.replay.add(b.seq, e.Kind, data)
 	if e.Kind == event.Notice && e.Code == event.NoticeCodeDisplayCurrency {
 		b.displayCurrency = pricing.NormalizeCurrency(e.Detail)
 	}
@@ -178,8 +189,9 @@ func (b *Broadcaster) Emit(e event.Event) {
 			b.coldStart = coldStartOf(tokens)
 		}
 	}
-	for s := range b.subs {
-		s.push(Frame{Seq: w.Seq, Data: data}, drop)
+	frame := Frame{Seq: w.Seq, Data: data, Kind: w.Kind, NonPersistable: w.NonPersistable}
+	for _, s := range b.subsList {
+		s.push(frame, false)
 	}
 }
 
@@ -188,18 +200,20 @@ func (b *Broadcaster) Emit(e event.Event) {
 // asked. Unnumbered by definition — replaying it to a second client would be
 // replaying a conversation that client never had. Runtime events use Emit.
 func (b *Broadcaster) EmitTo(target <-chan Frame, e event.Event) {
-	data, err := json.Marshal(eventwire.ToWire(e))
+	w := eventwire.ToWire(e)
+	data, err := json.Marshal(w)
 	if err != nil {
 		return
 	}
 	drop := droppable(e)
+	frame := Frame{Data: data, Kind: w.Kind, NonPersistable: w.NonPersistable}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for s := range b.subs {
+	for _, s := range b.subsList {
 		if (<-chan Frame)(s.ch) != target {
 			continue
 		}
-		s.push(Frame{Data: data}, drop)
+		s.push(frame, drop)
 		return
 	}
 }
@@ -246,7 +260,7 @@ func (b *Broadcaster) subscribeFrom(after int64, initialNotices, attached bool) 
 	b.mu.Lock()
 	if initialNotices && !b.initialNoticesReplayed {
 		b.initialNoticesReplayed = true
-		for _, f := range b.replay.frames {
+		for _, f := range b.replay.live() {
 			if f.kind != event.Notice {
 				continue
 			}
@@ -273,16 +287,28 @@ func (b *Broadcaster) subscribeFrom(after int64, initialNotices, attached bool) 
 		s.push(Frame{Data: fmt.Appendf(nil, `{"kind":"stream_watermark","seq":%d}`, b.seq)}, false)
 	}
 	b.subs[s] = struct{}{}
+	b.rebuildSubsListLocked()
 	b.mu.Unlock()
 	return s.ch, func() {
 		b.mu.Lock()
 		_, ok := b.subs[s]
 		delete(b.subs, s)
+		if ok {
+			b.rebuildSubsListLocked()
+		}
 		b.mu.Unlock()
 		if ok {
 			s.close()
 		}
 	}
+}
+
+func (b *Broadcaster) rebuildSubsListLocked() {
+	list := make([]*subscriber, 0, len(b.subs))
+	for s := range b.subs {
+		list = append(list, s)
+	}
+	b.subsList = list
 }
 
 // Watermark is the last numbered frame. A client compares it against what it

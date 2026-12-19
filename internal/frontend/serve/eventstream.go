@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -112,8 +113,10 @@ const (
 // it to decide what to write as an SSE id and what to remember as a resume
 // point, and neither has to parse the payload back to find out.
 type Frame struct {
-	Seq  int64
-	Data []byte
+	Seq            int64
+	Data           []byte
+	Kind           string
+	NonPersistable bool
 }
 
 // replayFrame is one numbered frame kept for clients that have to resume.
@@ -129,16 +132,27 @@ type replayFrame struct {
 // window has to fall back to refetching the transcript.
 type replayLog struct {
 	frames []replayFrame
+	head   int
 	bytes  int
+}
+
+func (l *replayLog) live() []replayFrame {
+	return l.frames[l.head:]
 }
 
 func (l *replayLog) add(seq int64, kind event.Kind, data []byte) {
 	l.frames = append(l.frames, replayFrame{seq: seq, kind: kind, data: data})
 	l.bytes += len(data)
-	for l.bytes > replayBudget && len(l.frames) > 1 {
-		l.bytes -= len(l.frames[0].data)
-		l.frames[0].data = nil
-		l.frames = l.frames[1:]
+	for l.bytes > replayBudget && len(l.frames)-l.head > 1 {
+		l.bytes -= len(l.frames[l.head].data)
+		l.frames[l.head] = replayFrame{}
+		l.head++
+	}
+	if l.head >= 64 && l.head*2 >= len(l.frames) {
+		n := copy(l.frames, l.frames[l.head:])
+		clear(l.frames[n:])
+		l.frames = l.frames[:n]
+		l.head = 0
 	}
 }
 
@@ -146,15 +160,16 @@ func (l *replayLog) add(seq int64, kind event.Kind, data []byte) {
 // still account for all of them. Incomplete means the client's next frame was
 // evicted before it came back, so no amount of replay makes it whole.
 func (l *replayLog) since(seq int64) (frames []replayFrame, complete bool) {
-	if len(l.frames) == 0 {
+	live := l.live()
+	if len(live) == 0 {
 		return nil, false
 	}
-	if l.frames[0].seq > seq+1 {
-		return l.frames, false
+	if live[0].seq > seq+1 {
+		return live, false
 	}
-	for i, f := range l.frames {
+	for i, f := range live {
 		if f.seq > seq {
-			return l.frames[i:], true
+			return live[i:], true
 		}
 	}
 	return nil, true
@@ -162,6 +177,7 @@ func (l *replayLog) since(seq int64) (frames []replayFrame, complete bool) {
 
 func (l *replayLog) reset() {
 	l.frames = nil
+	l.head = 0
 	l.bytes = 0
 }
 
@@ -170,13 +186,14 @@ func (l *replayLog) reset() {
 func (l *replayLog) retainAfter(seq int64) {
 	var kept []replayFrame
 	var bytes int
-	for _, f := range l.frames {
+	for _, f := range l.live() {
 		if f.seq > seq {
 			kept = append(kept, f)
 			bytes += len(f.data)
 		}
 	}
 	l.frames = kept
+	l.head = 0
 	l.bytes = bytes
 }
 
@@ -192,6 +209,7 @@ type subscriber struct {
 
 	mu     sync.Mutex
 	queue  []queuedFrame
+	head   int
 	bytes  int
 	closed bool
 }
@@ -221,13 +239,13 @@ func (s *subscriber) push(f Frame, drop bool) {
 	// A queue a whole channel deep means this client is out of step: a delta
 	// behind that backlog arrives describing text already on screen, and costs
 	// everything numbered behind it. The live window is the channel itself.
-	if drop && len(s.queue) >= cap(s.ch) {
+	if drop && len(s.queue)-s.head >= cap(s.ch) {
 		s.mu.Unlock()
 		return
 	}
 	s.queue = append(s.queue, queuedFrame{f: f, drop: drop})
 	s.bytes += len(f.Data)
-	for s.bytes > queueBudget && len(s.queue) > 1 {
+	for s.bytes > queueBudget && len(s.queue)-s.head > 1 {
 		s.evictLocked()
 	}
 	s.mu.Unlock()
@@ -243,17 +261,24 @@ func (s *subscriber) push(f Frame, drop bool) {
 // that would let the client stop waiting.
 func (s *subscriber) evictLocked() {
 	at := -1
-	for i := range s.queue[:len(s.queue)-1] {
+	for i := s.head; i < len(s.queue)-1; i++ {
 		if s.queue[i].drop {
 			at = i
 			break
 		}
 	}
 	if at < 0 {
-		at = 0
+		at = s.head
 	}
 	s.bytes -= len(s.queue[at].f.Data)
-	s.queue = append(s.queue[:at], s.queue[at+1:]...)
+	if at == s.head {
+		s.queue[s.head] = queuedFrame{}
+		s.head++
+		return
+	}
+	copy(s.queue[at:], s.queue[at+1:])
+	s.queue[len(s.queue)-1] = queuedFrame{}
+	s.queue = s.queue[:len(s.queue)-1]
 }
 
 // pump owns ch: the only goroutine that sends on it, and the only one that
@@ -263,7 +288,7 @@ func (s *subscriber) pump() {
 	defer close(s.ch)
 	for {
 		s.mu.Lock()
-		if len(s.queue) == 0 {
+		if s.head >= len(s.queue) {
 			s.mu.Unlock()
 			select {
 			case <-s.wake:
@@ -272,10 +297,23 @@ func (s *subscriber) pump() {
 				return
 			}
 		}
-		q := s.queue[0]
-		s.queue[0] = queuedFrame{}
-		s.queue = s.queue[1:]
+		q := s.queue[s.head]
+		s.queue[s.head] = queuedFrame{}
+		s.head++
 		s.bytes -= len(q.f.Data)
+		if s.head >= len(s.queue) {
+			if cap(s.queue) > 256 {
+				s.queue = nil
+			} else {
+				s.queue = s.queue[:0]
+			}
+			s.head = 0
+		} else if s.head >= 64 && s.head*2 >= len(s.queue) {
+			n := copy(s.queue, s.queue[s.head:])
+			clear(s.queue[n:])
+			s.queue = s.queue[:n]
+			s.head = 0
+		}
 		s.mu.Unlock()
 		select {
 		case s.ch <- q.f:
@@ -355,18 +393,45 @@ func streamFrames(w http.ResponseWriter, r *http.Request, bc *Broadcaster, ch <-
 	keepalive := time.NewTicker(sseKeepaliveInterval)
 	defer keepalive.Stop()
 
+	var batch bytes.Buffer
+	appendSSEFrame := func(f Frame) {
+		// Unnumbered frames get no id, so a reconnect never asks to have a
+		// stream of deltas replayed at it.
+		if f.Seq > 0 {
+			batch.WriteString("id: ")
+			batch.WriteString(strconv.FormatInt(f.Seq, 10))
+			batch.WriteByte('\n')
+		}
+		batch.WriteString("data: ")
+		batch.Write(f.Data)
+		batch.WriteString("\n\n")
+	}
+
 	for {
 		select {
 		case f, ok := <-ch:
 			if !ok {
 				return
 			}
-			// Unnumbered frames get no id, so a reconnect never asks to have a
-			// stream of deltas replayed at it.
-			if f.Seq > 0 {
-				fmt.Fprintf(w, "id: %d\n", f.Seq)
+			batch.Reset()
+			appendSSEFrame(f)
+			// Drain already-queued frames into one write+flush with zero added delay.
+			for n := 1; n < 32 && batch.Len() < 64<<10; n++ {
+				select {
+				case next, open := <-ch:
+					if !open {
+						_, _ = w.Write(batch.Bytes())
+						flusher.Flush()
+						return
+					}
+					appendSSEFrame(next)
+				default:
+					n = 32
+				}
 			}
-			fmt.Fprintf(w, "data: %s\n\n", f.Data)
+			if _, err := w.Write(batch.Bytes()); err != nil {
+				return
+			}
 			flusher.Flush()
 		case <-keepalive.C:
 			fmt.Fprint(w, ": ping\n\n")

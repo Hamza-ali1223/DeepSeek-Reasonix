@@ -131,6 +131,7 @@ type wireLog struct {
 	witnessed string
 	// The log a refused surface frame has been recorded against.
 	surfaceWitnessed string
+	buf              []byte
 }
 
 // attachWireLog mirrors qualifying broadcast frames to the current session's
@@ -141,9 +142,13 @@ func (s *Server) attachWireLog() {
 	go func() {
 		defer unsubscribe()
 		for frame := range ch {
+			// Skip non-persisted kinds without unmarshaling when Kind is known.
+			if frame.Kind != "" && (!wireLogKinds[frame.Kind] || frame.NonPersistable) {
+				continue
+			}
 			// The session is read per frame, not cached: /resume and /new swap it
 			// underneath and the next row belongs to the new one.
-			s.wire.write(s.recordedSession(), frame.Data)
+			s.wire.writeFrame(s.recordedSession(), frame)
 		}
 	}()
 }
@@ -159,9 +164,19 @@ func (s *Server) recordedSession() string {
 	return s.ctl().SessionPath()
 }
 
+func (w *wireLog) writeFrame(sessionPath string, frame Frame) {
+	if frame.Kind == "" {
+		w.write(sessionPath, frame.Data)
+		return
+	}
+	if !wireLogKinds[frame.Kind] || frame.NonPersistable {
+		return
+	}
+	w.writeClassified(sessionPath, frame.Kind, frame.Data)
+}
+
 func (w *wireLog) write(sessionPath string, frame []byte) {
-	path := store.SessionWireLog(sessionPath)
-	if path == "" {
+	if store.SessionWireLog(sessionPath) == "" {
 		return
 	}
 	var head struct {
@@ -174,8 +189,16 @@ func (w *wireLog) write(sessionPath string, frame []byte) {
 	if head.NonPersistable {
 		return
 	}
+	w.writeClassified(sessionPath, head.Kind, frame)
+}
+
+func (w *wireLog) writeClassified(sessionPath, kind string, frame []byte) {
+	path := store.SessionWireLog(sessionPath)
+	if path == "" {
+		return
+	}
 	surface := false
-	if head.Kind == "extension_surface" || head.Kind == "extension_status" {
+	if kind == "extension_surface" || kind == "extension_status" {
 		var ok bool
 		frame, ok = surfaceMarker(frame)
 		if !ok {
@@ -200,7 +223,10 @@ func (w *wireLog) write(sessionPath string, frame []byte) {
 		w.witness(sessionPath, surface)
 		return
 	}
-	_, _ = f.Write(append(frame, '\n'))
+	// Copy into w.buf so we never mutate frame's backing array shared across subscribers.
+	w.buf = append(w.buf[:0], frame...)
+	w.buf = append(w.buf, '\n')
+	_, _ = f.Write(w.buf)
 }
 
 // witness records that the cap refused a frame. Written on the refusal and not

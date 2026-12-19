@@ -45,14 +45,13 @@ type historyPageReader interface {
 }
 
 func (s *Server) readHistoryToolOutput(id string) (string, bool) {
-	s.bindMu.Lock()
-	defer s.bindMu.Unlock()
-	if reader, ok := s.ctl().(interface{ ReadHistoryToolOutput(string) (string, bool) }); ok {
+	ctrl := s.ctl()
+	if reader, ok := ctrl.(interface{ ReadHistoryToolOutput(string) (string, bool) }); ok {
 		return reader.ReadHistoryToolOutput(id)
 	}
 	var text string
 	found := false
-	for _, message := range s.projectedHistory() {
+	for _, message := range historyMessagesWith(ctrl.History(), ctrl.StoredAttachments) {
 		if message.Role == string(provider.RoleTool) && message.ToolCallID == id {
 			text, found = message.Content, true
 		}
@@ -65,17 +64,14 @@ func (s *Server) historyPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.bindMu.Lock()
 	ctrl := s.ctl()
 	reader, ok := ctrl.(historyPageReader)
 	if !ok {
-		s.bindMu.Unlock()
 		refuse(w, http.StatusNotImplemented, "history.pagination_unsupported", "history paging is unavailable", nil)
 		return
 	}
 	page, err := reader.ReadHistoryPage(request)
 	if err != nil {
-		s.bindMu.Unlock()
 		if errors.Is(err, sessionstore.ErrHistorySnapshotChanged) {
 			refuse(w, http.StatusConflict, "history.snapshot_changed", "history changed; reload the latest page", nil)
 		} else {
@@ -85,7 +81,6 @@ func (s *Server) historyPage(w http.ResponseWriter, r *http.Request) {
 	}
 	attachments, stamp := pageAttachments(ctrl, page.Messages)
 	diffs := ctrl.EmbeddedDiffDetectionEnabled()
-	s.bindMu.Unlock()
 	identity, err := json.Marshal(struct {
 		Snapshot          string
 		Start, End, Total int
