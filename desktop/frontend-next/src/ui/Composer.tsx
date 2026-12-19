@@ -88,7 +88,9 @@ interface Props {
   shortcutsActive?: boolean;
 }
 
-export const Composer = memo(function Composer({ port, status, running, queued = false, quote, restore, inject, focus, onSubmit, onChanged, onError, onSettings = () => {}, side = false, onSide, sidePanel, queueStrip, changeCount = 0, countElsewhere = false, git = null, workspace = null, onTreeChanged, pulse = 0, draftKey = "", plannerApprovedSelection, fresh = false, worktreeTarget, onWorktreePhase, onJumpToTurn, shortcutsActive = false }: Props) {
+const NOOP = () => {};
+
+export const Composer = memo(function Composer({ port, status, running, queued = false, quote, restore, inject, focus, onSubmit, onChanged, onError, onSettings = NOOP, side = false, onSide, sidePanel, queueStrip, changeCount = 0, countElsewhere = false, git = null, workspace = null, onTreeChanged, pulse = 0, draftKey = "", plannerApprovedSelection, fresh = false, worktreeTarget, onWorktreePhase, onJumpToTurn, shortcutsActive = false }: Props) {
   const touch = touchKeyboard();
   const providerOrder = useProviderOrder();
   const modelGroups = useModelFilter();

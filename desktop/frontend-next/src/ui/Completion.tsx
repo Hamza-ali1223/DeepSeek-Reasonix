@@ -148,6 +148,10 @@ export function useCompletion(
   // Answers can land out of order; only the newest question still has an answer
   // worth showing.
   const asked = useRef(0);
+  // Track the start offset + kind of the active trigger token so refining an
+  // already-queried token (even one that returned EMPTY) debounces instead of
+  // firing immediately on every character.
+  const activeTrigger = useRef<string | null>(null);
 
   useEffect(() => {
     const id = ++asked.current;
@@ -155,6 +159,7 @@ export function useCompletion(
     const mid = onChip ? null : midSlash(text, caret);
     const line = onChip ? null : lineSlash(text, caret);
     if (onChip || (!mid && !line && !mightComplete(text))) {
+      activeTrigger.current = null;
       if (currentCompletion.current !== EMPTY) setCompletion(EMPTY);
       setLoadingIfChanged(false);
       return;
@@ -164,10 +169,10 @@ export function useCompletion(
     const compatible = slashy
       ? previous.kind === "slash" || previous.kind === "slash-arg"
       : previous.kind === "ref" || previous.kind === "session";
-    if (!compatible) setCompletion(EMPTY);
-    setLoading(false);
+    if (!compatible && currentCompletion.current !== EMPTY) setCompletion(EMPTY);
+    setLoadingIfChanged(false);
     const timer = inSlashWord(text, caret) && !compatible
-      ? window.setTimeout(() => { if (id === asked.current) setLoading(true); }, 180)
+      ? window.setTimeout(() => { if (id === asked.current) setLoadingIfChanged(true); }, 180)
       : undefined;
     const asking = new AbortController();
     const runAsk = () => {
@@ -177,19 +182,24 @@ export function useCompletion(
           if (id === asked.current) {
             window.clearTimeout(timer);
             setCompletion(r.items?.length ? r : EMPTY);
-            setLoading(false);
+            setLoadingIfChanged(false);
           }
         })
         .catch(() => {
           if (id === asked.current) {
             window.clearTimeout(timer);
             setCompletion(EMPTY);
-            setLoading(false);
+            setLoadingIfChanged(false);
           }
         });
     };
-    const inTriggerToken = /(^|\s)[/@#]\S*$/.test(text.slice(0, caret));
-    const debounce = compatible || !inTriggerToken
+    const triggerMatch = /(^|\s)([/@#])\S*$/.exec(text.slice(0, caret));
+    const triggerKey = triggerMatch
+      ? `${triggerMatch.index + triggerMatch[1].length}:${triggerMatch[2]}`
+      : null;
+    const refiningSameTrigger = triggerKey !== null && triggerKey === activeTrigger.current;
+    activeTrigger.current = triggerKey;
+    const debounce = compatible || refiningSameTrigger || triggerKey === null
       ? window.setTimeout(runAsk, ASK_DEBOUNCE_MS)
       : undefined;
     if (debounce === undefined) runAsk();
