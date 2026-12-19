@@ -47,18 +47,21 @@ export function useFitHeight(box: RefObject<HTMLTextAreaElement | null>, text: s
     if (left !== undefined && left < el.offsetHeight) el.style.height = `${Math.max(line, left)}px`;
   }, [box, text, beforeFit, room]);
 
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
+
   useLayoutEffect(() => { fit(false); }, [fit]);
 
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     let width = el.getBoundingClientRect().width;
-    const onResize = () => fit(true);
+    const onResize = () => fitRef.current(true);
     const observer = new ResizeObserver(([entry]) => {
       const next = entry?.contentRect.width ?? width;
       if (Math.abs(next - width) < 0.5) return;
       width = next;
-      fit(true);
+      fitRef.current(true);
     });
     observer.observe(el);
     window.addEventListener("resize", onResize);
@@ -66,5 +69,5 @@ export function useFitHeight(box: RefObject<HTMLTextAreaElement | null>, text: s
       observer.disconnect();
       window.removeEventListener("resize", onResize);
     };
-  }, [box, fit]);
+  }, [box]);
 }

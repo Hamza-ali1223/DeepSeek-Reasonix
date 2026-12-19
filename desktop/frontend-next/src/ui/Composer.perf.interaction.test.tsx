@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { Profiler } from "react";
+import { Profiler, useRef } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "./testkit";
 import { Composer } from "./Composer";
+import { ChipMirror } from "./ChipMirror";
+import { useFitHeight } from "./fitHeight";
 import { MockPort } from "../port/mock";
 import * as modelmenu from "./modelmenu";
 import type { Completion, ModelEntry } from "../port/port";
+import type { SkillChip } from "./skillchips";
 
 afterEach(() => {
   cleanup();
@@ -94,5 +97,124 @@ describe("composer keystroke efficiency", () => {
     await act(async () => { vi.advanceTimersByTime(60); });
     expect(complete).toHaveBeenCalledTimes(2);
     expect(complete).toHaveBeenLastCalledWith("/rev", 4, expect.any(AbortSignal));
+  });
+
+  it("debounces refinement keystrokes even when a trigger token returned empty results", async () => {
+    const port = new MockPort();
+    const st = { ...(await port.status()), modelRef: "p/model-a", effort: "medium", running: false };
+    vi.useFakeTimers();
+    vi.spyOn(port, "models").mockResolvedValue(MODELS);
+    const complete = vi.spyOn(port, "complete").mockResolvedValue({ kind: "", from: 0, to: 0, items: [] });
+
+    render(
+      <Composer
+        port={port}
+        status={st}
+        running={false}
+        onSubmit={vi.fn(async () => true)}
+        onChanged={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+
+    const box = screen.getByRole("combobox");
+    fireEvent.change(box, { target: { value: "@", selectionStart: 1 } });
+    await act(async () => {});
+    expect(complete).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(box, { target: { value: "@n", selectionStart: 2 } });
+    fireEvent.change(box, { target: { value: "@no", selectionStart: 3 } });
+    fireEvent.change(box, { target: { value: "@non", selectionStart: 4 } });
+    expect(complete).toHaveBeenCalledTimes(1);
+
+    await act(async () => { vi.advanceTimersByTime(60); });
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete).toHaveBeenLastCalledWith("@non", 4, expect.any(AbortSignal));
+  });
+
+  it("re-applies --travel on a newly mounted ChipMirror after chips clear and return", () => {
+    const chip: SkillChip = { at: 0, name: "review", kind: "subagent" };
+    function Harness({ chips }: { chips: SkillChip[] }) {
+      const box = useRef<HTMLTextAreaElement>(null);
+      return (
+        <div>
+          <textarea ref={box} defaultValue="/review " />
+          <ChipMirror box={box} text="/review " chips={chips} />
+        </div>
+      );
+    }
+    const { container, rerender } = render(<Harness chips={[]} />);
+    const ta = container.querySelector("textarea")!;
+    Object.defineProperty(ta, "scrollHeight", { configurable: true, value: 120 });
+    Object.defineProperty(ta, "clientHeight", { configurable: true, value: 80 });
+
+    rerender(<Harness chips={[chip]} />);
+    expect(container.querySelector<HTMLElement>(".chipmirror")?.style.getPropertyValue("--travel")).toBe("40px");
+
+    rerender(<Harness chips={[]} />);
+    expect(container.querySelector(".chipmirror")).toBeNull();
+
+    rerender(<Harness chips={[chip]} />);
+    expect(container.querySelector<HTMLElement>(".chipmirror")?.style.getPropertyValue("--travel")).toBe("40px");
+  });
+
+  it("avoids ResizeObserver churn and skips auto-reflow on forward growth and overflowing backspace", () => {
+    let created = 0;
+    let disconnected = 0;
+    class FakeResizeObserver {
+      constructor() { created++; }
+      observe() {}
+      disconnect() { disconnected++; }
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+
+    let scrollH = 44;
+    let clientH = 44;
+    const heights: string[] = [];
+
+    function Harness({ text }: { text: string }) {
+      const box = useRef<HTMLTextAreaElement>(null);
+      useFitHeight(box, text);
+      return <textarea ref={box} value={text} readOnly />;
+    }
+
+    const { container, rerender } = render(<Harness text="a" />);
+    const ta = container.querySelector("textarea")!;
+    Object.defineProperty(ta, "scrollHeight", { configurable: true, get: () => scrollH });
+    Object.defineProperty(ta, "clientHeight", { configurable: true, get: () => clientH });
+    const origDesc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, "height");
+    Object.defineProperty(ta.style, "height", {
+      configurable: true,
+      get: () => origDesc?.get?.call(ta.style) ?? "",
+      set: (v: string) => {
+        heights.push(v);
+        origDesc?.set?.call(ta.style, v);
+      },
+    });
+
+    // Forward typing: grows without height="auto" reset or ResizeObserver churn.
+    scrollH = 66;
+    rerender(<Harness text="ab" />);
+    scrollH = 88;
+    rerender(<Harness text="abc" />);
+    expect(heights).not.toContain("auto");
+    expect(created).toBe(1);
+    expect(disconnected).toBe(0);
+
+    // Backspace while overflowing CSS max-height: skips height="auto".
+    heights.length = 0;
+    scrollH = 300;
+    clientH = 200;
+    rerender(<Harness text="ab" />);
+    expect(heights).not.toContain("auto");
+
+    // Backspace once below max-height: resets height="auto" to shrink cleanly.
+    scrollH = 66;
+    clientH = 200;
+    rerender(<Harness text="a" />);
+    expect(heights).toContain("auto");
+    expect(created).toBe(1);
+    expect(disconnected).toBe(0);
+    vi.unstubAllGlobals();
   });
 });

@@ -82,12 +82,18 @@ export function ChipMirror({ box, text, chips }: { box: RefObject<HTMLTextAreaEl
   }, [box, syncTravel]);
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el || chips.length === 0) return;
+    if (!el || chips.length === 0) {
+      lastTravel.current = "";
+      return;
+    }
     sync();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return () => { lastTravel.current = ""; };
     const ro = new ResizeObserver(sync);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      lastTravel.current = "";
+      ro.disconnect();
+    };
   }, [sync, box, chips.length]);
   useLayoutEffect(() => {
     if (chips.length === 0) return;
