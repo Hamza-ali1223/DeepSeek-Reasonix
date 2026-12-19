@@ -19,7 +19,8 @@ type sessionRuntime struct {
 	conversation *sessionstore.Session
 	output       outputBudgetState
 	// win is the context window's own state; only context-window files touch it.
-	win windowState
+	win       windowState
+	bodyChain bodyChainCache
 
 	// cacheHit/cacheMiss are the session aggregate, which compaction must not
 	// reset — the hit-rate would crater every time the visible prefix is folded.
@@ -71,6 +72,7 @@ func (r *sessionRuntime) reset(s *sessionstore.Session) {
 	r.output.reset()
 	r.mode.reset()
 	r.win.reset()
+	r.bodyChain.reset()
 }
 
 // session returns the bound conversation under the lock that guards the

@@ -20,6 +20,7 @@ var sessionReset = map[string]bool{
 	"cacheMiss":    true,
 	"mode":         true,
 	"win":          true, // windowState.reset, held to its own lists below
+	"bodyChain":    true,
 }
 
 // sessionCarryOver names the fields reset deliberately leaves alone, each with

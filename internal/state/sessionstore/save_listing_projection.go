@@ -14,12 +14,12 @@ func (s *Session) markPersistedWithListing(path string, digest [sha256.Size]byte
 func (s *Session) markPersistedWithListingAndState(path string, digest [sha256.Size]byte, version uint64, revision int64, rewriteVersion int, msgs []provider.Message, hashState []byte, contentBytes int64) {
 	s.markPersisted(path, digest, version, revision, rewriteVersion)
 	persistSessionListingProjection(path, msgs)
-	s.armDiskBaseline(path, digest, len(msgs), version, rewriteVersion, hashState, contentBytes)
+	s.armDiskBaseline(path, digest, msgs, version, rewriteVersion, hashState, contentBytes)
 }
 
-func (s *Session) markPersistedWithBaseline(path string, digest [sha256.Size]byte, version uint64, revision int64, rewriteVersion int, n int, hashState []byte, contentBytes int64) {
+func (s *Session) markPersistedWithBaseline(path string, digest [sha256.Size]byte, version uint64, revision int64, rewriteVersion int, msgs []provider.Message, hashState []byte, contentBytes int64) {
 	s.markPersisted(path, digest, version, revision, rewriteVersion)
-	s.armDiskBaseline(path, digest, n, version, rewriteVersion, hashState, contentBytes)
+	s.armDiskBaseline(path, digest, msgs, version, rewriteVersion, hashState, contentBytes)
 }
 
 func recordSessionContentRevisionWithListing(path string, digest [sha256.Size]byte, baseRevision int64, msgs []provider.Message) (int64, error) {

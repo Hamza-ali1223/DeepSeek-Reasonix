@@ -18,6 +18,18 @@ type fileStampOnDisk struct {
 	here      bool
 }
 
+type blobStamp struct {
+	path  string
+	stamp fileStampOnDisk
+}
+
+func statFileOnDisk(name string) fileStampOnDisk {
+	if info, err := os.Stat(name); err == nil {
+		return fileStampOnDisk{size: info.Size(), mod: info.ModTime().UnixNano(), here: true}
+	}
+	return fileStampOnDisk{}
+}
+
 // baselineStamp prints the five paths a save is judged against: the
 // checkpoint, the event log, the ledger sidecar, the damage marker, and the
 // externalized image blobs directory.
@@ -26,11 +38,43 @@ type baselineStamp [5]fileStampOnDisk
 func stampBaseline(path string) baselineStamp {
 	var out baselineStamp
 	for i, name := range []string{path, store.SessionEventLog(path), store.SessionMeta(path), store.SessionEventLogDamaged(path), store.SessionBlobsDir(path)} {
-		if info, err := os.Stat(name); err == nil {
-			out[i] = fileStampOnDisk{size: info.Size(), mod: info.ModTime().UnixNano(), here: true}
+		out[i] = statFileOnDisk(name)
+	}
+	return out
+}
+
+func collectImageBlobStamps(path string, msgs []provider.Message) []blobStamp {
+	blobsDir := store.SessionBlobsDir(path)
+	var seen map[string]struct{}
+	var out []blobStamp
+	for _, m := range msgs {
+		for _, url := range m.Images {
+			if !isDataURL(url) {
+				continue
+			}
+			key := sessionImageKey(url)
+			if seen == nil {
+				seen = make(map[string]struct{})
+			}
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+			if bp, ok := sessionImageBlobPath(blobsDir, key); ok {
+				out = append(out, blobStamp{path: bp, stamp: statFileOnDisk(bp)})
+			}
 		}
 	}
 	return out
+}
+
+func blobStampsMatch(blobs []blobStamp) bool {
+	for _, b := range blobs {
+		if statFileOnDisk(b.path) != b.stamp {
+			return false
+		}
+	}
+	return true
 }
 
 // persistedDisk is what this runtime knows about disk right after its own
@@ -38,6 +82,7 @@ func stampBaseline(path string) baselineStamp {
 // serialized SHA-256 prefix state for O(delta) append hashing.
 type persistedDisk struct {
 	stamp          baselineStamp
+	blobs          []blobStamp
 	n              int
 	version        uint64
 	rewriteVersion int
@@ -49,8 +94,9 @@ type persistedDisk struct {
 // armDiskBaseline records the print of the files this save just wrote. It runs
 // under the save locks, so no cooperating writer can land between the write and
 // the print.
-func (s *Session) armDiskBaseline(path string, digest [sha256.Size]byte, n int, version uint64, rewriteVersion int, hashState []byte, contentBytes int64) {
+func (s *Session) armDiskBaseline(path string, digest [sha256.Size]byte, msgs []provider.Message, version uint64, rewriteVersion int, hashState []byte, contentBytes int64) {
 	stamp := stampBaseline(path)
+	blobs := collectImageBlobStamps(path, msgs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.persisted.ok || !s.persisted.saveVerified || s.persisted.path != canonicalSessionSavePath(path) || s.persisted.digest != digest {
@@ -62,7 +108,8 @@ func (s *Session) armDiskBaseline(path string, digest [sha256.Size]byte, n int, 
 	}
 	s.persisted.disk = persistedDisk{
 		stamp:          stamp,
-		n:              n,
+		blobs:          blobs,
+		n:              len(msgs),
 		version:        version,
 		rewriteVersion: rewriteVersion,
 		hashState:      copiedState,
@@ -92,7 +139,7 @@ func (s *Session) fastSnapshotDecision(path string, next []provider.Message, pre
 		return snapshotWriteDecision{}, false
 	}
 	n := st.disk.n
-	if n > len(next) || prefix != st.digest || stampBaseline(path) != st.disk.stamp {
+	if n > len(next) || prefix != st.digest || stampBaseline(path) != st.disk.stamp || !blobStampsMatch(st.disk.blobs) {
 		return snapshotWriteDecision{}, false
 	}
 	for i, m := range next {
