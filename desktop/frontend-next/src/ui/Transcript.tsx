@@ -107,7 +107,7 @@ interface Props {
   brought?: { ids: string[]; bring: (id: string) => void; dismiss: (id: string) => void };
 }
 
-export function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = {}, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, foldUserMessages = false, turnRunning = false, orbital, scope = "" }: Props) {
+export const Transcript = memo(function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = {}, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, foldUserMessages = false, turnRunning = false, orbital, scope = "" }: Props) {
   // A block the selection touches must not leave the DOM. Unmounting the node a
   // selection is anchored to makes the browser remap that selection onto
   // whatever is still mounted — which reads as "I selected up there and the
@@ -138,17 +138,18 @@ export function Transcript({ items: every, port, historyPaging, entering, onEnte
   // Scroll events before this moment are the browser's, not the reader's.
   const quiet = useRef(0);
   const landing = useRef(0);
+  const followRaf = useRef(0);
 
   // Following must settle inside the layout pass. scrollIntoView also moves
   // ancestor scrollers, so this owner writes only its own viewport.
   const follow = useCallback(() => {
     const root = scroll.current;
     if (!root) return;
+    const target = root.scrollHeight - root.clientHeight;
+    if (target <= 0 || Math.abs(root.scrollTop - target) <= 1) return;
     self.current = true;
     root.scrollTop = root.scrollHeight;
-    requestAnimationFrame(() => {
-      self.current = false;
-    });
+    if (!followRaf.current) followRaf.current = requestAnimationFrame(() => { followRaf.current = 0; self.current = false; });
   }, [scroll]);
 
   useFindPaint(flow, hidden, query ?? "", find?.id ?? null, find?.nth ?? 0, find?.mode);
@@ -412,7 +413,7 @@ export function Transcript({ items: every, port, historyPaging, entering, onEnte
       if (at.current) follow();
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { if (followRaf.current) { cancelAnimationFrame(followRaf.current); followRaf.current = 0; } ro.disconnect(); };
   }, [follow]);
 
   let tail = items.length - 1;
@@ -471,13 +472,14 @@ export function Transcript({ items: every, port, historyPaging, entering, onEnte
     const next = repeatedSpeakers(items);
     if (!sameMembers(kept.current, next)) kept.current = next;
     return kept.current;
-  }, [items]);
+  }, [revision, items.length]);
 
   const bring = brought?.bring;
   const onBring = useMemo(() => (bring ? (id: string) => { bring(id); resume(); } : undefined), [bring, resume]);
   const rowProps = { onBring, owed, echoes, port, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, takeovers, onExtSubmit, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, reply, onResend, onWithdraw, foldUserMessages };
 
-  const marks = railMarks(blocks, (id) => checkpoints.get(id)?.files ?? 0);
+  const marks = useMemo(() => railMarks(blocks, (id) => checkpoints.get(id)?.files ?? 0), [blocks, checkpoints]);
+  const pendingSteers = useMemo(() => every.filter((it) => it.t === "user" && it.pending && it.queued === "steer"), [revision, every.length]);
 
   return (
     <div
@@ -513,7 +515,7 @@ export function Transcript({ items: every, port, historyPaging, entering, onEnte
           />
         ))}
         {live && <Row it={live} {...rowProps} cp={checkpoints.get(live.id)} orbState={orbital && orbital.state !== "idle" ? orbital.state : "thinking"} />}
-        {every.filter((it) => it.t === "user" && it.pending && it.queued === "steer").map((it) => <Row key={it.id} it={it} {...rowProps} />)}
+        {pendingSteers.map((it) => <Row key={it.id} it={it} {...rowProps} />)}
         {brought && <BroughtResults items={items} ids={brought.ids} onDismiss={brought.dismiss} takeovers={takeovers} onExtInvoke={onExtInvoke} onPrepareFileRevert={onPrepareFileRevert} onCommitFileRevert={onCommitFileRevert} />}
         {waiting.ttftSince && <Await since={waiting.ttftSince} retry={waiting.retry} />}
         <div ref={end} className="flow-end" aria-hidden="true" />
@@ -521,7 +523,7 @@ export function Transcript({ items: every, port, historyPaging, entering, onEnte
       <ScrollJump scroll={scroll} flow={flow} active={!hidden} onJump={jumpToward} />
     </div>
   );
-}
+});
 
 // Off-screen cards leave the DOM entirely, holding their place with the height
 // they last measured. content-visibility already spared them layout and paint;
@@ -553,11 +555,12 @@ const Block = memo(function Block({
 
   useEffect(() => (box.current ? watch(box.current, setNear) : undefined), [watch]);
 
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   // Measured while mounted so the placeholder that replaces it is exactly as
   // tall — otherwise unmounting above the viewport would jerk the scroll.
   useLayoutEffect(() => {
     if (near && box.current) tall.current = box.current.offsetHeight;
-  });
+  }, [near, items, foldWork, rowProps.foldUserMessages, keep, opened, checkpoints]);
 
   // Tool traffic is evidence for the answer, not a stack of equally important
   // messages; transcriptRows folds it and keeps each sentence above its own.
@@ -565,9 +568,6 @@ const Block = memo(function Block({
   const newAnswerAt = useNewAnswerAnchor();
   const deliveries = useMemo(() => deliveriesByReply(items), [items]);
   const delivery = (id: string) => deliveries.has(id) ? <DeliveryCard files={deliveries.get(id)!} reply={rowProps.reply} /> : null;
-  // Which runs of work are open, held here so re-hosting one under its sentence
-  // does not close it.
-  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const drawRows = (list: Shown[]): ReactNode[] => list.map((row) => {
     if ("fold" in row) {
       const key = `fold:${row.id}`;

@@ -93,6 +93,16 @@ export type { PaneReport };
 // A shared constant, not `?? []`: a fresh empty array every render reads as a
 // changed prop to the rail below it.
 const NO_JOBS: JobEntry[] = [];
+
+// Structural JSON-value equality so /status polling avoids serialising two full snapshots every 250ms.
+function sameJson(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameJson(v, b[i]));
+  const ao = a as Record<string, unknown>, bo = b as Record<string, unknown>;
+  const ak = Object.keys(ao).filter((k) => ao[k] !== undefined), bk = Object.keys(bo).filter((k) => bo[k] !== undefined);
+  return ak.length === bk.length && ak.every((k) => Object.prototype.hasOwnProperty.call(bo, k) && sameJson(ao[k], bo[k]));
+}
 const NO_COST: CurrencyAmount[] = [];
 
 type SessionRead = { kind: "pending" } | { kind: "settled"; status: SessionStatus | null };
@@ -161,7 +171,8 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
   const openRunRef = agentRuns.openRef;
   const openJob = agentRuns.openJob;
   const conversationFiles = useConversationFiles(port, status?.workspaceRoot ?? rt.root, !!rt.host, visible && tab === "flow", revealBrowser, notify);
-  const compact = useCompactNow(port, running || s.items.some((item) => item.t === "compaction" && !item.done), notify);
+  const compacting = useMemo(() => s.items.some((item) => item.t === "compaction" && !item.done), [s.revision]);
+  const compact = useCompactNow(port, running || compacting, notify);
   // Elapsed is a clock reading and belongs on the tick. Throughput is not: it
   // follows the deltas themselves, and expires rather than being re-derived.
   const tps = useRate(s.outWindow, running);
@@ -206,7 +217,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
     // payload that cannot say leaves the wire's own running standing.
     if (next.running === false) pacer.flush();
     if (next.running !== undefined) dispatch({ kind: "__running", running: next.running });
-    setSessionRead((prev) => (prev.kind === "settled" && prev.status && JSON.stringify(prev.status) === JSON.stringify(next)
+    setSessionRead((prev) => (prev.kind === "settled" && prev.status && sameJson(prev.status, next)
       ? prev : { kind: "settled", status: next }));
   }, [pacer]);
 
@@ -394,7 +405,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
   useEffect(() => { void loadReceiptPref(port, !rt.host); }, [port, rt.host]);
   const foldWork = useFoldsTurnWork(port);
   const receiptPref = receiptPrefOf(port);
-  const brought = useBroughtResults(s.items);
+  const brought = useBroughtResults(s.items, s.revision);
   const refreshTree = useCallback((git?: WorkspaceGit) => {
     void port.changes().then(setTree).catch(() => setTree(null));
     if (git) setGit(git);
@@ -411,7 +422,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
   // A fold replaces the history wholesale after its own usage has already been
   // counted, so round trips alone would leave the gauge showing the window from
   // before the compaction — the one moment it moves most.
-  const folds = s.items.reduce((n, i) => n + (i.t === "compaction" && i.done ? 1 : 0), 0);
+  const folds = useMemo(() => s.items.reduce((n, i) => n + (i.t === "compaction" && i.done ? 1 : 0), 0), [s.revision]);
   const roundTrips = s.metrics.hit + s.metrics.miss;
   useEffect(() => {
     if (!ready && !roundTrips && !folds) return;
@@ -437,7 +448,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
   // until the turn reads it, so the strip leaves it out.
   const steerShown = useMemo(
     () => new Set(s.items.flatMap((i) => (i.t === "user" && i.pending && i.queued === "steer" && i.itemId ? [i.itemId] : []))),
-    [s.items],
+    [s.revision],
   );
   const { queue, restored, onRestoreText, onQueueRetry, onQueuePause, onQueueToSteer, onQueueSendNow, onQueueCancel } = useQueueActions({
     port,
@@ -458,7 +469,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
     onRevise: () => setAskFocus((n) => n + 1),
   });
 
-  const find = useFind(s.items, findPulse, active, useCallback(() => showView("flow"), [showView]), findTogglePulse, receiptPref);
+  const find = useFind(s.items, findPulse, active, useCallback(() => showView("flow"), [showView]), findTogglePulse, receiptPref, running);
   useHistorySearch(historyPaging, find.open, find.query);
 
   const onRunDetail = useCallback(() => showView("analysis"), [showView]);
@@ -485,14 +496,16 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
   // Chinese literals that the reducer had written — a translation key deciding
   // whether the run reads as moving.
   const blocked = hasPendingDecision(status);
-  const planGate = useMemo(() => latestPlanGate(s.items), [s.items]);
+  const planGate = useMemo(() => latestPlanGate(s.items), [s.revision]);
   const [planSeen, setPlanSeen] = useState(false);
   const [landAt, setLandAt] = useState<{ item: string; n: number } | { call: string; n: number } | null>(null);
+  const itemsRef = useRef(s.items);
+  itemsRef.current = s.items;
   const jumpToTurn = useCallback((turn: number) => {
     let userId: string | undefined;
     let sayId: string | undefined;
     let inTurn = false;
-    for (const item of s.items) {
+    for (const item of itemsRef.current) {
       if (item.t === "user" && !item.pending && !item.steer) {
         inTurn = paired.get(item.id)?.turn === turn;
         if (inTurn) userId = item.id;
@@ -502,7 +515,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
     }
     const target = sayId ?? userId;
     if (target) setLandAt((was) => ({ item: target, n: (was?.n ?? 0) + 1 }));
-  }, [s.items, paired]);
+  }, [paired]);
   const orbital = useOrbitalLive(s.items, running, blocked);
   const paneKeysActive = visible && tab === "flow" && !covered;
   const flowBar = useFlowSelectionBar(flow, paneKeysActive);
@@ -547,6 +560,13 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
     });
   }, [rt.id, onReport, status, workspace, title, queue, run, running, blocked, trustWaiting, cost, contextPercent, ctx, mcp, walletDisplay, s.interactions, docked, tab, traj.rows.length, surfaces]);
 
+  const onEntered = useCallback((ids: string[]) => dispatch({ kind: "__entered", ids } as never), []);
+  const onSuggest = useCallback((text: string) => setInserted((was) => ({ n: was.n + 1, text })), []);
+  const onSide = useCallback(() => setSideAsk((on) => !on), []);
+  const closeSide = useCallback(() => setSideAsk(false), []);
+  const queueStrip = useMemo(() => <Queue queue={queue} running={running} shown={steerShown} onSendNow={onQueueSendNow} onToSteer={onQueueToSteer} onCancel={onQueueCancel} onRetry={onQueueRetry} onPause={onQueuePause} />, [queue, running, steerShown, onQueueSendNow, onQueueToSteer, onQueueCancel, onQueueRetry, onQueuePause]);
+  const sidePanel = useMemo(() => (sideAsk ? <SidePanel port={port} onClose={closeSide} onQuote={onSuggest} /> : null), [sideAsk, port, closeSide, onSuggest]);
+
   return (
     <section
       className="pane"
@@ -585,7 +605,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
         onWithdraw={onQueueCancel}
         items={s.items}
         entering={s.entranceOwed}
-        onEntered={(ids) => dispatch({ kind: "__entered", ids } as never)}
+        onEntered={onEntered}
         revision={s.revision}
         takeovers={s.takeovers}
         waiting={s.waiting}
@@ -609,7 +629,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
         needsProject={needsProject}
         onOpenProject={onOpenProject}
         onKeepHere={onKeepHere}
-        onSuggest={(text) => setInserted((was) => ({ n: was.n + 1, text }))}
+        onSuggest={onSuggest}
       />
       </ThoughtFolds.Provider></JobsLiveContext.Provider></AgentRunOpener.Provider></PlanLiveContext.Provider>
       </NewAnswerAnchor.Provider>
@@ -709,7 +729,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
         {alert && <div className="cmpalert">{alert}</div>}
         <RootMissingBanner items={s.items} onPick={onOpenProject} />
         {pill && <ChangedFilesPill changes={tree?.changes ?? []} onOpen={openChanges} />}
-        <Composer onJumpToTurn={jumpToTurn} shortcutsActive={paneKeysActive} queueStrip={<Queue queue={queue} running={running} shown={steerShown} onSendNow={onQueueSendNow} onToSteer={onQueueToSteer} onCancel={onQueueCancel} onRetry={onQueueRetry} onPause={onQueuePause} />} queued={waiting(queue).length > 0} worktreeTarget={worktreeTarget} onWorktreePhase={setWorktreePhase} port={port} workspace={workspace} fresh={ready && !historyPaging.hasMore && !historyPaging.busy && !historyPaging.failed && !rt.host && s.items.length === 0} status={status} running={running} plannerApprovedSelection={s.plannerApprovedSelection} quote={quote} restore={restored} inject={inserted} focus={askFocus} onSubmit={submit} onChanged={refreshStatus} onError={notify} onSettings={onSettings} side={sideAsk} onSide={() => setSideAsk((on) => !on)} sidePanel={sideAsk ? <SidePanel port={port} onClose={() => setSideAsk(false)} onQuote={(text) => setInserted((was) => ({ n: was.n + 1, text }))} /> : null} changeCount={changeCount} countElsewhere={pill} git={git} onTreeChanged={refreshTree} pulse={pulse} draftKey={draftKey(rt.host ?? "", rt.root, rt.sessionPath || status?.sessionPath || "")} />
+        <Composer onJumpToTurn={jumpToTurn} shortcutsActive={paneKeysActive} queueStrip={queueStrip} queued={waiting(queue).length > 0} worktreeTarget={worktreeTarget} onWorktreePhase={setWorktreePhase} port={port} workspace={workspace} fresh={ready && !historyPaging.hasMore && !historyPaging.busy && !historyPaging.failed && !rt.host && s.items.length === 0} status={status} running={running} plannerApprovedSelection={s.plannerApprovedSelection} quote={quote} restore={restored} inject={inserted} focus={askFocus} onSubmit={submit} onChanged={refreshStatus} onError={notify} onSettings={onSettings} side={sideAsk} onSide={onSide} sidePanel={sidePanel} changeCount={changeCount} countElsewhere={pill} git={git} onTreeChanged={refreshTree} pulse={pulse} draftKey={draftKey(rt.host ?? "", rt.root, rt.sessionPath || status?.sessionPath || "")} />
         <FlowSelectionBar picked={flowBar.picked} onClear={flowBar.clear} onStageSource={(text, source, kind) => reply.onQuoteSource?.(text, source, kind)} />
         <MeterRail
           tps={tps} trail={trail} running={running} speed={speed} metrics={s.metrics} ctx={ctx} mcp={mcp} compact={compact} cost={cost} turnCost={s.metrics.coverage === "none" ? NO_COST : s.metrics.turn}

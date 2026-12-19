@@ -5,15 +5,15 @@ import type { Item } from "../state/session";
  *  view over calls the transcript already holds, never a fact of the session:
  *  it is not written anywhere, and a call that is no longer in the transcript —
  *  rewound away, or the pane rebuilt — drops out of the list by itself. */
-export function useBroughtResults(items: Item[]) {
+export function useBroughtResults(items: Item[], revision?: number) {
   const [asked, setAsked] = useState<string[]>([]);
   const here = useMemo(() => {
     const ids = new Set<string>();
     for (const it of items) if (it.t === "tool" && it.tool.id) ids.add(it.tool.id);
     return ids;
-  }, [items]);
+  }, [revision !== undefined ? revision : items]);
   const ids = useMemo(() => asked.filter((id) => here.has(id)), [asked, here]);
   const bring = useCallback((id: string) => setAsked((was) => [...was.filter((x) => x !== id), id]), []);
   const dismiss = useCallback((id: string) => setAsked((was) => was.filter((x) => x !== id)), []);
-  return { ids, bring, dismiss };
+  return useMemo(() => ({ ids, bring, dismiss }), [ids, bring, dismiss]);
 }

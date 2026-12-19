@@ -1,4 +1,4 @@
-import { createElement, isValidElement, memo, useEffect, useMemo, useState, type JSX, type ReactNode, type MouseEvent, type KeyboardEvent } from "react";
+import { createElement, isValidElement, memo, useEffect, useMemo, useRef, useState, type JSX, type ReactNode, type MouseEvent, type KeyboardEvent } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { t } from "../i18n";
 import { CodeBlock } from "./CodeBlock";
@@ -118,29 +118,51 @@ function balanceFences(md: string) {
 // there would render two lists where the author wrote one.
 const CONTINUES = /^(\s|[-*+] |\d+[.)] |>)/;
 
+interface CutCursor {
+  text: string;
+  scanned: number;
+  cuts: number[];
+  cand: number;
+  open: boolean;
+}
+
 // Nothing before a safe blank line can change as more text arrives, so each
-// span between two of them is parsed once and then held. Splitting only the
-// tail off was not enough: re-parsing the whole settled head every time a
-// block closed cost 184ms on a long message.
-function cutsOf(md: string): number[] {
-  const cuts: number[] = [];
-  let pos = 0;
-  let cand = -1;
-  let open = false;
-  for (const line of md.split("\n")) {
-    const next = pos + line.length + 1;
+// span between two of them is parsed once and then held. Scanning only the
+// newly completed lines past the last newline keeps streaming O(delta) per frame.
+function advanceCuts(md: string, cur: CutCursor): number[] {
+  if (!md.startsWith(cur.text)) {
+    cur.text = "";
+    cur.scanned = 0;
+    cur.cuts = [];
+    cur.cand = -1;
+    cur.open = false;
+  }
+  let pos = cur.scanned;
+  let nl = md.indexOf("\n", pos);
+  while (nl !== -1) {
+    const line = md.slice(pos, nl);
+    const next = nl + 1;
     const fence = line.startsWith("```");
-    if (!open) {
-      if (line.trim() === "") cand = next;
-      else if (cand >= 0) {
-        if (fence || !CONTINUES.test(line)) cuts.push(cand);
-        cand = -1;
+    if (!cur.open) {
+      if (line.trim() === "") cur.cand = next;
+      else if (cur.cand >= 0) {
+        if (fence || !CONTINUES.test(line)) cur.cuts.push(cur.cand);
+        cur.cand = -1;
       }
     }
-    if (fence) open = !open;
+    if (fence) cur.open = !cur.open;
     pos = next;
+    nl = md.indexOf("\n", pos);
   }
-  return cuts;
+  cur.scanned = pos;
+  cur.text = md.slice(0, pos);
+  if (pos < md.length && !cur.open && cur.cand >= 0) {
+    const tail = md.slice(pos);
+    if (tail.trim() !== "" && (tail.startsWith("```") || !CONTINUES.test(tail))) {
+      return [...cur.cuts, cur.cand];
+    }
+  }
+  return cur.cuts;
 }
 
 // Fences drawn as pictures rather than listed as code, keyed by lowercased info string.
@@ -292,12 +314,13 @@ const Block = memo(function Block({ src, math, emoji, code, tail, live, local, i
  *  address in it is a request the reader never chose to make. */
 export function Markdown({ text, streaming, local, images = true }: { text: string; streaming?: boolean; local?: LocalRefs; images?: boolean }) {
   const shown = useRevealed(text, streaming);
-  const math = usePlugin(MATH.test(text), KATEX);
-  const emoji = usePlugin(EMOJI.test(text), EMOJIS);
-  const code = usePlugin(FENCED.test(text), HLJS);
+  const math = usePlugin(Boolean(KATEX.plugin) || MATH.test(text), KATEX);
+  const emoji = usePlugin(Boolean(EMOJIS.plugin) || EMOJI.test(text), EMOJIS);
+  const code = usePlugin(Boolean(HLJS.plugin) || FENCED.test(text), HLJS);
+  const cutCursor = useRef<CutCursor>({ text: "", scanned: 0, cuts: [], cand: -1, open: false });
   // Only a streamed message is split. Once it settles it parses whole again, so
   // nothing left in the transcript stands as a pile of separate documents.
-  const cuts = streaming ? cutsOf(shown) : [];
+  const cuts = streaming ? advanceCuts(shown, cutCursor.current) : [];
   const parts: string[] = [];
   let at = 0;
   for (const c of cuts) {
