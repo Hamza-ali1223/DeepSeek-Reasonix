@@ -100,4 +100,33 @@ describe("frame-coalesced visible pane", () => {
     p.push(ev("tool_dispatch"));
     expect(seen.map((e) => [e.kind, e.text])).toEqual([["text", "a"], ["text", "bc"], ["text", "d"], ["tool_dispatch", ""]]);
   });
+
+  it("hands off a pending RAF to the background timer when hidden before the frame fires", () => {
+    const rafs = new Map<number, FrameRequestCallback>();
+    let nextId = 1;
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      const id = nextId++;
+      rafs.set(id, cb);
+      return id;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+      rafs.delete(id);
+    });
+    try {
+      const seen: WireEvent[] = [];
+      const p = createPacer((e) => seen.push(e), BACKGROUND_FLUSH_MS, true);
+      p.show(true);
+      p.push(ev("text", "a"));
+      p.push(ev("text", "b"));
+      expect(rafs.size).toBe(1);
+      // Window hides before RAF fires; RAF is cancelled and background timer takes over.
+      p.show(false);
+      expect(rafs.size).toBe(0);
+      expect(seen.map((e) => e.text)).toEqual(["a"]);
+      vi.advanceTimersByTime(BACKGROUND_FLUSH_MS);
+      expect(seen.map((e) => e.text)).toEqual(["a", "b"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
