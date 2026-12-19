@@ -7,10 +7,6 @@ import (
 	"reasonix/internal/contract/provider"
 )
 
-func (s *Session) markPersistedWithListing(path string, digest [sha256.Size]byte, version uint64, revision int64, rewriteVersion int, msgs []provider.Message) {
-	s.markPersistedWithListingAndState(path, digest, version, revision, rewriteVersion, msgs, nil, 0)
-}
-
 func (s *Session) markPersistedWithListingAndState(path string, digest [sha256.Size]byte, version uint64, revision int64, rewriteVersion int, msgs []provider.Message, hashState []byte, contentBytes int64) {
 	s.markPersisted(path, digest, version, revision, rewriteVersion)
 	persistSessionListingProjection(path, msgs)
