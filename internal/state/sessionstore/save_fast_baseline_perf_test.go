@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"reasonix/internal/base/testenv"
 	"reasonix/internal/contract/provider"
 	"reasonix/internal/state/store"
-	"reasonix/internal/base/testenv"
 )
 
 func TestDigestSizeAndPrefixFromBaselineBitIdentical(t *testing.T) {
