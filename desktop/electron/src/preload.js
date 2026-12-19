@@ -102,18 +102,35 @@ try {
 } catch {
   // Storage unavailable: the page runs on its defaults, as it always has.
 }
-let sent = "";
+let lastPrefs = new Map();
+let hasFlushed = false;
+function prefsChanged() {
+  let count = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith(PREFIX)) continue;
+    count++;
+    const val = localStorage.getItem(key) ?? "";
+    if (!hasFlushed || lastPrefs.get(key) !== val) return true;
+  }
+  return !hasFlushed || count !== lastPrefs.size;
+}
 function flush(sync) {
   try {
+    if (!prefsChanged()) return;
     const prefs = ownPrefs();
-    const next = JSON.stringify(prefs);
-    if (next === sent) return;
-    sent = next;
+    lastPrefs = new Map(Object.entries(prefs));
+    hasFlushed = true;
     if (sync) ipcRenderer.sendSync("prefs:save", prefs);
     else ipcRenderer.send("prefs:save", prefs);
   } catch {
     // Nothing to keep this time; the next change tries again.
   }
 }
-setInterval(() => flush(false), 3000);
+setInterval(() => {
+  if (document.visibilityState !== "hidden") flush(false);
+}, 3000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flush(false);
+});
 window.addEventListener("pagehide", () => flush(true));

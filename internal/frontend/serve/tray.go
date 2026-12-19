@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
@@ -107,17 +108,68 @@ func (h *Hub) readTrayPrefs(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, h.TrayPrefs())
 }
 
+type trayConfigSnapshot struct {
+	icon        bool
+	closeToTray bool
+	language    string
+}
+
+type trayConfigCache struct {
+	mu      sync.Mutex
+	path    string
+	exists  bool
+	size    int64
+	modNano int64
+	valid   bool
+	snap    trayConfigSnapshot
+}
+
+func (c *trayConfigCache) get() trayConfigSnapshot {
+	path := config.UserConfigPath()
+	var exists bool
+	var size, modNano int64
+	if info, err := os.Stat(path); err == nil {
+		exists = true
+		size = info.Size()
+		modNano = info.ModTime().UnixNano()
+	}
+	c.mu.Lock()
+	if c.valid && c.path == path && c.exists == exists && c.size == size && c.modNano == modNano {
+		snap := c.snap
+		c.mu.Unlock()
+		return snap
+	}
+	c.mu.Unlock()
+
+	cfg := config.LoadForEdit(path)
+	snap := trayConfigSnapshot{
+		icon:        cfg.DesktopTray() != "off",
+		closeToTray: cfg.DesktopClosesToBackground(),
+		language:    cfg.DesktopLanguage(),
+	}
+	c.mu.Lock()
+	c.path, c.exists, c.size, c.modNano, c.valid, c.snap = path, exists, size, modNano, true, snap
+	c.mu.Unlock()
+	return snap
+}
+
+func (c *trayConfigCache) invalidate() {
+	c.mu.Lock()
+	c.valid = false
+	c.mu.Unlock()
+}
+
 // TrayPrefs reads the durable answer. Exported for a host whose own menu shows
 // the same switches: one reader, whichever surface is asking.
 func (h *Hub) TrayPrefs() TrayPrefs {
 	if h.opts.Tray == nil {
 		return TrayPrefs{}
 	}
-	cfg := config.LoadForEdit(config.UserConfigPath())
+	snap := h.trayCfg.get()
 	return TrayPrefs{
-		Icon:        cfg.DesktopTray() != "off",
+		Icon:        snap.icon,
 		Live:        h.opts.Tray.IconLive(),
-		CloseToTray: cfg.DesktopClosesToBackground(),
+		CloseToTray: snap.closeToTray,
 	}
 }
 
@@ -151,6 +203,7 @@ func (h *Hub) SetTrayPrefs(icon, closeToTray bool) (TrayPrefs, error) {
 	if err := edit.SaveTo(path); err != nil {
 		return TrayPrefs{}, err
 	}
+	h.trayCfg.invalidate()
 	prefs := h.TrayPrefs()
 	// The window acts on it now rather than reading it back on a timer: the
 	// close button has to answer what was just asked for.
@@ -178,7 +231,7 @@ func (h *Hub) writeTrayPrefs(w http.ResponseWriter, r *http.Request) {
 func (h *Hub) readTrayState(w http.ResponseWriter, _ *http.Request) {
 	fold := h.opts.Tray.TrayFold()
 	fold.Jobs = h.runningJobs()
-	say := i18n.CatalogFor(config.LoadForEdit(config.UserConfigPath()).DesktopLanguage())
+	say := i18n.CatalogFor(h.trayCfg.get().language)
 	writeJSON(w, TrayState{
 		Mood:      moodName(fold.Mood()),
 		Panes:     fold.Panes,

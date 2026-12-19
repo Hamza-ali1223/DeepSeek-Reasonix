@@ -85,6 +85,7 @@ type Hub struct {
 	muxes   *eventMuxes
 	// dispatch remembers the panes a task was handed to; see dispatch.go.
 	dispatch dispatchBook
+	trayCfg  trayConfigCache
 }
 
 // approvalStance is the Ask/Auto/YOLO posture the frontend is in, held by the

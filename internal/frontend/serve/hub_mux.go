@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -69,6 +70,7 @@ type muxConn struct {
 // pane's own subscriber queue, where the shedding rules already live.
 type muxPane struct {
 	id          string
+	prefix      []byte
 	slot        chan Frame
 	unsubscribe func()
 	stop        chan struct{}
@@ -115,9 +117,25 @@ func (m *eventMuxes) paneClosed(pane string) {
 	}
 }
 
+func muxPanePrefix(pane string) []byte {
+	quoted, _ := json.Marshal(pane)
+	out := make([]byte, 0, len(`{"pane":`)+len(quoted)+len(`,"frame":`))
+	out = append(out, `{"pane":`...)
+	out = append(out, quoted...)
+	out = append(out, `,"frame":`...)
+	return out
+}
+
+func muxEnvelopeBytes(prefix, frame []byte) []byte {
+	out := make([]byte, 0, len(prefix)+len(frame)+1)
+	out = append(out, prefix...)
+	out = append(out, frame...)
+	out = append(out, '}')
+	return out
+}
+
 func muxEnvelope(pane string, frame string) []byte {
-	data, _ := json.Marshal(muxEnvelopeView{Pane: pane, Frame: json.RawMessage(frame)})
-	return data
+	return muxEnvelopeBytes(muxPanePrefix(pane), []byte(frame))
 }
 
 func (c *muxConn) signal() {
@@ -141,7 +159,7 @@ func (c *muxConn) note(data []byte) {
 func (c *muxConn) attach(srv *Server, pane string, after int64, first bool) bool {
 	c.drop(pane)
 	ch, unsub := srv.subscribeEvents(after, first, true)
-	p := &muxPane{id: pane, slot: make(chan Frame, 1), unsubscribe: unsub, stop: make(chan struct{}), bc: srv.bc}
+	p := &muxPane{id: pane, prefix: muxPanePrefix(pane), slot: make(chan Frame, 1), unsubscribe: unsub, stop: make(chan struct{}), bc: srv.bc}
 	c.mu.Lock()
 	if c.done {
 		c.mu.Unlock()
@@ -208,7 +226,10 @@ func (c *muxConn) next(cursor *int) ([]byte, bool) {
 			*cursor = idx + 1
 			p.sent.Add(1)
 			p.lastSeq.Store(f.Seq)
-			return muxEnvelope(p.id, string(f.Data)), true
+			if len(p.prefix) == 0 {
+				p.prefix = muxPanePrefix(p.id)
+			}
+			return muxEnvelopeBytes(p.prefix, f.Data), true
 		default:
 		}
 	}
@@ -294,29 +315,52 @@ func (h *Hub) muxStream(w http.ResponseWriter, r *http.Request) {
 	if !write(": connected\n\ndata: %s\n\n", opened) {
 		return
 	}
+	var batch bytes.Buffer
+	flushBatch := func() bool {
+		if batch.Len() == 0 {
+			return true
+		}
+		_ = rc.SetWriteDeadline(time.Now().Add(muxWriteTimeout))
+		if _, err := w.Write(batch.Bytes()); err != nil {
+			return false
+		}
+		flusher.Flush()
+		batch.Reset()
+		return true
+	}
 	keepalive := time.NewTicker(sseKeepaliveInterval)
 	defer keepalive.Stop()
 	cursor := 0
 	for {
-		for {
+		for n := 0; ; n++ {
 			data, ok := c.next(&cursor)
 			if !ok {
 				break
 			}
-			if !write("data: %s\n\n", data) {
-				return
+			batch.WriteString("data: ")
+			batch.Write(data)
+			batch.WriteString("\n\n")
+			if n >= 31 || batch.Len() >= 64<<10 {
+				if !flushBatch() {
+					return
+				}
+				n = -1
 			}
+		}
+		if !flushBatch() {
+			return
 		}
 		select {
 		case <-c.wake:
 		case <-keepalive.C:
-			if !write(": ping\n\n") {
-				return
-			}
+			batch.WriteString(": ping\n\n")
 			for _, m := range c.watermarks() {
-				if !write("data: %s\n\n", m) {
-					return
-				}
+				batch.WriteString("data: ")
+				batch.Write(m)
+				batch.WriteString("\n\n")
+			}
+			if !flushBatch() {
+				return
 			}
 		case <-r.Context().Done():
 			return

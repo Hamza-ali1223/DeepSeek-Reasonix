@@ -28,6 +28,7 @@ var peerFrameTag = regexp.MustCompile(`(?i)<(\s*/?\s*` + peerMessageTag + `)`)
 
 const (
 	peerIngestEvery   = 2 * time.Second
+	peerBeatEvery     = 5 * time.Second
 	peerStaleTemp     = 10 * time.Minute
 	peerHeldCap       = 32
 	peerPerSenderCap  = 8
@@ -85,6 +86,7 @@ type peerMail struct {
 	resolving map[string]bool
 	rejected  map[string]bool
 	sent      []time.Time
+	lastBeat  time.Time
 	stop      chan struct{}
 }
 
@@ -172,6 +174,7 @@ func (c *Controller) rebindPeers() {
 	}
 	p.key = key
 	p.held, p.order, p.rejected = map[string]peermail.Message{}, nil, map[string]bool{}
+	p.lastBeat = time.Time{}
 	if key == "" {
 		return
 	}
@@ -179,17 +182,22 @@ func (c *Controller) rebindPeers() {
 }
 
 // publishPeerLiveLocked writes this session's record with a fresh beat; it is
-// called when the session changes and on every ingest tick.
+// called when the session changes.
 func (c *Controller) publishPeerLiveLocked(path string) {
 	p := c.peers
 	dir := p.dir.Load()
 	if dir == nil {
 		return
 	}
+	c.publishPeerLive(dir, p.key, p.instance, path)
+	p.lastBeat = time.Now()
+}
+
+func (c *Controller) publishPeerLive(dir *peermail.Dir, key, instance, path string) {
 	host, _ := os.Hostname()
 	now := time.Now().UTC()
 	err := dir.PublishLive(peermail.Live{
-		SessionID: p.key, Instance: p.instance, SessionPath: path, PID: os.Getpid(), Hostname: host,
+		SessionID: key, Instance: instance, SessionPath: path, PID: os.Getpid(), Hostname: host,
 		Title: peerAttribute(sessionstore.BranchID(path)), Project: peerAttribute(filepath.Base(c.WorkspaceRoot())),
 		StartedAt: now, BeatAt: now, Inbound: "hold",
 	})
@@ -241,11 +249,15 @@ func (c *Controller) peerIngest() {
 		return
 	}
 	p.mu.Lock()
-	key, path := p.key, c.SessionPath()
-	if key != "" {
-		c.publishPeerLiveLocked(path)
+	key, instance, path := p.key, p.instance, c.SessionPath()
+	needBeat := key != "" && (p.lastBeat.IsZero() || time.Since(p.lastBeat) >= peerBeatEvery)
+	if needBeat {
+		p.lastBeat = time.Now()
 	}
 	p.mu.Unlock()
+	if needBeat {
+		c.publishPeerLive(dir, key, instance, path)
+	}
 	if key == "" {
 		return
 	}
