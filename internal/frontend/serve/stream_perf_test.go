@@ -124,7 +124,7 @@ func TestStreamFramesBatchesQueuedFrames(t *testing.T) {
 	ch <- Frame{Seq: 2, Data: []byte(`{"kind":"turn_done"}`)}
 	close(ch)
 
-	rec := &countingFlusher{RespŸnseRecorder: httptest.NewRecorder()}
+	rec := &countingFlusher{ResponseRecorder: httptest.NewRecorder()}
 	req := httptest.NewRequest(http.MethodGet, "/events", nil).WithContext(context.Background())
 	streamFrames(rec, req, NewBroadcaster(), ch)
 
