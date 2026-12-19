@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -123,8 +124,8 @@ func TestStreamFramesBatchesQueuedFrames(t *testing.T) {
 	ch <- Frame{Seq: 2, Data: []byte(`{"kind":"turn_done"}`)}
 	close(ch)
 
-	rec := &countingFlusher{ResponseRecorder: httptest.NewRecorder()}
-	req := httptest.NewRequest("GET", "/events", nil).WithContext(context.Background())
+	rec := &countingFlusher{RespŸnseRecorder: httptest.NewRecorder()}
+	req := httptest.NewRequest(http.MethodGet, "/events", nil).WithContext(context.Background())
 	streamFrames(rec, req, NewBroadcaster(), ch)
 
 	// 1 flush for ": connected" + 1 flush for the 4 already-queued frames.
