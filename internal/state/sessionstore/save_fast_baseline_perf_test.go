@@ -40,21 +40,60 @@ func TestDigestSizeAndPrefixFromBaselineBitIdentical(t *testing.T) {
 		t.Fatalf("mismatch:\ngot  (%x, %d, %x)\nwant (%x, %d, %x)", gotDigest, gotSize, gotPrefix, wantDigest, wantSize, wantPrefix)
 	}
 
-	// Mutating an earlier message via Replace bumps rewriteVersion and must still match full digest.
-	edited := append([]provider.Message(nil), msgs...)
-	edited[0].Content = "edited"
-	s.Replace(edited)
-	msgs2, version2, rewriteVersion2 := s.SnapshotWithVersion()
-	gotDigest2, gotSize2, gotPrefix2, _, err := s.digestSizeAndPrefixFromBaseline(context.Background(), path, msgs2, version2, rewriteVersion2)
-	if err != nil {
-		t.Fatalf("post-rewrite digest: %v", err)
+	// Replace mutating msgs[0] while producing len == st.disk.n + 1 must disarm the fast baseline.
+	sReplace := NewSession("")
+	sReplace.Add(provider.Message{Role: provider.RoleUser, Content: "orig-u"})
+	sReplace.Add(provider.Message{Role: provider.RoleAssistant, Content: "orig-a"})
+	replacePath := filepath.Join(dir, "replace.jsonl")
+	if err := sReplace.Save(replacePath); err != nil {
+		t.Fatalf("save replace baseline: %v", err)
 	}
-	wantDigest2, wantSize2, wantPrefix2, err := digestSizeAndPrefix(context.Background(), msgs2, s.diskPrefixLen(path))
+	baseMsgs := sReplace.Snapshot()
+	baseMsgs[0].Content = "mutated-prefix"
+	baseMsgs = append(baseMsgs, provider.Message{Role: provider.RoleUser, Content: "plus-one"})
+	sReplace.Replace(baseMsgs)
+	rMsgs, rVer, rRew := sReplace.SnapshotWithVersion()
+	rDigest, rSize, rPrefix, _, err := sReplace.digestSizeAndPrefixFromBaseline(context.Background(), replacePath, rMsgs, rVer, rRew)
 	if err != nil {
-		t.Fatalf("full post-rewrite digest: %v", err)
+		t.Fatalf("replace digest: %v", err)
 	}
-	if gotDigest2 != wantDigest2 || gotSize2 != wantSize2 || gotPrefix2 != wantPrefix2 {
-		t.Fatalf("post-rewrite mismatch:\ngot  (%x, %d, %x)\nwant (%x, %d, %x)", gotDigest2, gotSize2, gotPrefix2, wantDigest2, wantSize2, wantPrefix2)
+	wDigest, wSize, wPrefix, err := digestSizeAndPrefix(context.Background(), rMsgs, sReplace.diskPrefixLen(replacePath))
+	if err != nil {
+		t.Fatalf("full replace digest: %v", err)
+	}
+	if rDigest != wDigest || rSize != wSize || rPrefix != wPrefix {
+		t.Fatalf("Replace +1 prefix mutation mismatch:\ngot  (%x, %d, %x)\nwant (%x, %d, %x)", rDigest, rSize, rPrefix, wDigest, wSize, wPrefix)
+	}
+	if _, ok := sReplace.fastSnapshotDecision(replacePath, rMsgs, rPrefix); ok {
+		t.Fatalf("expected fastSnapshotDecision to disarm after Replace")
+	}
+
+	// CloneWithMessages mutating msgs[0] with len == st.disk.n + 1 must also disarm the fast baseline.
+	sCloneBase := NewSession("")
+	sCloneBase.Add(provider.Message{Role: provider.RoleUser, Content: "c-u"})
+	sCloneBase.Add(provider.Message{Role: provider.RoleAssistant, Content: "c-a"})
+	clonePath := filepath.Join(dir, "clone.jsonl")
+	if err := sCloneBase.Save(clonePath); err != nil {
+		t.Fatalf("save clone baseline: %v", err)
+	}
+	cMut := sCloneBase.Snapshot()
+	cMut[0].Content = "clone-mutated"
+	cMut = append(cMut, provider.Message{Role: provider.RoleUser, Content: "plus-one"})
+	cloned := sCloneBase.CloneWithMessages(cMut)
+	cMsgs, cVer, cRew := cloned.SnapshotWithVersion()
+	cDigest, cSize, cPrefix, _, err := cloned.digestSizeAndPrefixFromBaseline(context.Background(), clonePath, cMsgs, cVer, cRew)
+	if err != nil {
+		t.Fatalf("clone digest: %v", err)
+	}
+	cwDigest, cwSize, cwPrefix, err := digestSizeAndPrefix(context.Background(), cMsgs, cloned.diskPrefixLen(clonePath))
+	if err != nil {
+		t.Fatalf("full clone digest: %v", err)
+	}
+	if cDigest != cwDigest || cSize != cwSize || cPrefix != cwPrefix {
+		t.Fatalf("CloneWithMessages +1 prefix mutation mismatch:\ngot  (%x, %d, %x)\nwant (%x, %d, %x)", cDigest, cSize, cPrefix, cwDigest, cwSize, cwPrefix)
+	}
+	if _, ok := cloned.fastSnapshotDecision(clonePath, cMsgs, cPrefix); ok {
+		t.Fatalf("expected fastSnapshotDecision to disarm after CloneWithMessages mutation")
 	}
 }
 
@@ -84,13 +123,17 @@ func TestFastSnapshotDecisionWithEarlierImageAndBlobDirStamp(t *testing.T) {
 		t.Fatalf("expected fast append-only decision after image turn, got ok=%v decision=%+v", ok, decision)
 	}
 
-	// Tampering with the blobs directory must disarm the fast path so loadSnapshotBaseline can heal it.
+	// Truncating an existing blob file in-place (without changing directory mtime) must disarm the fast path.
 	blobsDir := store.SessionBlobsDir(path)
-	if err := os.RemoveAll(blobsDir); err != nil {
-		t.Fatalf("remove blobs dir: %v", err)
+	blobPath, ok := sessionImageBlobPath(blobsDir, sessionImageKey(msgs[0].Images[0]))
+	if !ok {
+		t.Fatalf("expected valid blob path")
+	}
+	if err := os.WriteFile(blobPath, []byte("x"), 0o600); err != nil {
+		t.Fatalf("truncate blob in-place: %v", err)
 	}
 	if _, ok := s.fastSnapshotDecision(path, msgs, prefix); ok {
-		t.Fatalf("expected fast path to disarm after blobs dir removal")
+		t.Fatalf("expected fast path to disarm after in-place blob truncation")
 	}
 }
 

@@ -280,7 +280,6 @@ type Agent struct {
 	// sess is the state one conversation owns; SetSession restarts it. See
 	// sessionstate.go.
 	sess              sessionRuntime
-	bodyChain         bodyChainCache
 	responseLanguage  atomic.Value // string: auto|zh|en
 	progressWatch     atomic.Pointer[ProgressWatch]
 	reasoningLanguage atomic.Value // string: auto|zh|en

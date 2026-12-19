@@ -115,12 +115,51 @@ func (c *bodyChainCache) Compute(msgs []provider.Message) []string {
 		chain[i] = acc
 	}
 	stored := make([]provider.Message, n)
-	copy(stored, msgs[:n])
+	for i := range n {
+		stored[i] = cloneMessageForBodyChain(msgs[i])
+	}
 	c.msgs = stored
 	c.chain = chain
 	out := make([]string, n)
 	copy(out, chain)
 	return out
+}
+
+func (c *bodyChainCache) reset() {
+	c.mu.Lock()
+	c.msgs = nil
+	c.chain = nil
+	c.mu.Unlock()
+}
+
+func cloneMessageForBodyChain(m provider.Message) provider.Message {
+	if len(m.ToolCalls) > 0 {
+		m.ToolCalls = append([]provider.ToolCall(nil), m.ToolCalls...)
+	}
+	if len(m.Images) > 0 {
+		m.Images = append([]string(nil), m.Images...)
+	}
+	if len(m.UnavailableImages) > 0 {
+		m.UnavailableImages = append([]provider.UnavailableImage(nil), m.UnavailableImages...)
+	}
+	if len(m.DecisionReceipts) > 0 {
+		receipts := make([]*provider.DecisionReceipt, len(m.DecisionReceipts))
+		for i, r := range m.DecisionReceipts {
+			if r != nil {
+				cp := *r
+				receipts[i] = &cp
+			}
+		}
+		m.DecisionReceipts = receipts
+	}
+	if len(m.ResponsesItems) > 0 {
+		items := make([]json.RawMessage, len(m.ResponsesItems))
+		for i, item := range m.ResponsesItems {
+			items[i] = append(json.RawMessage(nil), item...)
+		}
+		m.ResponsesItems = items
+	}
+	return m
 }
 
 // BodyChain hashes msgs cumulatively, one entry per message, so two requests

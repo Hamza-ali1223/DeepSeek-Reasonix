@@ -224,6 +224,7 @@ func (s *Session) Replace(msgs []provider.Message) {
 	defer s.mu.Unlock()
 	s.Messages = s.preserveCompositionLocked(msgs)
 	s.historyRead = nil
+	s.persisted.disk = persistedDisk{}
 	s.version++
 }
 
@@ -242,6 +243,7 @@ func (s *Session) Rewrite(msgs []provider.Message, reason string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Messages = s.preserveCompositionLocked(msgs)
+	s.persisted.disk = persistedDisk{}
 	s.rewriteVersion++
 	s.version++
 	if reason != "" {
@@ -259,6 +261,7 @@ func (s *Session) ReplaceLocalMetadata(msgs []provider.Message) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Messages = s.preserveCompositionLocked(msgs)
+	s.persisted.disk = persistedDisk{}
 	s.rewriteVersion++
 	s.version++
 }
@@ -337,15 +340,17 @@ func (s *Session) CloneWithMessages(msgs []provider.Message) *Session {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	version := s.version
+	persisted := s.persisted
 	if !messagesEqualForStorageList(s.Messages, msgs) {
 		version++
+		persisted.disk = persistedDisk{}
 	}
 	return &Session{
 		Messages:                append([]provider.Message(nil), msgs...),
 		version:                 version,
 		rewriteVersion:          s.rewriteVersion,
 		persistedRewriteVersion: s.persistedRewriteVersion,
-		persisted:               s.persisted,
+		persisted:               persisted,
 		normalizedDirty:         s.normalizedDirty,
 		eventLogDamaged:         s.eventLogDamaged,
 		pendingContentReasons:   append([]string(nil), s.pendingContentReasons...),
@@ -366,15 +371,17 @@ func (s *Session) CloneWithMessagesIfCompatible(msgs []provider.Message) (*Sessi
 		return nil, false
 	}
 	version := s.version
+	persisted := s.persisted
 	if !messagesEqualForStorageList(s.Messages, msgs) {
 		version++
+		persisted.disk = persistedDisk{}
 	}
 	return &Session{
 		Messages:                append([]provider.Message(nil), msgs...),
 		version:                 version,
 		rewriteVersion:          s.rewriteVersion,
 		persistedRewriteVersion: s.persistedRewriteVersion,
-		persisted:               s.persisted,
+		persisted:               persisted,
 		normalizedDirty:         s.normalizedDirty,
 		eventLogDamaged:         s.eventLogDamaged,
 		pendingContentReasons:   append([]string(nil), s.pendingContentReasons...),

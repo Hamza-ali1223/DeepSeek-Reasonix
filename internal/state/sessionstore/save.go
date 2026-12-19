@@ -333,7 +333,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 					slog.Warn("session: keeping save after display index write failure", "path", path, "err", err)
 				}
 			}
-			s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, len(msgs), hashState, contentBytes)
+			s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, msgs, hashState, contentBytes)
 			return nil
 		}
 		s.markPersistedWithListingAndState(path, digest, version, decision.revision, rewriteVersion, msgs, hashState, contentBytes)
@@ -390,7 +390,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 				slog.Warn("session: keeping save after display index write failure", "path", path, "err", err)
 			}
 		}
-		s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, len(msgs), hashState, contentBytes)
+		s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, msgs, hashState, contentBytes)
 		return nil
 	}
 	baseRevision = decision.revision
@@ -451,7 +451,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 		// derived sidecar and must never fail a save.
 		slog.Warn("session: keeping save after display index write failure", "path", path, "err", err)
 	}
-	s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, len(msgs), hashState, contentBytes)
+	s.markPersistedWithBaseline(path, digest, version, revision, rewriteVersion, msgs, hashState, contentBytes)
 	return nil
 }
 

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -43,5 +44,36 @@ func TestBodyChainCacheMatchesBodyChain(t *testing.T) {
 	// Empty / derived-only input.
 	if got := cache.Compute([]provider.Message{{Role: provider.RoleUser, Content: "d", Derived: true}}); got != nil {
 		t.Fatalf("expected nil for derived-only, got %v", got)
+	}
+}
+
+func TestBodyChainCacheIsolatesNestedSliceMutations(t *testing.T) {
+	var cache bodyChainCache
+	msgs := []provider.Message{
+		{
+			Role:           provider.RoleAssistant,
+			Content:        "calling",
+			Images:         []string{"img-a"},
+			ToolCalls:      []provider.ToolCall{{ID: "1", Name: "bash", Arguments: `{"cmd":"a"}`}},
+			ResponsesItems: []json.RawMessage{json.RawMessage(`{"id":"r1"}`)},
+		},
+	}
+	first := cache.Compute(msgs)
+	if !reflect.DeepEqual(first, BodyChain(msgs)) {
+		t.Fatalf("initial mismatch")
+	}
+
+	// Mutate nested slices in-place on the caller's message slice.
+	msgs[0].ToolCalls[0].Arguments = `{"cmd":"b"}`
+	msgs[0].Images[0] = "img-b"
+	msgs[0].ResponsesItems[0][8] = '2'
+
+	got := cache.Compute(msgs)
+	want := BodyChain(msgs)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("nested slice mutation poisoned bodyChainCache:\ngot  %v\nwant %v", got, want)
+	}
+	if reflect.DeepEqual(got, first) {
+		t.Fatalf("expected mutated nested slices to produce a new body chain hash")
 	}
 }

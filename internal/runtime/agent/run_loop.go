@@ -351,7 +351,7 @@ func (a *Agent) streamWithSamplingRecovery(ctx context.Context, turn int) stream
 	runAttempt := func(attemptID string, sink event.Sink) streamedTurn {
 		before := provider.RequestAttemptCount(ctx)
 		result := a.streamWithFrozen(ctx, turn, sink, &frozen, attemptID)
-		result.attemptID, result.bodyChain = attemptID, a.bodyChain.Compute(frozen.req.Messages)
+		result.attemptID, result.bodyChain = attemptID, a.sess.bodyChain.Compute(frozen.req.Messages)
 		delta := max(provider.RequestAttemptCount(ctx)-before, 0)
 		// httpRequests=0 means the provider does not use SendWithRetry
 		// (extension/custom), or it failed before issuing an HTTP request.
