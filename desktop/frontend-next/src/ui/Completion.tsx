@@ -199,7 +199,7 @@ export function useCompletion(
       : null;
     const refiningSameTrigger = triggerKey !== null && triggerKey === activeTrigger.current;
     activeTrigger.current = triggerKey;
-    const debounce = compatible || refiningSameTrigger || triggerKey === null
+    const debounce = refiningSameTrigger
       ? window.setTimeout(runAsk, ASK_DEBOUNCE_MS)
       : undefined;
     if (debounce === undefined) runAsk();
@@ -210,7 +210,17 @@ export function useCompletion(
     };
   }, [port, text, caret]);
 
-  const items = completion.items;
+  // While a 50ms refinement debounce is in flight on a slash token, narrow the
+  // displayed list locally so Enter never picks a stale row that no longer matches.
+  const slashPending = completion.kind === "slash" && caret > completion.to && text.startsWith("/", completion.from);
+  const effectiveTo = slashPending ? caret : completion.to;
+  const items = slashPending
+    ? (() => {
+        const prefix = text.slice(completion.from, caret).toLowerCase();
+        const narrowed = completion.items.filter((it) => it.label.toLowerCase().startsWith(prefix) || it.insert.toLowerCase().startsWith(prefix));
+        return narrowed.length > 0 ? narrowed : completion.items;
+      })()
+    : completion.items;
   const open = dismissed !== completion && items.length > 0;
   const at = Math.min(active, items.length - 1);
 
@@ -218,27 +228,34 @@ export function useCompletion(
     (item?: CompletionItem, mode: "confirm" | "descend" = "confirm") => {
       const pick = item ?? items[Math.min(active, items.length - 1)];
       if (!pick) return;
-      if (completion.kind === "session" && pick.kind === "session") {
+      const span = effectiveTo === completion.to ? completion : { ...completion, to: effectiveTo };
+      if (span.kind === "session" && pick.kind === "session") {
         onSession?.({ id: pick.insert.slice("@session:".length), title: pick.label });
         asked.current++;
         setCompletion(EMPTY);
         setLoading(false);
-        return apply(text.slice(0, completion.from) + text.slice(completion.to).replace(/^ /, ""), completion.from);
+        return apply(text.slice(0, span.from) + text.slice(span.to).replace(/^ /, ""), span.from);
       }
-      const placed = chips?.place(text, completion, pick);
-      if (placed) return apply(placed.text, placed.caret);
-      const finishRef = completion.kind === "ref" && !(mode === "descend" && pick.descend);
-      const suffix = text.slice(completion.to);
+      const placed = chips?.place(text, span, pick);
+      if (placed) {
+        asked.current++;
+        activeTrigger.current = null;
+        setCompletion(EMPTY);
+        setLoadingIfChanged(false);
+        return apply(placed.text, placed.caret);
+      }
+      const finishRef = span.kind === "ref" && !(mode === "descend" && pick.descend);
+      const suffix = text.slice(span.to);
       const separator = finishRef && !/^\s/.test(suffix) ? " " : "";
-      const next = text.slice(0, completion.from) + pick.insert + separator + suffix;
-      if (completion.kind === "ref") {
+      const next = text.slice(0, span.from) + pick.insert + separator + suffix;
+      if (span.kind === "ref") {
         asked.current++;
         setCompletion(EMPTY);
         setLoading(false);
       }
-      apply(next, completion.from + pick.insert.length + (finishRef ? 1 : 0));
+      apply(next, span.from + pick.insert.length + (finishRef ? 1 : 0));
     },
-    [items, active, text, completion, apply, chips, onSession],
+    [items, active, text, completion, effectiveTo, apply, chips, onSession, setCompletion, setLoadingIfChanged],
   );
 
   // A line that already says what the highlighted row would make it: Enter
@@ -246,7 +263,7 @@ export function useCompletion(
   const typedChosen = completion.kind === "slash" && completion.typed !== undefined && items[at]?.insert === text;
 
   return {
-    completion,
+    completion: items === completion.items ? completion : { ...completion, to: effectiveTo, items },
     active: at,
     open,
     typedChosen,
