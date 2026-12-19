@@ -62,6 +62,20 @@ func TestReplayLogAndSubscriberCompaction(t *testing.T) {
 	if head != 0 || qlen != 0 {
 		t.Fatalf("expected drained subscriber queue reset, got head=%d len=%d", head, qlen)
 	}
+
+	// Stalled subscriber: fill ch without draining, then evict past queueBudget.
+	stalled := newSubscriber()
+	defer stalled.close()
+	big := bytes.Repeat([]byte("b"), 512<<10)
+	for i := int64(1); i <= 300; i++ {
+		stalled.push(Frame{Seq: i, Data: big}, false)
+	}
+	stalled.mu.Lock()
+	sHead, sCap := stalled.head, cap(stalled.queue)
+	stalled.mu.Unlock()
+	if sHead >= 64 || sCap > 256 {
+		t.Fatalf("stalled subscriber queue leaked backing array: head=%d cap=%d", sHead, sCap)
+	}
 }
 
 func TestWireLogWriteFrameSkipsDeltaAndDoesNotAliasFrameData(t *testing.T) {

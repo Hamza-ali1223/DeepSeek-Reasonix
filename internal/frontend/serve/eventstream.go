@@ -248,6 +248,7 @@ func (s *subscriber) push(f Frame, drop bool) {
 	for s.bytes > queueBudget && len(s.queue)-s.head > 1 {
 		s.evictLocked()
 	}
+	s.compactLocked()
 	s.mu.Unlock()
 	select {
 	case s.wake <- struct{}{}:
@@ -281,6 +282,24 @@ func (s *subscriber) evictLocked() {
 	s.queue = s.queue[:len(s.queue)-1]
 }
 
+func (s *subscriber) compactLocked() {
+	if s.head >= len(s.queue) {
+		if cap(s.queue) > 256 {
+			s.queue = nil
+		} else {
+			s.queue = s.queue[:0]
+		}
+		s.head = 0
+		return
+	}
+	if s.head >= 64 && s.head*2 >= len(s.queue) {
+		n := copy(s.queue, s.queue[s.head:])
+		clear(s.queue[n:])
+		s.queue = s.queue[:n]
+		s.head = 0
+	}
+}
+
 // pump owns ch: the only goroutine that sends on it, and the only one that
 // closes it — so a client disconnecting mid-send cannot race a send on a closed
 // channel.
@@ -301,19 +320,7 @@ func (s *subscriber) pump() {
 		s.queue[s.head] = queuedFrame{}
 		s.head++
 		s.bytes -= len(q.f.Data)
-		if s.head >= len(s.queue) {
-			if cap(s.queue) > 256 {
-				s.queue = nil
-			} else {
-				s.queue = s.queue[:0]
-			}
-			s.head = 0
-		} else if s.head >= 64 && s.head*2 >= len(s.queue) {
-			n := copy(s.queue, s.queue[s.head:])
-			clear(s.queue[n:])
-			s.queue = s.queue[:n]
-			s.head = 0
-		}
+		s.compactLocked()
 		s.mu.Unlock()
 		select {
 		case s.ch <- q.f:
