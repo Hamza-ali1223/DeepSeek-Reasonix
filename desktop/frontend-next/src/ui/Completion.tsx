@@ -5,6 +5,7 @@ import type { AgentPort, Completion, CompletionItem } from "../port/port";
 import { chipKind } from "./skillchips";
 
 const EMPTY: Completion = { kind: "", from: 0, to: 0, items: [] };
+const ASK_DEBOUNCE_MS = 50;
 
 // What the right-hand column says a row is. A file and a command look nothing
 // alike in what they do, and the menu is the only place that difference shows.
@@ -127,9 +128,18 @@ export function useCompletion(
   // An answer and its default highlight publish together; a deferred reset can
   // overwrite navigation after the rows are already visible.
   const setCompletion = useCallback((completion: Completion) => {
-    setMenu({ completion, active: 0, kb: true });
+    setMenu((prev) =>
+      prev.completion === completion && prev.active === 0 && prev.kb
+        ? prev
+        : { completion, active: 0, kb: true },
+    );
   }, []);
   const [loading, setLoading] = useState(false);
+  const currentLoading = useRef(loading);
+  currentLoading.current = loading;
+  const setLoadingIfChanged = useCallback((next: boolean) => {
+    if (currentLoading.current !== next) setLoading(next);
+  }, []);
   const currentCompletion = useRef(completion);
   currentCompletion.current = completion;
   // The answer that was dismissed, not a flag: a reset run as an effect lands
@@ -145,8 +155,8 @@ export function useCompletion(
     const mid = onChip ? null : midSlash(text, caret);
     const line = onChip ? null : lineSlash(text, caret);
     if (onChip || (!mid && !line && !mightComplete(text))) {
-      setCompletion(EMPTY);
-      setLoading(false);
+      if (currentCompletion.current !== EMPTY) setCompletion(EMPTY);
+      setLoadingIfChanged(false);
       return;
     }
     const previous = currentCompletion.current;
@@ -160,22 +170,31 @@ export function useCompletion(
       ? window.setTimeout(() => { if (id === asked.current) setLoading(true); }, 180)
       : undefined;
     const asking = new AbortController();
-    ask(port, text, caret, mid, line, asking.signal)
-      .then((r) => {
-        if (id === asked.current) {
-          window.clearTimeout(timer);
-          setCompletion(r.items?.length ? r : EMPTY);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (id === asked.current) {
-          window.clearTimeout(timer);
-          setCompletion(EMPTY);
-          setLoading(false);
-        }
-      });
+    const runAsk = () => {
+      if (id !== asked.current) return;
+      ask(port, text, caret, mid, line, asking.signal)
+        .then((r) => {
+          if (id === asked.current) {
+            window.clearTimeout(timer);
+            setCompletion(r.items?.length ? r : EMPTY);
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (id === asked.current) {
+            window.clearTimeout(timer);
+            setCompletion(EMPTY);
+            setLoading(false);
+          }
+        });
+    };
+    const inTriggerToken = /(^|\s)[/@#]\S*$/.test(text.slice(0, caret));
+    const debounce = compatible || !inTriggerToken
+      ? window.setTimeout(runAsk, ASK_DEBOUNCE_MS)
+      : undefined;
+    if (debounce === undefined) runAsk();
     return () => {
+      window.clearTimeout(debounce);
       window.clearTimeout(timer);
       asking.abort();
     };

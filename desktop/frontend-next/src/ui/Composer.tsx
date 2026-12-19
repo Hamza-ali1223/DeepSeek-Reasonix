@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { useFolded } from "./usefold";
 import { StopButton } from "./StopButton";
@@ -7,19 +7,14 @@ import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
 import { keepPasteAsFile, type PasteChip } from "./pastekeep";
 import type { AgentPort, ChipCall, SessionStatus, WorkMode, WorkspaceGit, WorkspaceInfo } from "../port/port";
-import { Picker } from "./Menu";
 import { ComposerWorkModePicker } from "./ComposerWorkModePicker";
 import { BranchChip } from "./BranchChip";
 import { WorktreeChip } from "./WorktreeChip";
 import { useWorktreeSetup, WorktreeSetupFailure } from "./useWorktreeSetup";
 import { WorktreeSetupPage } from "./WorktreeSetupPage";
 import { Policy } from "./Policy";
-import { chosenGroups, groupHeadings, modelLabel, modelMenu, modelTooltip, narrowToGroups } from "./modelmenu";
-import { ModelGroupChips } from "./ModelGroupChips";
+import { ComposerModelPicker } from "./ComposerModelPicker";
 import { useModelHealth } from "./modelhealth";
-import { effortMenu, effortReading, effortShort, effortsFor, forcesThinkingFor, routeEffortPick } from "./effort";
-import { EffortColumn } from "./EffortColumn";
-import { hasVendorMark, VendorMark } from "./vendormarks";
 import { CompletionMenu, useCompletion } from "./Completion";
 import { ChipMirror, useSkillChips } from "./ChipMirror";
 import { useIme } from "./ime";
@@ -36,7 +31,7 @@ import type { Quote } from "./cards/SayCard";
 import { StudioIcon } from "./StudioIcon";
 import { usePromptRefine } from "./PromptRefine";
 import { useProviderOrder } from "../state/providerorder";
-import { useModelFilter, writeModelFilter } from "../state/modelfilter";
+import { useModelFilter } from "../state/modelfilter";
 import { useDraft } from "./useDraft";
 import type { Submitted } from "./usesubmit";
 import { touchKeyboard } from "./touchKeyboard";
@@ -93,7 +88,7 @@ interface Props {
   shortcutsActive?: boolean;
 }
 
-export function Composer({ port, status, running, queued = false, quote, restore, inject, focus, onSubmit, onChanged, onError, onSettings = () => {}, side = false, onSide, sidePanel, queueStrip, changeCount = 0, countElsewhere = false, git = null, workspace = null, onTreeChanged, pulse = 0, draftKey = "", plannerApprovedSelection, fresh = false, worktreeTarget, onWorktreePhase, onJumpToTurn, shortcutsActive = false }: Props) {
+export const Composer = memo(function Composer({ port, status, running, queued = false, quote, restore, inject, focus, onSubmit, onChanged, onError, onSettings = () => {}, side = false, onSide, sidePanel, queueStrip, changeCount = 0, countElsewhere = false, git = null, workspace = null, onTreeChanged, pulse = 0, draftKey = "", plannerApprovedSelection, fresh = false, worktreeTarget, onWorktreePhase, onJumpToTurn, shortcutsActive = false }: Props) {
   const touch = touchKeyboard();
   const providerOrder = useProviderOrder();
   const modelGroups = useModelFilter();
@@ -150,9 +145,7 @@ export function Composer({ port, status, running, queued = false, quote, restore
   const stoppingRef = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const modelHealth = useModelHealth(port, pulse);
-  const { models, loadModels } = modelHealth;
-  const menuItems = modelMenu(models, providerOrder, status?.modelRef, modelHealth.readings);
-  const chosenModelGroups = chosenGroups(menuItems, modelGroups);
+  const { models, loadModels, check: checkModelHealth, readings: modelReadings } = modelHealth;
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const box = useRef<HTMLTextAreaElement>(null);
   const hadSetup = useRef(false);
@@ -437,19 +430,11 @@ export function Composer({ port, status, running, queued = false, quote, restore
     onReceive: receive,
   });
 
-  const efforts = effortsFor(models, status?.modelRef);
-  const currentMark = models.find((m) => m.ref === status?.modelRef)?.mark;
-  // Whether this model says anything about reasoning levels at all. The session
-  // may still carry one from a model that did, and printing that would be the
-  // composer answering for an endpoint that never spoke.
-  const declared = efforts.length > 0;
-  const forcedThinking = forcesThinkingFor(models, status?.modelRef);
-  const modelLb = modelLabel(models, status);
   // A model switch rebuilds the runtime kernel-side; other controls here may
   // land at once. Each click needs its own pending state: greying the whole
   // shelf says nothing can change while only one control waits on the kernel.
   const busyRef = useRef(new Set<string>());
-  const change = (key: string, call: () => Promise<void>) => {
+  const change = useCallback((key: string, call: () => Promise<void>) => {
     if (busyRef.current.has(key)) return;
     busyRef.current.add(key);
     setBusy((b) => ({ ...b, [key]: true }));
@@ -457,7 +442,11 @@ export function Composer({ port, status, running, queued = false, quote, restore
       busyRef.current.delete(key);
       setBusy((b) => ({ ...b, [key]: false }));
     });
-  };
+  }, [onChanged, onError]);
+  const handleModelOpen = useCallback(() => { void checkModelHealth(loadModels()); }, [checkModelHealth, loadModels]);
+  const handleSelectModel = useCallback((ref: string) => change("model", () => port.setModel(ref)), [change, port]);
+  const handleSelectEffort = useCallback((level: string) => change("effort", () => port.setEffort(level)), [change, port]);
+  const handleSelectMode = useCallback((mode: Parameters<AgentPort["setModelMode"]>[0]) => change("mode", () => port.setModelMode(mode)), [change, port]);
 
   const adding = shots.some((c) => c.k === "attachment" && c.state === "adding");
   const failed = shots.some((c) => c.k === "attachment" && c.state === "failed");
@@ -709,44 +698,19 @@ export function Composer({ port, status, running, queued = false, quote, restore
           </span>
         )}
         <Policy port={port} status={status} onChanged={onChanged} onBoundary={() => onSettings("tools:sandbox")} />
-        <div className="studio-model-group">
-          <Picker
-            wrapClassName="studio-model-control"
-            className="mode model-picker"
-            data-action="model.select"
-            sheet
-            place="bottom"
-            align="end"
-            title={modelTooltip(models, status?.modelRef, modelLb, status && declared ? effortReading(status.effort, status.modes) : undefined)}
-            current={status?.modelRef}
-            items={narrowToGroups(menuItems, chosenModelGroups)}
-            head={<ModelGroupChips headings={groupHeadings(menuItems)} chosen={chosenModelGroups} onChange={writeModelFilter} />}
-            menuClassName="studio-model-menu composer-menu"
-            searchAlways
-            searchPlaceholder={t("composer.search_models_or_providers")}
-            menuTitle={<><b>{t("composer.choose_model")}</b><small>{t("composer.for_future_tasks")}</small></>}
-            onOpen={() => { void modelHealth.check(loadModels()); }}
-            pending={busy["model"] || busy["effort"] || busy["mode"]}
-            asideClassName="studio-effort-menu"
-            stayOpen={(ref) => ref !== "__manage-models"}
-            onPick={(ref) => ref === "__manage-models" ? onSettings("providers") : change("model", () => port.setModel(ref))}
-            aside={status ? (close) => (
-              <EffortColumn
-                items={effortMenu(efforts, modelLb, "__effort-declare", status.modes, forcedThinking)}
-                current={declared ? status.effort || "auto" : ""}
-                onPick={(value) => {
-                  close();
-                  routeEffortPick(value, status.modes, {
-                    declare: () => onSettings("providers:effort-declare"),
-                    effort: (level) => change("effort", () => port.setEffort(level)),
-                    mode: (mode) => change("mode", () => port.setModelMode(mode)),
-                  });
-                }}
-              />
-            ) : undefined}
-            label={<>{hasVendorMark(currentMark) && <VendorMark slug={currentMark} size={14} />}<span className="nm">{modelLb}</span>{status && <><i className="studio-model-sep" aria-hidden="true" /><span className="studio-effort-reading"><StudioIcon name="brain" />{declared ? effortShort(status.effort, status.modes) : t("common.not_declared")}</span></>}<StudioIcon name="down" /></>}
-          />
-        </div>
+        <ComposerModelPicker
+          models={models}
+          readings={modelReadings}
+          providerOrder={providerOrder}
+          modelGroups={modelGroups}
+          status={status}
+          pending={Boolean(busy["model"] || busy["effort"] || busy["mode"])}
+          onOpen={handleModelOpen}
+          onSelectModel={handleSelectModel}
+          onSelectEffort={handleSelectEffort}
+          onSelectMode={handleSelectMode}
+          onSettings={onSettings}
+        />
         {phone && (
           <button type="button" className="mode plain turn-more" data-action="composer.more-tools" aria-expanded={toolsOpen} aria-label={t("composer.more_tools")} onClick={() => setToolsOpen((on) => !on)}>
             <StudioIcon name="more" />
@@ -774,4 +738,4 @@ export function Composer({ port, status, running, queued = false, quote, restore
       </div>
     </div></>
   );
-}
+});
