@@ -182,28 +182,25 @@ func (c *Controller) rebindPeers() {
 }
 
 // publishPeerLiveLocked writes this session's record with a fresh beat; it is
-// called when the session changes.
+// called under p.mu when the session changes or the beat interval elapses.
 func (c *Controller) publishPeerLiveLocked(path string) {
 	p := c.peers
 	dir := p.dir.Load()
 	if dir == nil {
 		return
 	}
-	c.publishPeerLive(dir, p.key, p.instance, path)
-	p.lastBeat = time.Now()
-}
-
-func (c *Controller) publishPeerLive(dir *peermail.Dir, key, instance, path string) {
 	host, _ := os.Hostname()
 	now := time.Now().UTC()
 	err := dir.PublishLive(peermail.Live{
-		SessionID: key, Instance: instance, SessionPath: path, PID: os.Getpid(), Hostname: host,
+		SessionID: p.key, Instance: p.instance, SessionPath: path, PID: os.Getpid(), Hostname: host,
 		Title: peerAttribute(sessionstore.BranchID(path)), Project: peerAttribute(filepath.Base(c.WorkspaceRoot())),
 		StartedAt: now, BeatAt: now, Inbound: "hold",
 	})
 	if err != nil {
 		slog.Warn("controller: could not publish this session to its peers", "err", err)
+		return
 	}
+	p.lastBeat = time.Now()
 }
 
 // closePeers withdraws this controller's record. Messages stay in the spool.
@@ -249,15 +246,11 @@ func (c *Controller) peerIngest() {
 		return
 	}
 	p.mu.Lock()
-	key, instance, path := p.key, p.instance, c.SessionPath()
-	needBeat := key != "" && (p.lastBeat.IsZero() || time.Since(p.lastBeat) >= peerBeatEvery)
-	if needBeat {
-		p.lastBeat = time.Now()
+	key, path := p.key, c.SessionPath()
+	if key != "" && (p.lastBeat.IsZero() || time.Since(p.lastBeat) >= peerBeatEvery) {
+		c.publishPeerLiveLocked(path)
 	}
 	p.mu.Unlock()
-	if needBeat {
-		c.publishPeerLive(dir, key, instance, path)
-	}
 	if key == "" {
 		return
 	}

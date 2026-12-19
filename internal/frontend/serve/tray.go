@@ -116,6 +116,7 @@ type trayConfigSnapshot struct {
 
 type trayConfigCache struct {
 	mu      sync.Mutex
+	gen     uint64
 	path    string
 	exists  bool
 	size    int64
@@ -139,6 +140,7 @@ func (c *trayConfigCache) get() trayConfigSnapshot {
 		c.mu.Unlock()
 		return snap
 	}
+	gen := c.gen
 	c.mu.Unlock()
 
 	cfg := config.LoadForEdit(path)
@@ -148,13 +150,16 @@ func (c *trayConfigCache) get() trayConfigSnapshot {
 		language:    cfg.DesktopLanguage(),
 	}
 	c.mu.Lock()
-	c.path, c.exists, c.size, c.modNano, c.valid, c.snap = path, exists, size, modNano, true, snap
+	if c.gen == gen {
+		c.path, c.exists, c.size, c.modNano, c.valid, c.snap = path, exists, size, modNano, true, snap
+	}
 	c.mu.Unlock()
 	return snap
 }
 
 func (c *trayConfigCache) invalidate() {
 	c.mu.Lock()
+	c.gen++
 	c.valid = false
 	c.mu.Unlock()
 }
