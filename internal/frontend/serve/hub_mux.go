@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -119,19 +120,11 @@ func (m *eventMuxes) paneClosed(pane string) {
 
 func muxPanePrefix(pane string) []byte {
 	quoted, _ := json.Marshal(pane)
-	out := make([]byte, 0, len(`{"pane":`)+len(quoted)+len(`,"frame":`))
-	out = append(out, `{"pane":`...)
-	out = append(out, quoted...)
-	out = append(out, `,"frame":`...)
-	return out
+	return slices.Concat([]byte(`{"pane":`), quoted, []byte(`,"frame":`))
 }
 
 func muxEnvelopeBytes(prefix, frame []byte) []byte {
-	out := make([]byte, 0, len(prefix)+len(frame)+1)
-	out = append(out, prefix...)
-	out = append(out, frame...)
-	out = append(out, '}')
-	return out
+	return slices.Concat(prefix, frame, []byte{'}'})
 }
 
 func muxEnvelope(pane string, frame string) []byte {
