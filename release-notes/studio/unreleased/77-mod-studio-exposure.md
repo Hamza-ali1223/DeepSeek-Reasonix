@@ -1,2 +1,0 @@
-- 新增：Studio 的「Claude Code mod」设置、搜索、计数与命令面板现按内核就绪状态动态显隐，不可用时不发多余请求；修复提示条按钮动作 ID 与插件提问来源标识，此阶段默认门控仍保持关闭（见 PR #77）。
-- Added: Studio now derives visibility for Claude Code mod settings, search, counts, and palette entries from kernel readiness without polling while disabled, and fixes band button IDs and plugin ask origin labels while keeping readiness withheld until Phase 4 (PR #77).
