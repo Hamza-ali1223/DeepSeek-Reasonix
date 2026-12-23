@@ -135,13 +135,13 @@ func (c *Client) InboxRefresh(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodPost, "/inbox/items/"+url.PathEscape(id)+"/refresh", nil, nil)
 }
 
-// ExportConversation has the kernel save the conversation as markdown in its
-// workspace; messages is 0 when there was nothing to save.
-func (c *Client) ExportConversation(ctx context.Context) (path string, messages int, err error) {
+// ExportConversation has the kernel save the conversation as format ("md" or
+// "json") in its workspace; messages is 0 when there was nothing to save.
+func (c *Client) ExportConversation(ctx context.Context, format string) (path string, messages int, err error) {
 	var out struct {
 		Path     string `json:"path"`
 		Messages int    `json:"messages"`
 	}
-	err = c.do(ctx, http.MethodPost, "/sessions/export", nil, &out)
+	err = c.do(ctx, http.MethodPost, "/sessions/export", map[string]string{"format": format}, &out)
 	return out.Path, out.Messages, err
 }

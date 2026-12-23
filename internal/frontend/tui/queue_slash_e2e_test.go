@@ -100,7 +100,7 @@ func TestExportRouteReachesTheController(t *testing.T) {
 	c := inProcessKernel(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if path, n, err := c.ExportConversation(ctx); err != nil || n != 0 || path != "" {
+	if path, n, err := c.ExportConversation(ctx, "json"); err != nil || n != 0 || path != "" {
 		t.Fatalf("empty export = %q, %d, %v", path, n, err)
 	}
 }

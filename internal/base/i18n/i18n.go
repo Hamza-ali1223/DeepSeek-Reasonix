@@ -415,6 +415,7 @@ type Messages struct {
 	SlashCopyListHeader  string // header shown before the numbered list
 	SlashExportDoneFmt   string // "/export" succeeded, %s = file path
 	SlashExportEmpty     string // no messages to export
+	SlashExportFormatFmt string // /export got a format other than md or json, %s = what was typed
 	ArgHooksList         string // /hooks list
 	ArgModelCurrent      string // /model <ref> active tag
 	ArgEffortAuto        string // /effort auto

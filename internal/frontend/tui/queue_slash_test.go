@@ -380,3 +380,23 @@ func TestResumeByIndexContinuesTheNthSavedSession(t *testing.T) {
 		t.Fatal("a bare /resume must open the picker")
 	}
 }
+
+// The format word reaches the kernel as the request's format; bare /export is
+// Markdown, and a word that is neither is refused here without a request.
+func TestExportSendsTheChosenFormat(t *testing.T) {
+	for line, want := range map[string]string{"/export": `{"format":"md"}`, "/export md": `{"format":"md"}`, "/export JSON": `{"format":"json"}`} {
+		m, k := queueModel(t, map[string]any{"POST /sessions/export": map[string]any{"path": "/ws/s.json", "messages": 1}})
+		queueSend(m, line)
+		if !strings.Contains(k.seen(), "POST /sessions/export "+want) {
+			t.Errorf("%s sent:\n%s", line, k.seen())
+		}
+	}
+	m, k := queueModel(t, map[string]any{"POST /sessions/export": map[string]any{"path": "/ws/s.md", "messages": 1}})
+	queueSend(m, "/export pdf")
+	if strings.Contains(k.seen(), "/sessions/export") {
+		t.Fatalf("an unknown format reached the kernel:\n%s", k.seen())
+	}
+	if got := queueLastNotice(m); !strings.Contains(got, `"pdf"`) || !strings.Contains(got, "json") {
+		t.Fatalf("notice = %q", got)
+	}
+}
