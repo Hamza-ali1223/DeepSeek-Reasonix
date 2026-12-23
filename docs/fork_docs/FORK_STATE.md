@@ -2,7 +2,7 @@
 owner: @Hamza-ali1223
 backup: @SivanCola
 status: active
-reviewed: 2026-11-27
+reviewed: 2026-12-23
 ---
 
 # Fork state
@@ -19,15 +19,15 @@ Releases are opt-in (`.github/workflows/fork-auto-release.yml`): merges with `re
 
 | Artifact | Contents |
 | --- | --- |
-| `reasonix-windows-*`, `reasonix-linux-*` | CLI for Windows and Linux amd64/arm64 |
+| `reasonix-windows-*.zip`, `reasonix-linux-*.tar.gz` | CLI for Windows and Linux amd64/arm64: the executable plus `frontend-next/dist/`, the page `reasonix serve` looks for beside it |
 | `ReasonixStudio-windows-amd64-installer.exe`, `ReasonixStudio-windows-amd64.zip` | Studio for Windows, NSIS installer and portable ZIP |
 | `ReasonixStudio-linux-*` | Studio Debian, RPM and AppImage packages for amd64/arm64 |
-| `SHA256SUMS` | Digests over the published CLI binaries and Studio packages |
+| `SHA256SUMS` | Digests over the published CLI archives and Studio packages |
 
 1. The in-app updater supports only Windows amd64 NSIS installs and Linux amd64 `reasonix-studio` Debian installs.
    These packages are signed with the fork's dedicated Minisign key. RPM, AppImage, ZIP, other architectures and
    macOS remain manual; see `STUDIO_UPDATE_CONTRACT.md`.
-2. CLI binaries remain unsigned (`.github/workflows/fork-release.yml`).
+2. CLI archives remain unsigned (`.github/workflows/fork-release.yml`).
 3. Existing installations need one manual install of an updater-enabled fork release before signed updates work.
 4. Releases are opt-in: merges without a release label (or with `release:ships-with-next-release`) hold for the next
    release; `release:patch`, `release:minor`, and `release:major` on the merged pull cut that version step.
