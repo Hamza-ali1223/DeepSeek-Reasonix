@@ -1,9 +1,11 @@
 package control
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -14,48 +16,116 @@ import (
 // ErrNoWorkspace is returned when a session has no workspace to export into.
 var ErrNoWorkspace = errors.New("session has no workspace root")
 
+// ErrUnknownExportFormat is returned for a format other than md or json.
+var ErrUnknownExportFormat = errors.New("unknown export format")
+
+// ExportFormat is the file an export writes: Markdown prose or the JSON record.
+type ExportFormat string
+
+const (
+	ExportMarkdown ExportFormat = "md"
+	ExportJSON     ExportFormat = "json"
+)
+
+// ParseExportFormat reads a requested format; empty means Markdown.
+func ParseExportFormat(s string) (ExportFormat, error) {
+	switch f := ExportFormat(strings.ToLower(strings.TrimSpace(s))); f {
+	case "", ExportMarkdown:
+		return ExportMarkdown, nil
+	case ExportJSON:
+		return ExportJSON, nil
+	default:
+		return "", fmt.Errorf("%w: %q", ErrUnknownExportFormat, s)
+	}
+}
+
 const maxExportNames = 100
 
-// ExportConversation writes the conversation as markdown into the workspace
-// root and returns the file's path and how many messages it holds. Zero
+// ExportConversation writes the conversation in format into the workspace
+// root and returns the file's path and how many said messages it holds. Zero
 // messages writes nothing. The file is created exclusively and never through a
 // symlink, so a planted name can neither be overwritten nor lead outside.
-func (c *Controller) ExportConversation() (path string, messages int, err error) {
-	doc, n := ConversationMarkdown(c.History())
+func (c *Controller) ExportConversation(format ExportFormat) (path string, messages int, err error) {
+	if format != ExportMarkdown && format != ExportJSON {
+		return "", 0, fmt.Errorf("%w: %q", ErrUnknownExportFormat, format)
+	}
+	history := c.History()
+	doc, n := ConversationMarkdown(history)
 	if n == 0 {
 		return "", 0, nil
 	}
 	if c.workspaceRoot == "" {
 		return "", 0, ErrNoWorkspace
 	}
-	root, err := os.OpenRoot(c.workspaceRoot)
+	if format == ExportJSON {
+		raw, err := c.conversationJSON(history)
+		if err != nil {
+			return "", 0, err
+		}
+		doc = string(raw)
+	}
+	path, err = c.writeExport(string(format), doc)
 	if err != nil {
 		return "", 0, err
+	}
+	return path, n, nil
+}
+
+// conversationJSON is the record Studio's session menu saves as JSON: every
+// stored message under a title, or the native archive for a session bound to
+// an agent composition, which Studio saves unchanged.
+func (c *Controller) conversationJSON(history []provider.Message) ([]byte, error) {
+	sessionPath := c.SessionPath()
+	if c.executor != nil && c.executor.Session().Composition() != nil {
+		if sessionPath == "" {
+			return nil, errors.New("a composed session exports from its saved transcript, and this one has none")
+		}
+		return sessionstore.ExportNativeArchive(sessionPath)
+	}
+	title := strings.TrimSuffix(filepath.Base(sessionPath), ".jsonl")
+	if sessionPath == "" {
+		title = "reasonix-session"
+	}
+	if history == nil {
+		history = []provider.Message{}
+	}
+	return json.MarshalIndent(struct {
+		Version    int                `json:"version"`
+		Title      string             `json:"title"`
+		ExportedAt string             `json:"exportedAt"`
+		Records    []provider.Message `json:"records"`
+	}{1, title, time.Now().UTC().Format(time.RFC3339Nano), history}, "", "  ")
+}
+
+func (c *Controller) writeExport(ext, doc string) (string, error) {
+	root, err := os.OpenRoot(c.workspaceRoot)
+	if err != nil {
+		return "", err
 	}
 	defer root.Close()
 	stem := "session-" + time.Now().Format("20060102-150405")
 	for i := range maxExportNames {
-		name := stem + ".md"
+		name := stem + "." + ext
 		if i > 0 {
-			name = fmt.Sprintf("%s-%d.md", stem, i+1)
+			name = fmt.Sprintf("%s-%d.%s", stem, i+1, ext)
 		}
 		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if errors.Is(err, os.ErrExist) {
 			continue
 		}
 		if err != nil {
-			return "", 0, err
+			return "", err
 		}
 		_, werr := f.WriteString(doc)
 		if cerr := f.Close(); werr == nil {
 			werr = cerr
 		}
 		if werr != nil {
-			return "", 0, werr
+			return "", werr
 		}
-		return c.workspaceRoot + string(os.PathSeparator) + name, n, nil
+		return c.workspaceRoot + string(os.PathSeparator) + name, nil
 	}
-	return "", 0, os.ErrExist
+	return "", os.ErrExist
 }
 
 // ConversationMarkdown renders what the person and the model said: no system

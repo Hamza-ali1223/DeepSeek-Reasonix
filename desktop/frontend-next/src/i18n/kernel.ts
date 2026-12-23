@@ -452,6 +452,7 @@ const SAID: Record<string, string> = {
   "session.bind_failed": "kernel.could_not_take_over_this",
   "session.has_open_pane": "kernel.this_session_still_has_a",
   "session.outside_workspace": "kernel.that_path_is_not_inside",
+  "export.unknown_format": "kernel.export_format_must_be_md",
   "settings.local_runtime_required": "kernel.open_a_local_session_to",
   "hub.no_runtime_open": "kernel.no_session_is_open_yet",
 

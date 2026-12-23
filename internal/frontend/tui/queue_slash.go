@@ -69,7 +69,7 @@ func (m *model) queueSlash(display string) (tea.Cmd, bool) {
 	case "/btw":
 		run = m.btwRun(rest)
 	case "/export":
-		run = m.exportSession()
+		run = m.exportSession(rest)
 	case "/copy":
 		n, _ := strconv.Atoi(rest)
 		run = m.copyResponse(max(n, 0))

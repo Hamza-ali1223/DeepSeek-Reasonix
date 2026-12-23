@@ -33,10 +33,20 @@ func copyParts(msgs []HistoryMessage) []string {
 	return parts
 }
 
-// exportSession has the kernel save the conversation in its workspace.
-func (m *model) exportSession() tea.Cmd {
+// exportSession has the kernel save the conversation in its workspace. The
+// format word is checked here so a typo never reaches the kernel.
+func (m *model) exportSession(arg string) tea.Cmd {
+	format := strings.ToLower(strings.TrimSpace(arg))
+	if format == "" {
+		format = "md"
+	}
+	if format != "md" && format != "json" {
+		return func() tea.Msg {
+			return slashDoneMsg{level: "error", text: fmt.Sprintf(i18n.M.SlashExportFormatFmt, arg)}
+		}
+	}
 	return func() tea.Msg {
-		path, n, err := m.client.ExportConversation(m.ctx)
+		path, n, err := m.client.ExportConversation(m.ctx, format)
 		switch {
 		case err != nil:
 			return slashDoneMsg{level: "error", text: "export: " + err.Error()}
