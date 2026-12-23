@@ -181,7 +181,7 @@ func fetchRemoteBinary(ctx context.Context, version, goos, goarch string) ([]byt
 		return nil, err
 	}
 	client.Timeout = 2 * time.Minute
-	return releaseasset.DownloadCLI(ctx, client, config.CacheDir(), releaseasset.StudioLine, version, goos, goarch)
+	return releaseasset.DownloadCLI(ctx, client, config.CacheDir(), releaseasset.ForkLine, version, goos, goarch)
 }
 
 // resolveRemoteDownload names the release archive and its digest so the far
@@ -198,7 +198,7 @@ func resolveRemoteDownload(ctx context.Context, version, goos, goarch string) (r
 		return releaseasset.CLIDownload{}, err
 	}
 	client.Timeout = 30 * time.Second
-	return releaseasset.ResolveCLIDownload(ctx, client, releaseasset.StudioLine, version, goos, goarch)
+	return releaseasset.ResolveCLIDownload(ctx, client, releaseasset.ForkLine, version, goos, goarch)
 }
 
 // installFailureCode names which way putting a kernel over there failed. One

@@ -23,10 +23,10 @@ func cacheServer(t *testing.T, archive []byte) (*httptest.Server, *atomic.Int32)
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/studio-v2.11.0/reasonix-linux-arm64.tar.gz":
+		case "/fork-v2.11.0/reasonix-linux-arm64.tar.gz":
 			hits.Add(1)
 			_, _ = w.Write(archive)
-		case "/studio-v2.11.0/SHA256SUMS":
+		case "/fork-v2.11.0/SHA256SUMS":
 			_, _ = fmt.Fprintf(w, "%s  reasonix-linux-arm64.tar.gz\n", hex.EncodeToString(digest[:]))
 		default:
 			http.NotFound(w, r)
@@ -44,7 +44,7 @@ func TestCachedDownloadServesTheSecondCallFromDisk(t *testing.T) {
 
 	for i := range 3 {
 		got, err := cachedDownloadFromBase(context.Background(), server.Client(), server.URL, dir,
-			StudioLine, "v2.11.0", "linux", "arm64", false)
+			ForkLine, "v2.11.0", "linux", "arm64", false)
 		if err != nil {
 			t.Fatalf("call %d: %v", i, err)
 		}
@@ -65,15 +65,15 @@ func TestCachedDownloadRefusesAMismatchedCopy(t *testing.T) {
 	dir := testenv.TempDir(t)
 
 	if _, err := cachedDownloadFromBase(context.Background(), server.Client(), server.URL, dir,
-		StudioLine, "v2.11.0", "linux", "arm64", false); err != nil {
+		ForkLine, "v2.11.0", "linux", "arm64", false); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "cli", "studio-v2.11.0", "linux-arm64")
+	path := filepath.Join(dir, "cli", "fork-v2.11.0", "linux-arm64")
 	if err := os.WriteFile(path, []byte("truncated"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got, err := cachedDownloadFromBase(context.Background(), server.Client(), server.URL, dir,
-		StudioLine, "v2.11.0", "linux", "arm64", false)
+		ForkLine, "v2.11.0", "linux", "arm64", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,16 +86,16 @@ func TestCachedDownloadRefusesAMismatchedCopy(t *testing.T) {
 }
 
 // Each line and each target keeps its own entry: one cache holding "the CLI"
-// would hand a Studio kernel to a caller that asked the other line for one.
+// would hand a fork kernel to a caller that asked the other line for one.
 func TestCachedDownloadKeepsLinesAndTargetsApart(t *testing.T) {
 	server, _ := cacheServer(t, testCLIArchive(t, []byte("reasonix-binary")))
 	dir := testenv.TempDir(t)
 	if _, err := cachedDownloadFromBase(context.Background(), server.Client(), server.URL, dir,
-		StudioLine, "v2.11.0", "linux", "arm64", false); err != nil {
+		ForkLine, "v2.11.0", "linux", "arm64", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "cli", "studio-v2.11.0", "linux-arm64")); err != nil {
-		t.Errorf("the studio line's entry is not under its own tag: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "cli", "fork-v2.11.0", "linux-arm64")); err != nil {
+		t.Errorf("the fork line's entry is not under its own tag: %v", err)
 	}
 	// The CLI line's tag for the same version is a different directory.
 	if _, err := os.Stat(filepath.Join(dir, "cli", "v2.11.0", "linux-arm64")); err == nil {
@@ -108,7 +108,7 @@ func TestCachedDownloadKeepsLinesAndTargetsApart(t *testing.T) {
 func TestCachedDownloadRefusesAnUnreleasableVersionWithoutTouchingTheCache(t *testing.T) {
 	dir := testenv.TempDir(t)
 	if _, err := DownloadCLI(context.Background(), http.DefaultClient, dir,
-		StudioLine, "dev", "linux", "arm64"); err == nil {
+		ForkLine, "dev", "linux", "arm64"); err == nil {
 		t.Fatal("a source build was accepted")
 	}
 	entries, err := os.ReadDir(dir)

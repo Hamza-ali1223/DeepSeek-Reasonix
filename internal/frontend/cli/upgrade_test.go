@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -178,22 +177,29 @@ func TestExtractFromTarGz_NotFound(t *testing.T) {
 	}
 }
 
-func TestIsCLITag(t *testing.T) {
+func TestCLITagVersion(t *testing.T) {
 	tests := []struct {
-		tag  string
-		want bool
+		tag     string
+		want    string
+		wantTag bool
 	}{
-		{"v1.6.0", true},
-		{"v0.1.0", true},
-		{"v2.0.0-rc.1", true},
-		{"desktop-v1.5.0", false},
-		{"npm-v1.4.0", false},
-		{"", false},
-		{"v", false},
+		{"fork-v4.2.0", "v4.2.0", true},
+		{" fork-v0.1.0 ", "v0.1.0", true},
+		{"fork-v2.0.0-rc.1", "v2.0.0-rc.1", true},
+		{"v4.2.0", "", false},
+		{"studio-v4.2.0", "", false},
+		{"desktop-v1.5.0", "", false},
+		{"fork-", "", false},
+		{"fork-v", "", false},
+		{"", "", false},
 	}
 	for _, tt := range tests {
-		if got := isCLITag(tt.tag); got != tt.want {
-			t.Errorf("isCLITag(%q) = %v, want %v", tt.tag, got, tt.want)
+		got, ok := cliTagVersion(tt.tag)
+		if ok != tt.wantTag || got != tt.want {
+			t.Errorf("cliTagVersion(%q) = (%q, %v), want (%q, %v)", tt.tag, got, ok, tt.want, tt.wantTag)
+		}
+		if isCLITag(tt.tag) != tt.wantTag {
+			t.Errorf("isCLITag(%q) = %v, want %v", tt.tag, !tt.wantTag, tt.wantTag)
 		}
 	}
 }
@@ -220,25 +226,32 @@ func TestHumanSize(t *testing.T) {
 	}
 }
 
-func completeCLIRelease(tag string, prerelease bool) ghRelease {
+// completeCLIRelease is a fork release of version, tagged fork-<version>, with
+// every asset fork-release.yml publishes.
+func completeCLIRelease(version string, prerelease bool) ghRelease {
+	tag := cliTagPrefix + version
 	assets := make([]ghAsset, 0, len(requiredCLIAssets))
 	for _, name := range requiredCLIAssets {
 		assets = append(assets, ghAsset{
 			Name:               name,
-			BrowserDownloadURL: fmt.Sprintf("https://github.com/esengine/DeepSeek-Reasonix/releases/download/%s/%s", tag, name),
+			BrowserDownloadURL: fmt.Sprintf("https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases/download/%s/%s", tag, name),
 			Size:               42,
 		})
 	}
 	return ghRelease{TagName: tag, Prerelease: prerelease, Assets: assets}
 }
 
-func TestPickCLIRelease(t *testing.T) {
-	pick := func(rels []ghRelease, channel cliReleaseChannel) string {
-		if r := pickCLIRelease(rels, channel); r != nil {
-			return r.TagName
-		}
-		return ""
+// pickedVersion is the version of the release pickCLIRelease chose, or "".
+func pickedVersion(rels []ghRelease, channel cliReleaseChannel) string {
+	if r := pickCLIRelease(rels, channel); r != nil {
+		v, _ := cliTagVersion(r.TagName)
+		return v
 	}
+	return ""
+}
+
+func TestPickCLIRelease(t *testing.T) {
+	pick := pickedVersion
 
 	// Stable skips foreign namespaces and every prerelease, even when a Preview
 	// was published more recently than the latest Stable release.
@@ -274,15 +287,21 @@ func TestPickCLIRelease(t *testing.T) {
 	}
 
 	spoofed := completeCLIRelease("v1.7.0", false)
-	spoofed.Assets[0].BrowserDownloadURL = "https://github.com@evil.invalid/esengine/DeepSeek-Reasonix/releases/download/v1.7.0/reasonix-darwin-amd64.tar.gz"
+	spoofed.Assets[0].BrowserDownloadURL = "https://github.com@evil.invalid/Hamza-ali1223/DeepSeek-Reasonix/releases/download/fork-v1.7.0/reasonix-linux-amd64.tar.gz"
 	if got := pick([]ghRelease{spoofed, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
 		t.Errorf("release with spoofed asset host: got %q, want v1.6.0", got)
 	}
 
 	wrongTag := completeCLIRelease("v1.7.0", false)
-	wrongTag.Assets[0].BrowserDownloadURL = "https://github.com/esengine/DeepSeek-Reasonix/releases/download/v1.6.0/reasonix-darwin-amd64.tar.gz"
+	wrongTag.Assets[0].BrowserDownloadURL = "https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases/download/fork-v1.6.0/reasonix-linux-amd64.tar.gz"
 	if got := pick([]ghRelease{wrongTag, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
 		t.Errorf("release with cross-tag asset URL: got %q, want v1.6.0", got)
+	}
+
+	upstreamURL := completeCLIRelease("v1.7.0", false)
+	upstreamURL.Assets[0].BrowserDownloadURL = "https://github.com/esengine/DeepSeek-Reasonix/releases/download/fork-v1.7.0/reasonix-linux-amd64.tar.gz"
+	if got := pick([]ghRelease{upstreamURL, completeCLIRelease("v1.6.0", false)}, cliReleaseStable); got != "v1.6.0" {
+		t.Errorf("release with an asset on upstream's repository: got %q, want v1.6.0", got)
 	}
 
 	empty := completeCLIRelease("v1.7.0", false)
@@ -299,6 +318,22 @@ func TestPickCLIRelease(t *testing.T) {
 
 	if got := pick([]ghRelease{{TagName: "desktop-v1.0.0"}}, cliReleaseStable); got != "" {
 		t.Errorf("no CLI release should return nil, got %q", got)
+	}
+}
+
+// Upstream's bare v* tags are not this fork's releases, however high they sort,
+// and the fork's releases are complete without any macOS archive.
+func TestPickCLIReleaseReadsOnlyForkTags(t *testing.T) {
+	upstream := completeCLIRelease("v9.9.9", false)
+	upstream.TagName = "v9.9.9"
+	rels := []ghRelease{upstream, completeCLIRelease("v4.1.7", false), completeCLIRelease("v4.2.0", false)}
+	if got := pickedVersion(rels, cliReleaseStable); got != "v4.2.0" {
+		t.Fatalf("picked %q, want v4.2.0", got)
+	}
+	for _, name := range requiredCLIAssets {
+		if strings.Contains(name, "darwin") {
+			t.Errorf("required asset %q is not published by fork-release.yml", name)
+		}
 	}
 }
 
@@ -507,74 +542,24 @@ func TestPersistCLIReleaseChannelRemovesLegacyConfig(t *testing.T) {
 	}
 }
 
-func TestFetchCLIReleasePointer(t *testing.T) {
-	valid := completeCLIRelease("v1.18.0", false)
-	invalidMetadata := completeCLIRelease("v1.18.0-preview.1", true)
-	incomplete := completeCLIRelease("v1.18.0", false)
-	incomplete.Assets = incomplete.Assets[:len(incomplete.Assets)-1]
-	insecure := completeCLIRelease("v1.18.0", false)
-	insecure.Assets[0].BrowserDownloadURL = "http://example.invalid/reasonix.tar.gz"
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Accept") != "application/json" || r.Header.Get("User-Agent") != "reasonix-cli" {
-			t.Errorf("unexpected pointer request headers: Accept=%q User-Agent=%q", r.Header.Get("Accept"), r.Header.Get("User-Agent"))
-		}
-		var release ghRelease
-		switch r.URL.Path {
-		case "/valid":
-			release = valid
-		case "/incomplete":
-			release = incomplete
-		case "/insecure":
-			release = insecure
-		default:
-			release = invalidMetadata
-		}
-		if err := json.NewEncoder(w).Encode(release); err != nil {
-			t.Errorf("encode release pointer: %v", err)
-		}
-	}))
-	defer server.Close()
-
-	release, err := fetchCLIReleasePointer(server.Client(), server.URL+"/valid", cliReleaseStable)
-	if err != nil || release.TagName != "v1.18.0" {
-		t.Fatalf("valid official pointer = (%+v, %v)", release, err)
-	}
-	if _, err := fetchCLIReleasePointer(server.Client(), server.URL+"/invalid", cliReleaseStable); err == nil {
-		t.Fatal("prerelease pointer should fail closed")
-	}
-	if _, err := fetchCLIReleasePointer(server.Client(), server.URL+"/incomplete", cliReleaseStable); err == nil {
-		t.Fatal("pointer missing a required CLI asset should fall back")
-	}
-	if _, err := fetchCLIReleasePointer(server.Client(), server.URL+"/insecure", cliReleaseStable); err == nil {
-		t.Fatal("pointer with an insecure asset URL should fall back")
-	}
-}
-
 type upgradeRoundTripFunc func(*http.Request) (*http.Response, error)
 
 func (fn upgradeRoundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
 	return fn(request)
 }
 
-func TestFetchLatestReleaseFallsThroughIncompletePointerAndGitHubRelease(t *testing.T) {
-	incompletePointer := completeCLIRelease("v1.8.0", false)
-	incompletePointer.Assets = incompletePointer.Assets[:len(incompletePointer.Assets)-1]
-	incompleteGitHub := completeCLIRelease("v1.7.0", false)
-	incompleteGitHub.Assets = incompleteGitHub.Assets[:len(incompleteGitHub.Assets)-1]
-	completeGitHub := completeCLIRelease("v1.6.0", false)
+// The lookup asks only the fork's GitHub releases, and skips an incomplete
+// newest release rather than letting it hide the previous complete one.
+func TestFetchLatestReleaseAsksOnlyForkGitHubReleases(t *testing.T) {
+	incomplete := completeCLIRelease("v1.7.0", false)
+	incomplete.Assets = incomplete.Assets[:len(incomplete.Assets)-1]
+	complete := completeCLIRelease("v1.6.0", false)
 
 	client := &http.Client{Transport: upgradeRoundTripFunc(func(request *http.Request) (*http.Response, error) {
-		var payload any
-		switch request.URL.String() {
-		case cliGatewayBase + "/stable/latest.json":
-			payload = incompletePointer
-		case ghAPIReleases:
-			payload = []ghRelease{incompleteGitHub, completeGitHub}
-		default:
+		if request.URL.String() != ghAPIReleases {
 			t.Fatalf("unexpected release request: %s", request.URL)
 		}
-		body, err := json.Marshal(payload)
+		body, err := json.Marshal([]ghRelease{incomplete, complete})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -591,8 +576,11 @@ func TestFetchLatestReleaseFallsThroughIncompletePointerAndGitHubRelease(t *test
 	if err != nil {
 		t.Fatalf("fetchLatestRelease: %v", err)
 	}
-	if release.TagName != "v1.6.0" {
-		t.Fatalf("fallback release = %q, want v1.6.0", release.TagName)
+	if release.TagName != "fork-v1.6.0" {
+		t.Fatalf("release = %q, want fork-v1.6.0", release.TagName)
+	}
+	if !strings.HasPrefix(ghAPIReleases, "https://api.github.com/repos/Hamza-ali1223/DeepSeek-Reasonix/") {
+		t.Fatalf("release lookup asks %q, not the fork", ghAPIReleases)
 	}
 }
 
