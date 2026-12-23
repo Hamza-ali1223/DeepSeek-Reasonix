@@ -1,7 +1,8 @@
 name: Fork release (Windows and Linux)
 
-# Fork builds: the CLI for Windows and Linux, plus the Studio installer,
-# portable zip and Linux packages for the supported architectures.
+# Fork builds: the CLI archives for Windows and Linux (the executable plus the
+# web page serve looks for beside it), the Studio installer, the portable zip
+# and the Linux packages for the supported architectures.
 #
 # Deliberately not wired to upstream's release machinery:
 #   - tags are `fork-v*` so this can never fire on upstream's `studio-v*` / `v*`;
@@ -28,49 +29,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  windows-cli:
-    name: CLI (windows)
-    runs-on: ubuntu-latest
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-          fetch-depth: 0
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build Windows binaries
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Same derivation the Studio job validates; a tag this cannot read is
-          # refused here rather than producing a CLI whose version is nonsense.
-          [[ "$TAG" =~ ^fork-v(.+)$ ]] || { echo "::error::fork release tag must be fork-v<version>, got: $TAG"; exit 1; }
-          version="${BASH_REMATCH[1]}"
-          commit="$(git rev-parse --short=12 HEAD)"
-          built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          ldflags="-s -w -X main.version=${version} -X main.gitCommit=${commit} -X main.buildTimeUTC=${built}"
-          mkdir -p dist
-          for arch in amd64 arm64; do
-            echo "building windows/${arch}"
-            CGO_ENABLED=0 GOOS=windows GOARCH="${arch}" go build -trimpath \
-              -ldflags "${ldflags}" \
-              -o "dist/reasonix-windows-${arch}.exe" ./cmd/reasonix
-          done
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fork-cli-windows
-          path: dist/*.exe
-          if-no-files-found: error
-
-  linux-cli:
-    name: CLI (linux)
+  cli:
+    name: CLI (windows and linux)
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -96,6 +56,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: desktop/frontend-next/pnpm-lock.yaml
 
+      # serve.FindPage looks for frontend-next/dist beside the executable, so
+      # every CLI archive carries this one build of the page.
       - name: Build the web app
         working-directory: desktop/frontend-next
         run: pnpm install --frozen-lockfile && pnpm build
@@ -111,7 +73,7 @@ jobs:
           [[ "$version" =~ $semver ]] || { echo "::error::invalid fork release version: $version"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Build Linux CLI binaries
+      - name: Build and package the CLI archives
         shell: bash
         env:
           VERSION: ${{ steps.v.outputs.version }}
@@ -121,29 +83,42 @@ jobs:
           built="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           ldflags="-s -w -X main.version=${VERSION} -X main.gitCommit=${commit} -X main.buildTimeUTC=${built}"
           mkdir -p dist
-          for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
-              -ldflags "$ldflags" -o "dist/reasonix-linux-${arch}" ./cmd/reasonix
-            actual_machine="$(readelf -h "dist/reasonix-linux-${arch}" | awk -F: '/Machine:/ { gsub(/^[[:space:]]+/, "", $2); print $2 }')"
-            expected_machine="Advanced Micro Devices X86-64"
-            [ "$arch" = arm64 ] && expected_machine="AArch64"
-            [ "$actual_machine" = "$expected_machine" ] || {
-              echo "::error::reasonix-linux-${arch} is ${actual_machine}, expected ${expected_machine}"
-              exit 1
-            }
-            bash scripts/package-cli-archive.sh linux "$arch" \
-              "dist/reasonix-linux-${arch}" desktop/frontend-next/dist dist
-            archive_listing="$RUNNER_TEMP/reasonix-linux-${arch}.contents"
-            tar -tzf "dist/reasonix-linux-${arch}.tar.gz" > "$archive_listing"
-            grep -Fxq 'reasonix' "$archive_listing"
-            grep -Fxq 'frontend-next/dist/index.html' "$archive_listing"
-            rm "dist/reasonix-linux-${arch}"
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64; do
+            os="${target%/*}"; arch="${target#*/}"
+            exe=reasonix; [ "$os" = windows ] && exe=reasonix.exe
+            bin="$RUNNER_TEMP/${os}-${arch}/${exe}"
+            mkdir -p "$(dirname "$bin")"
+            echo "building ${os}/${arch}"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "$ldflags" -o "$bin" ./cmd/reasonix
+            if [ "$os" = windows ]; then
+              node desktop/electron/packaging/pe.js "$(dirname "$bin")" "$arch"
+            else
+              actual_machine="$(readelf -h "$bin" | awk -F: '/Machine:/ { gsub(/^[[:space:]]+/, "", $2); print $2 }')"
+              expected_machine="Advanced Micro Devices X86-64"
+              [ "$arch" = arm64 ] && expected_machine="AArch64"
+              [ "$actual_machine" = "$expected_machine" ] || {
+                echo "::error::reasonix-${os}-${arch} is ${actual_machine}, expected ${expected_machine}"
+                exit 1
+              }
+            fi
+            bash scripts/package-cli-archive.sh "$os" "$arch" "$bin" desktop/frontend-next/dist dist
+            listing="$RUNNER_TEMP/reasonix-${os}-${arch}.contents"
+            if [ "$os" = windows ]; then
+              unzip -Z1 "dist/reasonix-${os}-${arch}.zip" > "$listing"
+            else
+              tar -tzf "dist/reasonix-${os}-${arch}.tar.gz" > "$listing"
+            fi
+            grep -Fxq "$exe" "$listing" || { echo "::error::reasonix-${os}-${arch} archive has no ${exe} at its root"; exit 1; }
+            grep -Fxq 'frontend-next/dist/index.html' "$listing" || { echo "::error::reasonix-${os}-${arch} archive has no web page"; exit 1; }
           done
 
       - uses: actions/upload-artifact@v4
         with:
-          name: fork-cli-linux
-          path: dist/reasonix-linux-*.tar.gz
+          name: fork-cli
+          path: |
+            dist/reasonix-windows-*.zip
+            dist/reasonix-linux-*.tar.gz
           if-no-files-found: error
 
   windows-studio:
@@ -359,7 +334,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [windows-cli, linux-cli, windows-studio, linux-studio]
+    needs: [cli, windows-studio, linux-studio]
     runs-on: ubuntu-latest
     concurrency:
       group: fork-release-publish
@@ -393,8 +368,8 @@ jobs:
           set -euo pipefail
           cd assets
           expected=(
-            reasonix-windows-amd64.exe
-            reasonix-windows-arm64.exe
+            reasonix-windows-amd64.zip
+            reasonix-windows-arm64.zip
             reasonix-linux-amd64.tar.gz
             reasonix-linux-arm64.tar.gz
             ReasonixStudio-windows-amd64-installer.exe
@@ -572,8 +547,8 @@ jobs:
           prerelease: false
           make_latest: false
           files: |
-            assets/reasonix-windows-amd64.exe
-            assets/reasonix-windows-arm64.exe
+            assets/reasonix-windows-amd64.zip
+            assets/reasonix-windows-arm64.zip
             assets/reasonix-linux-amd64.tar.gz
             assets/reasonix-linux-arm64.tar.gz
             assets/ReasonixStudio-windows-amd64-installer.exe
