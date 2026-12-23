@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	cliReleaseBase       = "https://github.com/esengine/DeepSeek-Reasonix/releases/download"
+	cliReleaseBase       = "https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases/download"
 	maxCLIArchiveBytes   = int64(256 << 20)
 	maxCLIChecksumBytes  = int64(1 << 20)
 	maxExtractedCLIBytes = int64(128 << 20)
@@ -34,16 +34,16 @@ const (
 var cliReleaseVersionPattern = regexp.MustCompile(`^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:preview|rc)\.(?:0|[1-9][0-9]*))?$`)
 
 // Line is a release line's tag namespace: the CLI line tags a release v1.2.3,
-// the Studio line studio-v1.2.3. A version alone cannot say which release
-// holds an asset. Not update.Line, which is an install layout — one type
+// the fork line fork-v1.2.3. A version alone cannot say which release holds an
+// asset. Not update.Line, which is an install layout — one type
 // answering both questions is how a tag namespace decides where a .deb goes.
 type Line string
 
 const (
 	// CLILine tags a release with the bare version.
 	CLILine Line = ""
-	// StudioLine tags a release studio-<version>.
-	StudioLine Line = "studio-"
+	// ForkLine tags a release fork-<version>, as fork-release.yml publishes it.
+	ForkLine Line = "fork-"
 )
 
 // tag is the release tag this line publishes version under.
@@ -54,7 +54,7 @@ func (l Line) tag(version string) string { return string(l) + version }
 // the extracted executable. A non-empty cacheDir keeps the verified bytes, so
 // the next machine on this platform costs no download.
 func DownloadCLI(ctx context.Context, client *http.Client, cacheDir string, line Line, version, goos, goarch string) ([]byte, error) {
-	return cachedDownloadFromBase(ctx, client, cliReleaseBase, cacheDir, line, version, goos, goarch, true)
+	return cachedDownloadFromBase(ctx, client, cliReleaseBase, cacheDir, line, releaseVersion(version), goos, goarch, true)
 }
 
 // CLIDownload is what another machine needs to fetch its own kernel: where the
@@ -73,6 +73,7 @@ type CLIDownload struct {
 // archive is and what it must hash to. It downloads no archive: the point is
 // to let the machine that will run it do that over its own connection.
 func ResolveCLIDownload(ctx context.Context, client *http.Client, line Line, version, goos, goarch string) (CLIDownload, error) {
+	version = releaseVersion(version)
 	if err := supportedCLITarget(version, goos, goarch); err != nil {
 		return CLIDownload{}, err
 	}
@@ -102,14 +103,24 @@ func ResolveCLIDownload(ctx context.Context, client *http.Client, line Line, ver
 // this version and platform, without asking the network. A caller uses it to
 // close a route up front rather than discovering it at the download.
 func SupportsTarget(version, goos, goarch string) error {
-	return supportedCLITarget(version, goos, goarch)
+	return supportedCLITarget(releaseVersion(version), goos, goarch)
+}
+
+// releaseVersion spells a build's version as its release tag does: the fork's
+// binaries are stamped 4.2.0 and published under fork-v4.2.0.
+func releaseVersion(version string) string {
+	version = strings.TrimSpace(version)
+	if version != "" && version[0] >= '0' && version[0] <= '9' {
+		return "v" + version
+	}
+	return version
 }
 
 func supportedCLITarget(version, goos, goarch string) error {
 	if !cliReleaseVersionPattern.MatchString(strings.TrimSpace(version)) {
 		return fmt.Errorf("remote CLI download requires a released version, got %q", version)
 	}
-	if goos != "linux" && goos != "darwin" && goos != "windows" {
+	if goos != "linux" && goos != "windows" {
 		return fmt.Errorf("remote CLI download does not support OS %q", goos)
 	}
 	if goarch != "amd64" && goarch != "arm64" {

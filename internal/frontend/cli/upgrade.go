@@ -30,11 +30,11 @@ import (
 )
 
 const (
-	ghOwner                = "esengine"
+	ghOwner                = "Hamza-ali1223"
 	ghRepo                 = "DeepSeek-Reasonix"
 	ghAPIReleases          = "https://api.github.com/repos/" + ghOwner + "/" + ghRepo + "/releases?per_page=100"
 	ghDownloadBase         = "https://github.com/" + ghOwner + "/" + ghRepo + "/releases/download"
-	cliGatewayBase         = "https://crash.reasonix.io/v1/cli/releases"
+	cliTagPrefix           = "fork-"
 	upgradeTimeout         = 60 * time.Second
 	maxCLIReleaseAssetSize = int64(1 << 30)
 )
@@ -61,9 +61,8 @@ const (
 
 var (
 	stableCLITagPattern = regexp.MustCompile(`^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$`)
-	requiredCLIAssets   = [...]string{
-		"reasonix-darwin-amd64.tar.gz",
-		"reasonix-darwin-arm64.tar.gz",
+	// requiredCLIAssets is what fork-release.yml publishes; the fork builds no macOS CLI.
+	requiredCLIAssets = [...]string{
 		"reasonix-linux-amd64.tar.gz",
 		"reasonix-linux-arm64.tar.gz",
 		"reasonix-windows-amd64.zip",
@@ -240,12 +239,9 @@ func upgradeCommand(args []string, version string) int {
 	}
 
 	// 4. Compare versions.
-	latest := rel.TagName
-	if !strings.HasPrefix(latest, "v") {
-		latest = "v" + latest
-	}
-	if !semver.IsValid(latest) {
-		fmt.Fprintf(os.Stderr, "%s "+i18n.M.UpgradeInvalidVersion+"\n", i18n.M.ErrorPrefix, latest)
+	latest, ok := cliTagVersion(rel.TagName)
+	if !ok || !semver.IsValid(latest) {
+		fmt.Fprintf(os.Stderr, "%s "+i18n.M.UpgradeInvalidVersion+"\n", i18n.M.ErrorPrefix, rel.TagName)
 		return 1
 	}
 	sameChannel := versionBelongsToCLIChannel(cur, selectedChannel)
@@ -368,11 +364,20 @@ func normalizeVersion(v string) (string, bool) {
 	return semver.Canonical(v), true
 }
 
-// isCLITag reports whether a tag belongs to the CLI release namespace (v*).
-// Tags like "desktop-v1.5.0" or "npm-v1.4.0" are excluded.
+// cliTagVersion returns the version a fork release tag (fork-v*) carries. The
+// fork's binaries are stamped with the bare version, so only the tag has the
+// prefix; upstream's v* tags and other namespaces are not this fork's releases.
+func cliTagVersion(tag string) (string, bool) {
+	version, ok := strings.CutPrefix(strings.TrimSpace(tag), cliTagPrefix)
+	if !ok || len(version) < 2 || version[0] != 'v' || version[1] < '0' || version[1] > '9' {
+		return "", false
+	}
+	return version, true
+}
+
 func isCLITag(tag string) bool {
-	tag = strings.TrimSpace(tag)
-	return len(tag) >= 2 && tag[0] == 'v' && tag[1] >= '0' && tag[1] <= '9'
+	_, ok := cliTagVersion(tag)
+	return ok
 }
 
 func versionBelongsToCLIChannel(version string, channel cliReleaseChannel) bool {
@@ -380,10 +385,8 @@ func versionBelongsToCLIChannel(version string, channel cliReleaseChannel) bool 
 }
 
 func releaseBelongsToCLIChannel(rel ghRelease, channel cliReleaseChannel) bool {
-	if !isCLITag(rel.TagName) || !versionBelongsToCLIChannel(rel.TagName, channel) {
-		return false
-	}
-	return !rel.Prerelease
+	version, ok := cliTagVersion(rel.TagName)
+	return ok && versionBelongsToCLIChannel(version, channel) && !rel.Prerelease
 }
 
 func isHTTPSDownloadURL(raw string) bool {
@@ -478,13 +481,14 @@ func findCLIReleaseAsset(rel *ghRelease, name string) *ghAsset {
 // or masquerade as Preview. Incomplete releases are skipped so an interrupted
 // publication cannot hide the previous complete release.
 func pickCLIRelease(rels []ghRelease, channel cliReleaseChannel) *ghRelease {
-	best := -1
+	best, bestVersion := -1, ""
 	for i := range rels {
 		if !releaseBelongsToCLIChannel(rels[i], channel) || !releaseHasCompleteCLIAssets(rels[i]) {
 			continue
 		}
-		if best == -1 || semver.Compare(rels[i].TagName, rels[best].TagName) > 0 {
-			best = i
+		version, _ := cliTagVersion(rels[i].TagName)
+		if best == -1 || semver.Compare(version, bestVersion) > 0 {
+			best, bestVersion = i, version
 		}
 	}
 	if best == -1 {
@@ -523,12 +527,6 @@ func githubRateLimitHint(resp *http.Response) string {
 // fetchLatestRelease queries the GitHub Releases API and returns the newest
 // strict CLI release in the selected public channel.
 func fetchLatestRelease(c *http.Client, channel cliReleaseChannel) (*ghRelease, error) {
-	pointerURL := fmt.Sprintf("%s/%s/latest.json", cliGatewayBase, channel)
-	pointerRelease, pointerErr := fetchCLIReleasePointer(c, pointerURL, channel)
-	if pointerErr == nil {
-		return pointerRelease, nil
-	}
-
 	req, err := http.NewRequest(http.MethodGet, ghAPIReleases, nil)
 	if err != nil {
 		return nil, err
@@ -545,7 +543,7 @@ func fetchLatestRelease(c *http.Client, channel cliReleaseChannel) (*ghRelease, 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("release gateway: %w; GitHub API: %s%s", pointerErr, resp.Status, githubRateLimitHint(resp))
+		return nil, fmt.Errorf("GitHub API: %s%s", resp.Status, githubRateLimitHint(resp))
 	}
 
 	var rels []ghRelease
@@ -556,37 +554,7 @@ func fetchLatestRelease(c *http.Client, channel cliReleaseChannel) (*ghRelease, 
 	if rel := pickCLIRelease(rels, channel); rel != nil {
 		return rel, nil
 	}
-	return nil, fmt.Errorf("release gateway: %w; no %s CLI release found in recent GitHub releases", pointerErr, channel)
-}
-
-func fetchCLIReleasePointer(c *http.Client, pointerURL string, channel cliReleaseChannel) (*ghRelease, error) {
-	req, err := http.NewRequest(http.MethodGet, pointerURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "reasonix-cli")
-
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s", resp.Status)
-	}
-
-	var rel ghRelease
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
-		return nil, err
-	}
-	if !releaseBelongsToCLIChannel(rel, channel) {
-		return nil, fmt.Errorf("pointer tag %q does not belong to %s", rel.TagName, channel)
-	}
-	if !releaseHasCompleteCLIAssets(rel) {
-		return nil, fmt.Errorf("pointer tag %q is missing required CLI assets", rel.TagName)
-	}
-	return &rel, nil
+	return nil, fmt.Errorf("no %s CLI release found in recent GitHub releases", channel)
 }
 
 func fetchBytesSized(c *http.Client, url string, expectedSize int64) ([]byte, error) {
