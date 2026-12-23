@@ -34,13 +34,13 @@ Releases are opt-in (`.github/workflows/fork-auto-release.yml`): merges with `re
 
 ## 2. Known broken
 
-The Studio updater now reads the fork catalog. The CLI release lookup, CLI install hint and feedback venue still name upstream.
+The Studio updater reads the fork catalog. `reasonix upgrade`, remote CLI provisioning and the CLI install hint read the
+fork's `fork-v*` releases on GitHub. Feedback still goes to upstream.
 
 | Symptom | Cause | Source |
 | --- | --- | --- |
-| `reasonix upgrade` lists upstream's releases, not `fork-v*` | `ghOwner = "esengine"` | `internal/frontend/cli/upgrade.go:33`, `internal/platform/releaseasset/cli.go:28` |
-| The CLI install hint links upstream's release page | text only | `internal/base/i18n/messages_en.go:749`, `messages_zh.go:749`, `messages_zh_tw.go:672` |
-| `/feedback` names upstream's repository as the public venue | text only | `internal/session/control/feedback_command.go:30` |
+| `/feedback` names upstream's repository as the public venue, and reports go to upstream's server | not ported (#8) | `internal/session/control/feedback_command.go:30`, `internal/platform/feedback/service.go` |
+| `reasonix upgrade` on macOS finds no download | the fork publishes no macOS CLI | `.github/workflows/fork-release.yml` |
 
 The Studio updater implementation is governed by `STUDIO_UPDATE_CONTRACT.md`; its release catalog, signatures,
 rollback entries, notes and install eligibility must stay aligned.
@@ -49,8 +49,7 @@ rollback entries, notes and install eligibility must stay aligned.
 
 | Kind | Items |
 | --- | --- |
-| Defect in shipped code | #22 — a write card's folder answer also exempts deletes inside it |
-| Upstream ports | #7 to #18, one issue per `upstream/*` branch on `origin` |
+| Upstream ports | #8, in-app feedback endpoints; the other port issues (#7, #9 to #18) are closed |
 | Porting hazard | Some upstream commits are already on `studio` under another hash; check the file and the symbol before porting |
 
 ## 4. How to check
