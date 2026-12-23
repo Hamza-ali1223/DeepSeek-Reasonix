@@ -1,2 +1,0 @@
-- 修复：运行 Claude Code mod 时，回合结束记录会说明主持人看不到该 mod 的全部影响；超时的 mod 工具调用也会按既定规则停止并回收进程树。此阶段不改变 mod 的可见性或启用方式。独立代码审查与安全审查均未发现阻塞问题；平台边界说明见 PR #74。
-- Fixed: a live Claude Code mod now leaves an honest completion receipt describing effects the host cannot see. Timed-out mod tools now stop and reap their process tree using required tracked starts, with bounded cleanup and unchanged caller-cancellation behavior. This phase does not expose or enable public mods. Independent code and security reviews found no blocking defects; see PR #74 for platform boundaries.
