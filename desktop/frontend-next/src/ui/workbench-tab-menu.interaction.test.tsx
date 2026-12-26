@@ -119,7 +119,7 @@ it("cancels with Escape without dismissing a tab and restores the trigger's focu
   await userEvent.keyboard("{Escape}");
   expect(screen.queryByRole("menu")).toBeNull();
   expect(document.activeElement).toBe(pick("Beta"));
-  expect(screen.getAllByRole("tab")).toHaveLength(3);
+  expect(document.querySelectorAll(".workbench-tab")).toHaveLength(3);
   expect(pane.onCloseManual).not.toHaveBeenCalled();
 });
 

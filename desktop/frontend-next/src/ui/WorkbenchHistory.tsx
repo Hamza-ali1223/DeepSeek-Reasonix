@@ -5,7 +5,6 @@ import type { AgentPort } from "../port/port";
 import type { GitHistory } from "../port/workspace";
 import { layoutGraph, type GraphRow } from "../state/gitgraph";
 import { GitCommitDetail } from "./GitCommitDetail";
-import { StudioIcon } from "./StudioIcon";
 import { WorkbenchState } from "./WorkbenchState";
 
 // The board writes a commit's age as a bare count and unit, no "ago".
@@ -24,13 +23,11 @@ const x = (lane: number) => PAD + lane * COL;
 
 type Read = { k: "idle" } | { k: "loading" } | { k: "ready"; history: GitHistory } | { k: "failed"; why: string };
 
-// The commit graph beside the changes: what the project's history looks like,
-// read from git and never changed from here. It reads when opened and again when
-// stamp moves (the agent wrote, the changes or the branch moved), so a closed
-// section costs nothing and an open one does not go on showing a past tip.
-export function WorkbenchHistory({ port, repo, branch, stamp = "" }: { port: AgentPort; repo?: string; branch?: string; stamp?: string }) {
+// The commit graph: what the project's history looks like, read from git and
+// never changed from here. It reads once shown and again when stamp moves (the
+// agent wrote, the changes or the branch moved), so out of sight it costs nothing.
+export function WorkbenchHistory({ port, repo, branch, shown = true, stamp = "" }: { port: AgentPort; repo?: string; branch?: string; shown?: boolean; stamp?: string }) {
   const [openId, setOpenId] = useState("");
-  const [shown, setShown] = useState(true);
   const [read, setRead] = useState<Read>({ k: "idle" });
   const latest = useRef(0);
   const seen = useRef<string | null>(null);
@@ -62,12 +59,7 @@ ${stamp}`;
   const graph = history?.repo ? layoutGraph(history.commits) : null;
   const now = Date.now();
   return (
-    <details className="workbench-history" open={shown} onToggle={(e) => setShown(e.currentTarget.open)}>
-      <summary>
-        <StudioIcon name="down" className="gh-fold" />
-        <span>{t("workbench.commit_history")}</span>
-        {branch && <small className="gh-branch">{branch}</small>}
-      </summary>
+    <div className="workbench-history">
       {read.k === "loading" && <p className="gh-note" role="status">{t("common.loading")}</p>}
       {read.k === "failed" && (
         <p className="gh-note refine-error" role="alert">
@@ -82,7 +74,7 @@ ${stamp}`;
           {graph.rows.map((row) => (
             <li key={row.commit.id} className="gh-item">
               <button type="button" className="gh-row" data-action="workbench.commit" data-target={row.commit.id} aria-expanded={openId === row.commit.id}
-                title={`${row.commit.id.slice(0, 7)}  ${row.commit.subject}`} onClick={() => setOpenId(openId === row.commit.id ? "" : row.commit.id)}>
+                title={[row.commit.id.slice(0, 7), row.commit.subject, ...row.commit.refs].join("  ")} onClick={() => setOpenId(openId === row.commit.id ? "" : row.commit.id)}>
                 {graph.lanes > 1 && <Lanes row={row} width={PAD * 2 + Math.max(graph.lanes - 1, 0) * COL} />}
                 <code className="gh-hash">{row.commit.id.slice(0, 7)}</code>
                 <span className="gh-subject">{row.commit.subject}</span>
@@ -97,7 +89,7 @@ ${stamp}`;
           {history?.truncated && <li className="gh-more">{t("workbench.only_the_most_recent_commits")}</li>}
         </ol>
       )}
-    </details>
+    </div>
   );
 }
 

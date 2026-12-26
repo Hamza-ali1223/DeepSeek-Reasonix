@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,13 +8,25 @@ import { MockPort } from "../port/mock";
 import { HttpError, type AgentPort, type WorkspaceChange } from "../port/port";
 import type { GitRepoRow } from "../port/workspace";
 import { WorkbenchChanges } from "./WorkbenchChanges";
-import { WorkbenchGit } from "./WorkbenchGit";
+import { ExplorerViews } from "./ExplorerViews";
+import type { ExplorerView } from "./useExplorerView";
 
 afterEach(cleanup);
 
 const mock = () => new MockPort();
 const row = (dir: string, name = dir || "ws", branch = "main"): GitRepoRow => ({ dir, name, branch, detached: false });
 const NO_COMMIT = { button: null, card: null };
+
+function Views({ port, changes = [], repos, remote = false, start = "changes", onOpen = () => {} }: {
+  port: MockPort; changes?: WorkspaceChange[]; repos: GitRepoRow[]; remote?: boolean; start?: ExplorerView; onOpen?: (path: string) => void;
+}) {
+  const [view, setView] = useState<ExplorerView>(start);
+  return <ExplorerViews port={port as unknown as AgentPort} view={view} onView={setView} changes={changes} repos={repos} wrote={0} current="" onOpen={onOpen} onChanged={() => {}} remote={remote} open files={null} />;
+}
+const choose = async (name: RegExp) => {
+  await userEvent.click(screen.getByRole("button", { name: /选择仓库/ }));
+  await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name }));
+};
 
 describe("the changes are a folder tree", () => {
   const list: WorkspaceChange[] = [
@@ -55,6 +68,16 @@ describe("the changes are a folder tree", () => {
     await userEvent.click(folderBox);
     expect(port.stageChanges).toHaveBeenLastCalledWith({ paths: ["internal/provider/openai/chunk.go", "internal/provider/retry.go"].sort((a, b) => a.localeCompare(b)), unstage: false });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  it("says a refused stage outside the scrolling rows, so it shows wherever they are scrolled to", async () => {
+    const port = mock() as unknown as AgentPort;
+    port.stageChanges = vi.fn(async () => { throw new Error("index.lock exists"); });
+    draw(port);
+    await userEvent.click(screen.getByRole("checkbox", { name: "暂存 main.go" }));
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toContain("index.lock");
+    expect(said.closest(".workbench-changes-list")).toBeNull();
   });
 });
 
@@ -123,73 +146,42 @@ describe("one change can be thrown away", () => {
   });
 });
 
-describe("a folder of projects shows each repository on its own", () => {
-  const draw = (port: AgentPort, repos = [row("api", "api", "main"), row("web", "web", "dev")]) => {
+describe("each repository of a folder of projects acts on its own", () => {
+  const draw = (port: MockPort) => {
     const onOpen = vi.fn();
-    render(<WorkbenchGit port={port} changes={[]} repos={repos} wrote={0} current="" onOpen={onOpen} onChanged={() => {}} remote={false} />);
+    render(<Views port={port} repos={[row("api", "api", "main"), row("web", "web", "dev")]} onOpen={onOpen} />);
     return onOpen;
   };
 
-  it("lists one section per repository with its branch and its own changes", async () => {
-    const port = mock();
-    port.repoChanges = { api: [{ path: "main.go", status: "M", unstaged: true }], web: [] };
-    draw(port as unknown as AgentPort);
-    const api = screen.getByRole("button", { name: /api/ });
-    expect(api.textContent).toContain("main");
-    expect(screen.getByRole("button", { name: /web/ }).textContent).toContain("dev");
-    expect(await screen.findByRole("button", { name: /^M\s?main\.go/ })).toBeTruthy();
-  });
-
-  it("stages in the repository it was ticked in, and the diff opens at the workspace-relative path", async () => {
+  it("stages in the repository that is chosen, and the diff opens at the workspace-relative path", async () => {
     const port = mock();
     port.repoChanges = { api: [{ path: "main.go", status: "M", unstaged: true }], web: [{ path: "app.ts", status: "M", unstaged: true }] };
     const stage = vi.spyOn(port, "stageChanges");
-    const onOpen = draw(port as unknown as AgentPort);
+    const onOpen = draw(port);
+    await userEvent.click(await screen.findByRole("button", { name: /^M\s?main\.go/ }));
+    expect(onOpen).toHaveBeenCalledWith("api/main.go");
+    await choose(/web/);
     await userEvent.click(await screen.findByRole("checkbox", { name: "暂存 app.ts" }));
     expect(stage).toHaveBeenLastCalledWith({ repo: "web", paths: ["app.ts"], unstage: false });
-    await userEvent.click(screen.getByRole("button", { name: /^M\s?main\.go/ }));
-    expect(onOpen).toHaveBeenCalledWith("api/main.go");
   });
 
-  it("collapses a repository to its heading", async () => {
-    const port = mock();
-    port.repoChanges = { api: [{ path: "main.go", status: "M", unstaged: true }], web: [] };
-    draw(port as unknown as AgentPort);
-    await screen.findByRole("button", { name: /^M\s?main\.go/ });
-    await userEvent.click(screen.getByRole("button", { name: /api/ }));
-    expect(screen.queryByRole("button", { name: /^M\s?main\.go/ })).toBeNull();
-  });
-
-  it("commits in the repository whose section asked", async () => {
+  it("commits in the repository that is chosen", async () => {
     const port = mock();
     port.repoChanges = { api: [{ path: "main.go", status: "M", staged: true }], web: [] };
     const propose = vi.spyOn(port, "proposeCommit");
     const commit = vi.spyOn(port, "commitStaged");
-    draw(port as unknown as AgentPort);
+    draw(port);
     await screen.findByRole("button", { name: /^M\s?main\.go/ });
-    await userEvent.click(screen.getAllByRole("button", { name: "提交…" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "提交…" }));
     await screen.findByRole("button", { name: "提交到本地" });
     expect(propose).toHaveBeenCalledWith(expect.anything(), "api");
     await userEvent.click(screen.getByRole("button", { name: "提交到本地" }));
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({ repo: "api" }));
   });
-
-  it("shows a workspace that is itself the repository as one section with no repository headings", () => {
-    const port = mock();
-    render(<WorkbenchGit port={port as unknown as AgentPort} changes={[{ path: "a.go", status: "M", unstaged: true }]} repos={[row("")]} wrote={0} current="" onOpen={() => {}} onChanged={() => {}} remote={false} />);
-    expect(screen.queryByRole("button", { name: /^ws/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /^M\s?a\.go/ })).toBeTruthy();
-  });
-
-  it("shows nothing for a folder git knows nothing about", () => {
-    const { container } = render(<WorkbenchGit port={mock() as unknown as AgentPort} changes={[]} repos={[]} wrote={0} current="" onOpen={() => {}} remote={false} />);
-    expect(container.textContent).toBe("");
-  });
 });
 
 describe("a push is previewed, then confirmed, and says why when it is refused", () => {
-  const draw = (port: MockPort, repos = [row("")]) =>
-    render(<WorkbenchGit port={port as unknown as AgentPort} changes={[]} repos={repos} wrote={0} current="" onOpen={() => {}} onChanged={() => {}} remote={false} />);
+  const draw = (port: MockPort, repos = [row("")]) => render(<Views port={port} repos={repos} start="history" />);
   const open = async () => userEvent.click(screen.getByRole("button", { name: "推送…" }));
 
   it("shows where it goes, what it sends and what it will not do, before anything is sent", async () => {
@@ -210,7 +202,7 @@ describe("a push is previewed, then confirmed, and says why when it is refused",
     const port = mock();
     const push = vi.spyOn(port, "push");
     draw(port, [row("api"), row("web")]);
-    await userEvent.click(screen.getAllByRole("button", { name: "推送…" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "推送…" }));
     await userEvent.click(await screen.findByRole("button", { name: "推送到 github.com" }));
     await waitFor(() => expect(push).toHaveBeenCalled());
     const sent = push.mock.calls[0][0];
@@ -254,7 +246,7 @@ describe("a push is previewed, then confirmed, and says why when it is refused",
   });
 
   it("offers no push where the workspace is remote", () => {
-    render(<WorkbenchGit port={mock() as unknown as AgentPort} changes={[]} repos={[row("")]} wrote={0} current="" onOpen={() => {}} onChanged={() => {}} remote />);
+    render(<Views port={mock()} repos={[row("")]} start="history" remote />);
     expect(screen.queryByRole("button", { name: "推送…" })).toBeNull();
   });
 });
@@ -264,8 +256,7 @@ describe("a commit opens into its files and each diff", () => {
     const port = mock();
     const files = vi.spyOn(port, "commitFiles");
     const diff = vi.spyOn(port, "commitDiff");
-    render(<WorkbenchGit port={port as unknown as AgentPort} changes={[]} repos={[row("")]} wrote={0} current="" onOpen={() => {}} onChanged={() => {}} remote={false} />);
-    await userEvent.click(screen.getByText("提交历史"));
+    render(<Views port={port} repos={[row("")]} start="history" />);
     const commit = await screen.findByRole("button", { name: /show the commit graph/ });
     await userEvent.click(commit);
     await waitFor(() => expect(files).toHaveBeenCalledWith("a1", undefined));

@@ -25,6 +25,7 @@ for (const scheme of ["light", "dark"]) {
     await page.waitForSelector(".compose");
     if (files) {
       await page.locator('.navbtn[aria-label="文件"]').first().click();
+      await page.locator('[data-action-click="workbench.view"][data-value="files"]').click();
       await page.waitForSelector(".workbench-filelist button");
     }
     const more = page.locator(".compose .turn-more");

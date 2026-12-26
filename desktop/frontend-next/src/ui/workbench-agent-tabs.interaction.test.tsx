@@ -35,8 +35,8 @@ function Harness({ port }: { port: Port }) {
   );
 }
 
-const tabs = () => [...document.querySelectorAll("[role=tab]:not([data-new])")].map((e) => e.textContent?.trim());
-const selected = () => document.querySelector("[role=tab][aria-selected=true]")?.textContent?.trim();
+const tabs = () => [...document.querySelectorAll(".workbench-tab:not([data-new])")].map((e) => e.textContent?.trim());
+const selected = () => document.querySelector(".workbench-tab[aria-selected=true]")?.textContent?.trim();
 afterEach(cleanup);
 
 describe("sub-agent runs as workbench tabs", () => {

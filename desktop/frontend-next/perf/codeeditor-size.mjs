@@ -17,6 +17,7 @@ try {
     await page.goto(BASE, { waitUntil: "networkidle" });
     await page.waitForSelector(".app");
     await page.locator('.navbtn[aria-label="文件"]').first().click();
+    await page.locator('[data-action-click="workbench.view"][data-value="files"]').click();
     await page.waitForSelector(".workbench-filelist button");
     await page.getByText("README.md").first().click();
     await page.getByRole("button", { name: "编辑", exact: true }).click();

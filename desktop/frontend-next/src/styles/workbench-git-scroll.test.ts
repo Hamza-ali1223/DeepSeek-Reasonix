@@ -1,14 +1,20 @@
 import { expect, it } from "vitest";
+import views from "./explorer-views.css?raw";
+import studio from "./studio.css?raw";
+import graph from "./gitgraph.css?raw";
 
-const CSS = import.meta.glob("./studio.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const css = CSS["./studio.css"]!;
+const rule = (css: string, selector: string): string => {
+  const at = css.indexOf(selector + " {");
+  return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+};
 
-// A workspace of several repositories wraps their sections in one container. Left
-// unbounded it grows to the full height of every change and pushes the file list
-// out of the explorer, so it has to cap its height and scroll on its own.
-it("caps the multi-repository Git panel and lets it scroll", () => {
-  const rule = css.match(/\.workbench-git\s*\{([^}]*)\}/)?.[1] ?? "";
-  expect(rule).toMatch(/max-height:\s*\d+%/);
-  expect(rule).toMatch(/overflow-y:\s*auto/);
-  expect(rule).toMatch(/min-height:\s*0/);
+// Each view fills the column and scrolls its own list, so the bar under it stays
+// on screen however many rows there are.
+it("gives each view the column's height and lets only its list scroll", () => {
+  expect(rule(views, ".explorer-view")).toMatch(/flex:\s*1;\s*min-height:\s*0/);
+  expect(rule(views, ".explorer-bar")).toMatch(/flex:\s*none/);
+  for (const list of [rule(studio, ".workbench-changes-list"), rule(graph, ".workbench-history")]) {
+    expect(list).toMatch(/flex:\s*1;\s*min-height:\s*0/);
+    expect(list).toMatch(/overflow-y:\s*auto/);
+  }
 });
