@@ -13,7 +13,7 @@ const check = (name, ok, detail = "") => {
 
 const SCENES = [
   { name: "conversation", q: "?pref=zh&ws=2&sess=6&turns=3" },
-  { name: "files panel", q: "?pref=zh&ws=2&sess=6&turns=2", act: async (p) => { await p.locator('.navbtn[aria-label="文件"]').first().click(); await p.waitForSelector(".workbench-filelist button"); } },
+  { name: "files panel", q: "?pref=zh&ws=2&sess=6&turns=2", act: async (p) => { await p.locator('.navbtn[aria-label="文件"]').first().click(); await p.locator('[data-action-click="workbench.view"][data-value="files"]').click(); await p.waitForSelector(".workbench-filelist button"); } },
   { name: "side panel", q: "?pref=zh&turns=2", act: async (p) => { await p.locator('[data-action="side.toggle"]').click(); await p.waitForSelector(".sidepanel"); } },
   { name: "narrow", q: "?pref=zh&ws=2&sess=6&turns=2", w: 390 },
   { name: "settings", q: "?pref=zh&turns=2", tabs: true },

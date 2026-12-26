@@ -52,8 +52,7 @@ it("offers a newer release in the sidebar footer and opens the version page from
   expect(notice.closest(".railfoot")).not.toBeNull();
   await userEvent.click(notice);
   await waitFor(() => expect(document.querySelector(".app")!.hasAttribute("data-prefs")).toBe(true));
-  const tabs = await screen.findAllByRole("tab");
-  expect(tabs.find((el) => el.getAttribute("aria-selected") === "true")?.getAttribute("data-value")).toBe("account");
+  await waitFor(() => expect(document.querySelector('.prefs-sheet [role="tab"][aria-selected="true"]')?.getAttribute("data-value")).toBe("account"));
   expect(await screen.findByText(/2\.58\.0/, { selector: ".prefs-sheet *" })).toBeTruthy();
   stop();
 });

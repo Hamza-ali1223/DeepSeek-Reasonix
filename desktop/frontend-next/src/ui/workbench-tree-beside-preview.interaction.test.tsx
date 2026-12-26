@@ -26,7 +26,7 @@ it("keeps the file tree in view when a file is picked from it", async () => {
   const row = container.querySelector<HTMLElement>('[data-action-click="workbench.file"]')!;
   const path = row.dataset.target!;
   await user.click(row);
-  expect(screen.getAllByRole("tab").length).toBeGreaterThan(0);
+  expect(container.querySelectorAll(".workbench-tab").length).toBeGreaterThan(0);
   expect(filesShown(container)).toBe(true);
   expect(container.querySelector<HTMLElement>(`[data-action-click="workbench.file"][data-target="${path}"]`)).toBeTruthy();
 });
@@ -40,7 +40,7 @@ it("lets the next file be picked from the same tree without reopening it", async
   await user.click(container.querySelector<HTMLElement>('[data-target="a.md"]')!);
   await user.click(container.querySelector<HTMLElement>('[data-target="b.md"]')!);
   expect(filesShown(container)).toBe(true);
-  expect(screen.getAllByRole("tab")).toHaveLength(2);
+  expect(container.querySelectorAll(".workbench-tab")).toHaveLength(2);
 });
 
 it("leaves the tree where the user put it when its file is closed", async () => {

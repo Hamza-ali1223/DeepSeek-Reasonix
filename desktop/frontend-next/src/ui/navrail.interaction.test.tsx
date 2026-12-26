@@ -186,7 +186,7 @@ it.each(["on", "off"])("reaches usage, account, and settings with the rail %s", 
     const button = within(menuEntry ? screen.getByRole("menu") : entries).getByRole(menuEntry ? "menuitem" : "button", { name: new RegExp(`^${label}`) });
     if (action) expect(entries.querySelector(`[data-action="${action}"]`)).toBe(button);
     await userEvent.click(button);
-    expect((await screen.findByRole("tabpanel")).getAttribute("data-sec")).toBe(section);
+    await waitFor(() => expect(document.querySelector('.prefs-sheet [role="tabpanel"]')?.getAttribute("data-sec")).toBe(section));
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull();
   }

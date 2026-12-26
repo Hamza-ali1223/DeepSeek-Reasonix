@@ -45,6 +45,8 @@ describe("fluid workbench states", () => {
 
     await userEvent.click(filesToggle);
     await waitFor(() => expect(wb.hasAttribute("data-empty")).toBe(false));
+    // The open explorer marks its changes itself.
+    expect(filesToggle.querySelector(".workbench-files-count")).toBeNull();
     expect(container.querySelector(".workbench-body")?.hasAttribute("data-files")).toBe(true);
   });
 

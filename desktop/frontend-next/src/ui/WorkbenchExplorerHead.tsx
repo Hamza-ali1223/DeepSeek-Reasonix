@@ -9,7 +9,6 @@ import { StudioIcon } from "./StudioIcon";
  *  the workspace is already what you are looking at. */
 export function WorkbenchExplorerHead({
   port,
-  count,
   revealable,
   hidden,
   onHidden,
@@ -17,7 +16,6 @@ export function WorkbenchExplorerHead({
   openWith,
 }: {
   port: AgentPort;
-  count: number;
   revealable: boolean;
   hidden: boolean;
   onHidden: (on: boolean) => void;
@@ -36,7 +34,6 @@ export function WorkbenchExplorerHead({
   return (
     <div className="workbench-explorer-head">
       <span>{t("workbench.explorer")}</span>
-      <small>{count}</small>
       <button
         className="workbench-open-editor"
         data-action="workbench.hidden"

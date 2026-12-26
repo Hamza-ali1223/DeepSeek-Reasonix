@@ -20,10 +20,7 @@ interface Props {
   // surface cannot refresh the list, so it offers neither.
   onChanged?: () => void;
   commit: { button: ReactNode; card: ReactNode };
-  // What the head carries beyond the commit button: the push of this repository.
-  actions?: ReactNode;
-  below?: ReactNode;
-  // Opens the changes page from this section's title; absent where no page can show this repository.
+  // Opens the changes page; absent where no page can show this repository.
   onOpenPage?: () => void;
 }
 
@@ -40,8 +37,7 @@ const withRepo = (repo: string | undefined, req: StageRequest): StageRequest => 
 // What differs as a folder tree, without opening anything, and which of it the next
 // commit will record: the index is what a commit reads, so it is shown and changed
 // here, a folder at a time or a file at a time. A change can also be thrown away.
-export function WorkbenchChanges({ port, workspaceRoot, changes, repo, current, onOpen, onMenu, onChanged, commit, actions, below, onOpenPage }: Props) {
-  const [folded, setFolded] = useState(false);
+export function WorkbenchChanges({ port, workspaceRoot, changes, repo, current, onOpen, onMenu, onChanged, commit, onOpenPage }: Props) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [shut, setShut] = useState<Set<string>>(new Set());
@@ -149,36 +145,36 @@ export function WorkbenchChanges({ port, workspaceRoot, changes, repo, current, 
       );
     });
 
+  const staged = changes.filter((c) => c.staged).length;
+  const said = t("workbench.n_of_m_staged", { n: staged, m: changes.length });
   return (
     <div className="workbench-changes">
-      <div className="workbench-explorer-head">
-        <button type="button" className="workbench-section-fold" data-action="workbench.section-fold" data-target="changes" aria-expanded={!folded}
-          aria-label={t(folded ? "workbench.expand_section" : "workbench.collapse_section", { name: t("common.changes") })} onClick={() => setFolded(!folded)}>
-          <StudioIcon name={folded ? "chevron" : "down"} />
-        </button>
-        {onOpenPage ? (
-          <button type="button" className="workbench-section-title" data-action="workbench.changes-page" onClick={onOpenPage}>{t("common.changes")}</button>
-        ) : <span>{t("common.changes")}</span>}
-        <small>{t("common.n_files", { n: changes.length })}</small>
-        {onChanged && (
-          <button type="button" className="btn sm workbench-stage-all" data-action="workbench.stage-all" disabled={busy}
-            onClick={() => void stage({ all: true, unstage: settled })}>
-            {t(settled ? "workbench.unstage_all" : "workbench.stage_all")}
-          </button>
+      <div className="workbench-changes-list">
+        {rows(tree, 0)}
+        {changes.length === 0 && <p className="workbench-no-files">{t("workbench.no_changes")}</p>}
+        {drawn.left <= 0 && changes.length > drawn.files && (
+          <div className="workbench-change-more">
+            <span>{t("workbench.n_more_not_shown", { n: changes.length - drawn.files })}</span>
+            <button type="button" className="btn sm" data-weak="" data-action="workbench.more-changes" onClick={() => setLimit((n) => n + ROW_PAGE)}>
+              {t("workbench.show_n_more", { n: ROW_PAGE })}
+            </button>
+          </div>
         )}
-        {onChanged && commit.button}
-        {onChanged && actions}
       </div>
-      {commit.card}
-      {below}
       {failure && <p className="refine-error workbench-stage-error" role="alert">{failure}</p>}
-      {!folded && rows(tree, 0)}
-      {!folded && drawn.left <= 0 && changes.length > drawn.files && (
-        <div className="workbench-change-more">
-          <span>{t("workbench.n_more_not_shown", { n: changes.length - drawn.files })}</span>
-          <button type="button" className="btn sm" data-weak="" data-action="workbench.more-changes" onClick={() => setLimit((n) => n + ROW_PAGE)}>
-            {t("workbench.show_n_more", { n: ROW_PAGE })}
-          </button>
+      {commit.card}
+      {changes.length > 0 && (
+        <div className="explorer-bar">
+          {onOpenPage ? (
+            <button type="button" className="explorer-bar-say" data-action="workbench.changes-page" title={t("workbench.open_every_change")} onClick={onOpenPage}>{said}</button>
+          ) : <span className="explorer-bar-say">{said}</span>}
+          {onChanged && (
+            <button type="button" className="btn sm workbench-stage-all" data-action="workbench.stage-all" disabled={busy}
+              onClick={() => void stage({ all: true, unstage: settled })}>
+              {t(settled ? "workbench.unstage_all" : "workbench.stage_all")}
+            </button>
+          )}
+          {onChanged && commit.button}
         </div>
       )}
     </div>

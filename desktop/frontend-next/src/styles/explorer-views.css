@@ -1,0 +1,47 @@
+.explorer-where { flex: none; height: 30px; padding: 0 10px 0 6px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.explorer-repo { min-width: 0; }
+.explorer-repo-button { max-width: 100%; height: 24px; padding: 0 6px; display: flex; align-items: center; gap: 4px; border: 0; border-radius: var(--r-xs); background: none; color: var(--text); font: var(--w-semi) var(--fs-meta)/1.4 var(--ui); cursor: pointer; }
+.explorer-repo-button:hover, .explorer-repo-button[aria-expanded="true"] { background: var(--overlay); }
+.explorer-repo-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.explorer-repo-button b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.explorer-where svg { flex: none; width: 12px; height: 12px; color: var(--faint); }
+.explorer-where .gh-branch { flex: 1; min-width: 0; padding-inline-start: 4px; display: flex; align-items: center; gap: 4px; color: var(--muted); font: var(--w-reg) var(--fs-meta)/1.4 var(--ui); }
+.gh-branch > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explorer-tabs { position: relative; isolation: isolate; anchor-scope: --explorer-tab; flex: none; margin: 4px 6px 6px; padding: 2px; display: flex; border-radius: var(--r-sm); background: var(--overlay); }
+.explorer-tabs button { flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: var(--r-xs); background: none; color: var(--muted); font: var(--w-med) var(--fs-meta)/1.4 var(--ui); cursor: pointer; transition: background var(--m-line), color var(--m-line); }
+.explorer-tabs button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explorer-tabs button:hover { color: var(--text); }
+.explorer-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); }
+@supports (anchor-scope: --explorer-tab) {
+  .explorer-tabs button[aria-selected="true"] { anchor-name: --explorer-tab; background: none; }
+  .explorer-tabs::before { content: ""; position: absolute; z-index: -1; position-anchor: --explorer-tab; inset: anchor(top) anchor(right) anchor(bottom) anchor(left); border-radius: var(--r-xs); background: var(--surface); transition: left var(--t-card) var(--ease-out), right var(--t-card) var(--ease-out); }
+}
+.explorer-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.explorer-tabs i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--cat-1); }
+.explorer-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.explorer-view[hidden] { display: none; }
+.explorer-view :is(.commit-card, .push-card) { flex: 0 1 auto; min-height: 0; max-height: 70%; margin: 6px 10px 8px; overflow-y: auto; }
+.explorer-bar { flex: none; min-height: 44px; padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--hair); }
+.explorer-bar-say { flex: 1 1 auto; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; color: var(--muted); font: var(--w-reg) var(--fs-meta)/1.4 var(--ui); text-align: start; font-variant-numeric: tabular-nums; }
+button.explorer-bar-say { cursor: pointer; }
+button.explorer-bar-say:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.explorer-bar-say:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.explorer-bar .btn { flex: none; height: 24px; padding: 0 10px; margin: 0; font-size: var(--fs-meta); }
+.push-track-ends { flex: 1 0 100%; min-width: 0; display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font: var(--w-med) var(--fs-micro)/1.2 var(--mono); }
+.push-track-ends span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.push-track-line { position: relative; flex: 1 0 100%; height: 10px; margin-bottom: 2px; }
+.push-track-line::before { content: ""; position: absolute; inset: 4px 4px auto; height: 2px; border-radius: 1px; background: var(--border); transition: background var(--t-card) var(--ease-out); }
+.push-track-line::after { content: ""; position: absolute; inset-inline-end: 0; top: 0; box-sizing: border-box; width: 10px; height: 10px; border: 2px solid var(--cat-1); border-radius: 50%; background: var(--page); }
+.push-track-line i { position: absolute; top: 1px; inset-inline-start: calc(var(--at) * 12px); width: 8px; height: 8px; border-radius: 50%; background: var(--cat-1); transition: inset-inline-start var(--t-panel) var(--ease-out); z-index: 1; }
+.push-track-line[data-clear]::before { background: var(--cat-1); }
+.push-track-line[data-clear]::after { background: var(--cat-1); }
+.push-track-line[data-clear] i { inset-inline-start: calc(100% - 9px); }
+.file-tray { justify-content: flex-end; }
+.file-tray-files { flex: 1 0 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow-y: auto; }
+.file-tray-files button { max-width: 100%; height: 24px; padding: 0 8px 0 6px; display: flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: var(--r-xs); background: var(--surface); color: var(--text); font: var(--w-reg) var(--fs-meta)/1.4 var(--ui); cursor: pointer; }
+.file-tray-files button[data-offer] { border-style: dashed; background: none; color: var(--muted); }
+.file-tray-files button:hover { background: var(--overlay); color: var(--text); }
+.file-tray-files button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.file-tray-files span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-tray-files svg { flex: none; width: 12px; height: 12px; color: var(--faint); }
+@media (prefers-reduced-motion: reduce) { .explorer-tabs::before, .push-track-line::before, .push-track-line i { transition: none; } }

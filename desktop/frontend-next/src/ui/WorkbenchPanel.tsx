@@ -12,7 +12,6 @@ import { useBrowserSelection } from "./useBrowserSelection";
 import { useColumnOpening } from "./useColumnOpening";
 import { WorkbenchLauncher } from "./WorkbenchLauncher";
 import { WorkbenchStatus } from "./WorkbenchStatus";
-import { WorkbenchFileTree } from "./WorkbenchFileTree";
 import { WorkbenchChangesPage } from "./WorkbenchChangesPage";
 import { UnifiedDiff } from "./UnifiedDiff";
 import { leave, slideAway, useEnteringTabs, useOpenSlide, useOverflowTabs, useSwitchFade } from "./workbench_motion";
@@ -37,7 +36,8 @@ import { useTabClose } from "./useTabClose";
 import { BrowserTabMenu } from "./BrowserTabMenu";
 import { WorkbenchFileMenu, type FileMenu } from "./WorkbenchFileMenu";
 import { useWorkbenchTextMenu } from "./useWorkbenchTextMenu";
-import { WorkbenchGit } from "./WorkbenchGit";
+import { WorkbenchExplorer } from "./WorkbenchExplorer";
+import { useExplorerView } from "./useExplorerView";
 import { useGitRepos } from "./useGitRepos";
 import { WorkbenchExplorerHead } from "./WorkbenchExplorerHead";
 import { WorkbenchFileBar, type FileMode } from "./WorkbenchFileBar";
@@ -55,7 +55,6 @@ const DocumentPreview = lazy(() => import("./document/DocumentPreview"));
 const CodeEditor = lazy(() => import("./CodeEditor"));
 
 import { treeRows } from "./workbench_tree";
-import { ExplorerResize } from "./ExplorerResize";
 import { AgentRunView } from "./AgentRunView";
 import { JobRunView } from "./JobRunView";
 import { useAgentTabs, type AgentRequest } from "./useAgentTabs";
@@ -143,8 +142,10 @@ export function WorkbenchPanel({
   const toggleLauncher = () => { supersede(); setLauncher((open) => !open); };
   const [cursor, setCursor] = useState<[string, number]>(["", 1]);
   const [reread, setReread] = useState(0);
+  const explorerOpen = showFiles && !launcher;
+  const explorer = useExplorerView(changes.length > 0, shown && explorerOpen);
   const chooseFiles = () => {
-    supersede(); setLauncher(false); setShowFiles(true);
+    supersede(); setLauncher(false); setShowFiles(true); explorer.show("files");
     requestAnimationFrame(() => frame.current?.querySelector<HTMLInputElement>(".workbench-search input")?.focus());
   };
   const toggleExplorer = () => { supersede(); setLauncher(false); setShowFiles((on) => launcher || !on); };
@@ -492,7 +493,7 @@ export function WorkbenchPanel({
           onClick={toggleExplorer}
         >
           <StudioIcon name="folder" />
-          {changes.length > 0 && <small className="workbench-files-count">{changes.length}</small>}
+          {changes.length > 0 && !explorerOpen && <small className="workbench-files-count">{changes.length}</small>}
         </TooltipButton>
         <div
           className="workbench-tablist"
@@ -603,7 +604,7 @@ export function WorkbenchPanel({
         )}
       </header>
       {closeFailure && <div className="workbench-error workbench-close-error" role="alert">{closeFailure}</div>}
-      <div className="workbench-body" data-files={showFiles && !launcher ? "" : undefined}>
+      <div className="workbench-body" data-files={explorerOpen ? "" : undefined}>
         <main className="workbench-canvas">
           {failed && (launcher || active?.kind !== "file") && (
             <div className="workbench-error" role="alert">
@@ -715,68 +716,51 @@ export function WorkbenchPanel({
           )}
           </div>
         </main>
-        <aside className="workbench-explorer">
-          <ExplorerResize />
-          <WorkbenchExplorerHead
-            port={port}
-            count={files.length + directories.length}
-            revealable={revealable}
-            hidden={hidden}
-            onHidden={(on) => {
-              setShowsHiddenFiles(on);
-              setHidden(on);
-            }}
-            onReveal={() => reveal("")}
-            openWith={hub && !remote ? <OpenWithMenu hub={hub} root={workspaceRoot} platform={platform} onError={(e) => setListFailed(reason(e))} /> : undefined}
-          />
-          <label className="workbench-search">
-            <StudioIcon name="search" />
-            <input
-              aria-label={t("workbench.search_files")}
-              data-action="workbench.search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("workbench.search_files")}
+        <WorkbenchExplorer
+          port={port}
+          workspaceRoot={workspaceRoot}
+          head={(
+            <WorkbenchExplorerHead
+              port={port}
+              revealable={revealable}
+              hidden={hidden}
+              onHidden={(on) => {
+                setShowsHiddenFiles(on);
+                setHidden(on);
+              }}
+              onReveal={() => reveal("")}
+              openWith={hub && !remote ? <OpenWithMenu hub={hub} root={workspaceRoot} platform={platform} onError={(e) => setListFailed(reason(e))} /> : undefined}
             />
-            {query && (
-              <button data-action="workbench.clear-search" aria-label={t("common.clear_search")} onClick={() => setQuery("")}>
-                <StudioIcon name="close" />
-              </button>
-            )}
-          </label>
-          {listFailed && (
-            <div className="workbench-error" role="alert">
-              {listFailed}
-            </div>
           )}
-          {/* What differs, without opening anything. The tree marks a changed
-              file only once its folder is expanded, so a change three levels
-              down was invisible until someone went looking for it. */}
-          <WorkbenchGit
-            port={port}
-            workspaceRoot={workspaceRoot}
-            changes={changes}
-            repos={gitRepos.repos}
-            failure={gitRepos.failure}
-            onRetry={gitRepos.retry}
-            wrote={wrote}
-            current={active?.kind === "file" && mode === "diff" ? active.path : ""}
-            onOpen={(path) => {
-              openFile(path);
-              setMode("diff");
-            }}
-            onMenu={offerMenu}
-            onChanged={onTreeChanged}
-            remote={remote}
-            onOpenPage={changes.length > 0 ? openChanges : undefined}
-          />
-          <WorkbenchFileTree rows={rows} collapsed={collapsed} workspaceRoot={workspaceRoot} changes={changes}
-            current={active?.kind === "file" ? active.path : ""} onFolder={(path) => void toggleFolder(path)} onFile={openFile} onMenu={offerMenu} />
-          {menu?.scope === scope && shown && (
+          open={shown && explorerOpen}
+          view={explorer.view}
+          onView={explorer.pick}
+          git={gitRepos}
+          changes={changes}
+          wrote={wrote}
+          remote={remote}
+          diffing={active?.kind === "file" && mode === "diff" ? active.path : ""}
+          file={active?.kind === "file" ? active.path : ""}
+          onDiff={(path) => {
+            openFile(path);
+            setMode("diff");
+          }}
+          onChanged={onTreeChanged}
+          onOpenPage={changes.length > 0 ? openChanges : undefined}
+          onMenu={offerMenu}
+          query={query}
+          onQuery={setQuery}
+          failure={listFailed}
+          rows={rows}
+          collapsed={collapsed}
+          onFolder={(path) => void toggleFolder(path)}
+          onFile={openFile}
+          onAddToChat={onAddToChat}
+          menu={menu?.scope === scope && shown && (
             <WorkbenchFileMenu key={menu.id} menu={menu} root={workspaceRoot}
               revealable={revealable} platform={platform} onReveal={reveal} onAddToChat={onAddToChat} onClose={closeMenu} />
           )}
-        </aside>
+        />
       </div>
       {textMenu.menu}
       {asking && (

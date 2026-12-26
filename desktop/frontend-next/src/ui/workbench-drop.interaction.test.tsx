@@ -21,7 +21,8 @@ function transfer() {
   };
 }
 
-function draw(root = "/workspace", setup?: (port: MockPort) => void) {
+function draw(root = "/workspace", setup?: (port: MockPort) => void, view = "files") {
+  localStorage.setItem("rx-wb-view", view);
   const port = new MockPort();
   setup?.(port);
   const dropRefs = vi.spyOn(port, "dropRefs").mockImplementation(async (paths) => paths.map((path) => ({
@@ -84,6 +85,7 @@ it("references search results and changed files through the same intake", async 
     return found!;
   });
   drag(row, box);
+  fireEvent.click(screen.getByRole("tab", { name: /^改动/ }));
   drag(document.querySelector<HTMLElement>('[data-action-click="workbench.diff"]')!, box);
   await waitFor(() => expect(screen.getAllByRole("button", { name: "移除 retry.go" })).toHaveLength(2));
   expect(dropRefs.mock.calls).toEqual([[["/workspace/internal/provider/retry.go"]], [["/workspace/internal/provider/retry.go"]]]);
@@ -93,7 +95,7 @@ it("keeps the nested repository prefix when dragging changed files", async () =>
   const { box, dropRefs } = draw("/workspace", (port) => {
     port.repoRows = [{ dir: "apps/site", name: "site", branch: "main", detached: false }];
     port.repoChanges = { "apps/site": [{ path: "README.md", status: "M" }] };
-  });
+  }, "changes");
   const row = await waitFor(() => {
     const found = document.querySelector<HTMLElement>('[data-repo="apps/site"] [data-action-click="workbench.diff"]');
     expect(found).toBeTruthy();

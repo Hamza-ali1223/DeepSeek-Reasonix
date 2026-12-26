@@ -18,6 +18,7 @@ try {
     await page.goto(BASE, { waitUntil: "networkidle" });
     await page.waitForSelector(".app");
     await page.locator('.navbtn[aria-label="文件"]').first().click();
+    await page.locator('[data-action-click="workbench.view"][data-value="files"]').click();
     await page.waitForSelector(".workbench-filelist button");
     const read = () => page.evaluate(() => {
       const pane = document.querySelector(".pane");

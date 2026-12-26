@@ -185,7 +185,7 @@ describe("opening an HTML file from the explorer", () => {
     await act(async () => answer(page()));
     expect(unseenPageOpenings(port)).toHaveLength(0);
     expect(screen.queryByRole("tab", { name: "Landing" })).toBeNull();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["index.html"]);
+    expect([...document.querySelectorAll(".workbench-tab")].map((tab) => tab.textContent)).toEqual(["index.html"]);
     expect(screen.getByRole("tab", { name: "index.html" }).getAttribute("aria-selected")).toBe("true");
     expect(unseenPageOpenings(port)).toHaveLength(0);
   });
