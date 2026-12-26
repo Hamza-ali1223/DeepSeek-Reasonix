@@ -18,6 +18,7 @@ try {
     await page.waitForSelector(".app");
     await page.locator('.navbtn[aria-label="文件"]').first().click();
     await page.waitForSelector(".workbench-explorer-head");
+    await page.locator('[data-action-click="workbench.view"][data-value="files"]').click();
     await page.waitForSelector(".workbench-filelist button");
     const read = await page.evaluate(() => {
       const px = (el, prop) => parseFloat(getComputedStyle(el)[prop]);

@@ -196,25 +196,14 @@
 .wb-diff-text { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .wb-changes-hint { margin: 0; padding: 10px 12px; color: var(--faint); font: var(--w-reg) var(--fs-micro)/1.5 var(--ui); }
 
-.workbench-explorer :is(.workbench-explorer-head, .workbench-history > summary) {
+.workbench-explorer .workbench-explorer-head {
   height: 34px; padding: 0 10px 0 6px; gap: 6px; justify-content: flex-start; border-bottom: 0; background: var(--page);
   color: var(--text); font: var(--w-semi) var(--fs-ui)/1 var(--ui); text-transform: none;
 }
-.workbench-explorer .workbench-explorer-head small, .workbench-history > summary small { margin-left: auto; color: var(--faint); font: var(--w-med) var(--fs-meta)/1 var(--ui); }
-.workbench-explorer .workbench-explorer-head small + .btn, .workbench-explorer .workbench-explorer-head small ~ .btn { flex: none; }
-.workbench-explorer .workbench-changes > .workbench-explorer-head { height: auto; min-height: 34px; padding-block: 5px; flex-wrap: wrap; row-gap: 4px; }
-.workbench-explorer .workbench-changes > .workbench-explorer-head > :is(span, small, .workbench-section-title) { flex: none; white-space: nowrap; }
-.workbench-section-fold { width: 18px; height: 18px; padding: 0; display: grid; place-items: center; flex: none; border: 0; background: none; color: var(--faint); cursor: pointer; }
-.workbench-section-fold .studio-icon, .gh-fold { width: 12px; height: 12px; flex: none; color: var(--faint); transition: transform var(--t-line) ease; }
-.workbench-history:not([open]) > summary .gh-fold { transform: rotate(-90deg); }
-.workbench-section-title { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.workbench-section-title:hover { text-decoration: underline; text-underline-offset: 3px; }
-.workbench-history { border-bottom: 0; }
 .gh-hash { flex: none; width: 58px; color: var(--faint); font: var(--w-reg) var(--fs-micro)/1 var(--mono); }
-.gh-row .gh-subject { color: var(--text); }
+.gh-row .gh-subject { min-width: 88px; color: var(--text); }
 .gh-row .gh-meta { margin-left: auto; flex: none; color: var(--faint); }
 .workbench-explorer .commit-open { border-color: var(--text); background: var(--text); color: var(--surface); }
-.workbench-files-head { position: static; }
 .workbench-diff:has(> .wb-diff) { padding: 0; }
 
 .workbench-tab { transition: background-color var(--t-line) ease, border-color var(--t-line) ease, color var(--t-line) ease; }
@@ -350,12 +339,13 @@ svg.studio-icon[data-lang="sheet"] { color: var(--ok); }
 .blogin-go { height: 32px; padding: 0 14px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--accent); color: var(--accent-fg); font: var(--w-med) var(--fs-ui) var(--ui); cursor: pointer; }
 .blogin-go:disabled { opacity: .5; cursor: default; }
 .sidecontent > footer .sidequote { font-weight: var(--w-reg); }
-.workbench-explorer .workbench-history > summary { height: 32px; margin-top: 4px; padding: 0 10px 0 12px; font: var(--w-bold, 700) var(--fs-meta)/1 var(--ui); }
-.workbench-history > summary small { font: var(--w-med) var(--fs-meta)/1 var(--ui); }
-.workbench-history .gh-row { gap: 8px; height: 26px; padding: 0 12px 0 30px; font: var(--w-med) var(--fs-meta)/1 var(--ui); }
-.workbench-history .gh-row:has(.gh-lanes) { padding-left: 12px; }
+.workbench-history .gh-row { gap: 8px; height: 26px; padding: 0 12px; font: var(--w-med) var(--fs-meta)/1 var(--ui); }
 .workbench-history .gh-hash { width: auto; font: var(--w-med) var(--fs-micro)/1 var(--mono); }
 .workbench-history .gh-meta { font: var(--w-med) var(--fs-micro)/1 var(--ui); }
+@container history (max-width: 230px) {
+  .workbench-history :is(.gh-hash, .gh-ref) { display: none; }
+  .workbench-history .gh-subject { min-width: 0; }
+}
 .wb-changes-head > b { flex: 0 1 auto; min-width: 0; max-width: 28%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-changes-head > span:not(.wb-changes-fill) { flex: 1 1 0; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-changes-head > .wb-changes-fill { flex: 0 0 0; }

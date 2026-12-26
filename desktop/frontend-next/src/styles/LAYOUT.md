@@ -331,6 +331,22 @@ the picker and keyboard navigation.
 - Inside the workbench the file tree is the left column and the open file the right, in the dock as
   well as full width. Choosing a file leaves the tree open; choosing any other surface takes the
   whole column and folds it. Below 760px the same rule holds with the tree folded by default.
+- The explorer shows one repository and one view of it: changes, history or files. Each view fills the
+  column and scrolls its own list, and the bar under it (`.explorer-bar`) carries that view's action alone:
+  commit, push, or adding files to the conversation. Repositories already looked at stay mounted and
+  hidden, so a commit message half written in one survives a look at another; only the chosen one is read.
+- The explorer opens at 190px in a 520px dock. Three tab labels fit that in both languages with a dot
+  where something waits, but not with a number: the numbers are in the bars below. The
+  tray gives its files a line of their own above the button; `perf/git-panel.mjs` measures the labels.
+- The chosen tab's fill is one pill (`.explorer-tabs::before`) anchored to it, so a change of view slides
+  the fill across. `anchor-scope` keeps it to its own strip, since every pane mounts one; an engine
+  without it fills the tab itself.
+- The push track (`.push-track`) is the graph's first lane laid on its side, so it takes that lane's
+  `--cat-1`. A push slides its dots to the upstream end; the dots are drawn from the last count, since by
+  then nothing is ahead.
+- A commit's subject keeps 88px beside its refs: refs shrink and ellipsize first, because the subject is
+  what the row is read for. Under 230px there is no room for both, so the hash and the refs leave the row
+  for its hover text.
 - The docked workbench uses the divider's remembered width. Pointer dragging and
   keyboard resizing share that width; there is no intermediate width preset.
 - Full-workbench view preserves the divider width and keeps the conversation and

@@ -78,6 +78,7 @@ try {
           if (!(await workbench.isVisible())) await page.locator('[data-action="chrome.more"]').click();
           await workbench.click();
           await page.locator('[data-action="workbench.launch-files"]').click();
+          await page.locator('[data-action-click="workbench.view"][data-value="files"]').click();
           await page.locator(".workbench-filelist button").filter({ hasText: "README.md" }).click();
           await page.locator(".workbench-save").waitFor();
           await page.evaluate(() => document.fonts.ready);

@@ -11,7 +11,7 @@ import type { AgentPort } from "../port/port";
 
 const onCloseManual = vi.fn();
 const filesShown = () => document.querySelector(".workbench-body")!.hasAttribute("data-files");
-const tabs = () => [...document.querySelectorAll("[role=tab]")].map((e) => e.textContent?.trim());
+const tabs = () => [...document.querySelectorAll(".workbench-tab")].map((e) => e.textContent?.trim());
 
 function Harness({ port, root = "/w", panel = true }: { port: AgentPort; root?: string; panel?: boolean }) {
   const [presses, setPresses] = useState(0);

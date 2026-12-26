@@ -188,7 +188,7 @@ describe("WorkbenchPanel", () => {
     await user.click(plus);
     expect(screen.getByRole("group", { name: "开始" })).toBeTruthy();
     expect(document.activeElement?.getAttribute("data-action")).toBe("workbench.launch-files");
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["README.md", "新标签"]);
+    expect([...container.querySelectorAll(".workbench-tab")].map((tab) => tab.textContent)).toEqual(["README.md", "新标签"]);
     expect(open).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "资源管理器" }).querySelector("small")).toBeNull();
     await user.keyboard("{Escape}");
@@ -199,11 +199,11 @@ describe("WorkbenchPanel", () => {
     await user.click(plus);
     await user.click(plus);
     expect(screen.queryByRole("group", { name: "开始" })).toBeNull();
-    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(container.querySelectorAll(".workbench-tab")).toHaveLength(1);
     expect(open).not.toHaveBeenCalled();
     await user.click(plus);
     await user.click(screen.getByRole("button", { name: "浏览器" }));
-    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(container.querySelectorAll(".workbench-tab")).toHaveLength(2);
     await user.click(screen.getByRole("tab", { name: "README.md" }).querySelector("button")!);
     expect(editor.state.doc.toString()).toContain("local draft");
   });
@@ -230,7 +230,7 @@ describe("WorkbenchPanel", () => {
     expect(screen.getByRole("tab", { name: "新标签" }).getAttribute("aria-selected")).toBe("true");
     await user.click(screen.getByRole("tab", { name: "Existing page" }).querySelector("button")!);
     expect(screen.queryByRole("group", { name: "开始" })).toBeNull();
-    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(container.querySelectorAll(".workbench-tab")).toHaveLength(1);
     expect(open).not.toHaveBeenCalled();
   });
 

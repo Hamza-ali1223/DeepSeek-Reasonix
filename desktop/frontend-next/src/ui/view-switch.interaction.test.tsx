@@ -29,7 +29,7 @@ describe("the window bar's view switch", () => {
     await screen.findByRole("button", { name: "工作台" });
     expect(document.querySelector(".pane > .tabs")).toBeNull();
     expect(document.querySelector(".pane .plan-peek")).toBeNull();
-    expect(document.querySelector('.pane [role="tab"][data-value]')).toBeNull();
+    expect(document.querySelector('.pane [role="tab"][data-value]:not(.explorer-tabs *)')).toBeNull();
   });
 
   it("opens the workbench from the bar and the same button closes it again", async () => {
