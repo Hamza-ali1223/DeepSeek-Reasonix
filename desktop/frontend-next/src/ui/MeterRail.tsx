@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { money } from "../i18n/format";
 import type { ContextBreakdown, JobEntry, JobOutput, McpEntry, SessionUsage } from "../port/port";
@@ -9,6 +9,8 @@ import { cacheRate as rateOf } from "../state/overview";
 import { SessionOverviewCard } from "./SessionOverviewCard";
 import type { CurrencyAmount, Metrics } from "../state/session_types";
 import { DeckChips, type Deck } from "./DeckChips";
+import { ContextGauge, contextReading } from "./ContextGauge";
+import { useContextBar } from "../state/context_bar";
 import { ContextSummaryCard } from "./ContextSummaryCard";
 import type { CompactAction } from "./CompactNow";
 import { useDismiss } from "./dismiss";
@@ -52,13 +54,15 @@ export function fitMeterRail(el: HTMLElement): number {
 }
 
 /** The numbers about this turn, in one row under the composer. */
-export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compact, cost, turnCost = [], wallet, hideAmounts, tasks, runs, jobs, onSettings, onCancelJob, onReadJob, onReadProcesses, onOpenRun, onOpenRunRef, onStopCall, onClearJobs, onOpenJob, usage, quote, tariff, onTariffFlip }: {
+export function MeterRail({ tps, trail, running, speed, metrics, ctx, folds = 0, mcp, compact, cost, turnCost = [], wallet, hideAmounts, tasks, runs, jobs, onSettings, onCancelJob, onReadJob, onReadProcesses, onOpenRun, onOpenRunRef, onStopCall, onClearJobs, onOpenJob, usage, quote, tariff, onTariffFlip }: {
   tps: number;
   trail: number[];
   running: boolean;
   speed: SpeedSummary;
   metrics: Pick<Metrics, "hit" | "miss">;
   ctx: ContextBreakdown | null;
+  // Compactions in the conversation as loaded.
+  folds?: number;
   mcp: McpEntry[];
   compact: CompactAction;
   // One entry per currency: two currencies are two amounts, never one sum.
@@ -98,7 +102,11 @@ export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compa
   // so the meter and the card cannot disagree about one number.
   const ratio = usage && usage.requests > 0 ? rateOf(usage.cacheHit, usage.cacheMiss, usage.cacheUnknown ?? 0) : rateOf(metrics.hit, metrics.miss);
   const cacheRate = ratio === null ? null : Math.floor(ratio * 100);
-  const contextPercent = ctx && ctx.window > 0 ? Math.min(100, Math.round((ctx.used / ctx.window) * 100)) : 0;
+  const look = useContextBar();
+  const reading = ctx && ctx.window > 0 ? contextReading(ctx) : null;
+  const contextPercent = Math.round((reading?.fill ?? 0) * 100);
+  // The warning is about the model's limit, which compaction does not move.
+  const nearLimit = Boolean(ctx && ctx.window > 0 && Math.round((ctx.used / ctx.window) * 100) >= 80);
   const hasContext = Boolean(ctx && ctx.window > 0);
   const hasTariff = Boolean(tariff);
   const hasTurnCost = cost.length > 0 && turnCost.some((m) => m.amount > 0);
@@ -113,7 +121,7 @@ export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compa
     const observer = new ResizeObserver(refit);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasContext, hasTariff, cost.length, hasTurnCost, hideAmounts, wallet.kind, tasks.length, runsCount, jobs.length, hasProcesses]);
+  }, [hasContext, hasTariff, cost.length, hasTurnCost, hideAmounts, wallet.kind, tasks.length, runsCount, jobs.length, hasProcesses, look]);
   return (
     <div className="studio-meterrail" ref={meterRef} aria-label={t("composer.run_metrics")}>
       <div className="studio-speed-anchor">
@@ -144,10 +152,10 @@ export function MeterRail({ tps, trail, running, speed, metrics, ctx, mcp, compa
         </button>
         <SessionOverviewCard className="studio-overview-popover" usage={usage} quote={quote} hideAmounts={hideAmounts} onContext={ctx && ctx.window > 0 ? () => { setOverviewOpen(false); setMeterOpen(true); } : undefined} />
       </div>
-      {ctx && ctx.window > 0 && (
+      {ctx && reading && (
         <div className="studio-context-anchor" data-open={meterOpen ? "" : undefined}>
-          <button className="studio-meter-context" data-level={contextPercent >= 80 ? "high" : undefined} data-action="metrics.details" data-value="context" aria-expanded={meterOpen} aria-haspopup="dialog" aria-label={t("composer.view_context_and_compaction")} onClick={() => { setOverviewOpen(false); setMeterOpen((open) => !open); }}>
-            <span className="studio-context-ring" style={{ "--fill": `${contextPercent}%` } as CSSProperties} aria-hidden="true" />
+          <button className="studio-meter-context" data-level={nearLimit ? "high" : undefined} data-action="metrics.details" data-value="context" aria-expanded={meterOpen} aria-haspopup="dialog" aria-label={t("composer.view_context_and_compaction")} onClick={() => { setOverviewOpen(false); setMeterOpen((open) => !open); }}>
+            <ContextGauge look={look} reading={reading} folds={folds} />
             <span>{t("common.context")}</span><b>{contextPercent}%</b>
           </button>
           <ContextSummaryCard

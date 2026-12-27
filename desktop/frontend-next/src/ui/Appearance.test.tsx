@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { MockPort } from "../port/mock";
 import type { Appearance as Look } from "../port/port";
 import { onReadingRhythmChange, readingRhythm, setReadingRhythm } from "../state/prefs";
+import { CONTEXT_BARS, contextBar, setContextBar } from "../state/context_bar";
 import { Appearance } from "./Appearance";
 
 beforeEach(() => {
@@ -15,6 +16,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   setReadingRhythm("comfortable");
+  setContextBar("folds");
   delete document.documentElement.dataset.rhythm;
   localStorage.clear();
   vi.unstubAllGlobals();
@@ -118,4 +120,24 @@ it("updates reading rhythm preference and reflects data-rhythm on the document r
   fireEvent.click(comfortable);
   expect(readingRhythm()).toBe("comfortable");
   expect(document.documentElement.dataset.rhythm).toBeUndefined();
+});
+
+it("offers every context bar by name and drawing, and says which one is in use", async () => {
+  Element.prototype.scrollIntoView ??= () => {};
+  const { container } = draw();
+  const row = container.querySelector<HTMLElement>('#set-context-bar[data-setting="context-bar"]')!;
+  const trigger = row.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+  expect(trigger.textContent).toContain(t("look.context_bar_folds"));
+  expect(trigger.querySelector(".ctxgauge")?.getAttribute("data-look")).toBe("folds");
+  fireEvent.click(trigger);
+  const rows = [...document.querySelectorAll<HTMLButtonElement>('.portmenu:not([hidden]) [data-action="appearance.context-bar"]')];
+  expect(rows.map((el) => el.dataset.value)).toEqual([...CONTEXT_BARS]);
+  expect(new Set(rows.map((el) => el.querySelector(".lb")?.textContent)).size).toBe(CONTEXT_BARS.length);
+  for (const el of rows) expect(el.querySelector(".ctxgauge, .studio-context-ring")).not.toBeNull();
+  expect(rows.filter((el) => el.getAttribute("aria-current")).map((el) => el.dataset.value)).toEqual(["folds"]);
+  fireEvent.click(rows.find((el) => el.dataset.value === "lines")!);
+  expect(contextBar()).toBe("lines");
+  expect(trigger.textContent).toContain(t("look.context_bar_lines"));
+  expect(document.activeElement).toBe(trigger);
+  await waitFor(() => expect(container.querySelector(".palettes")).not.toBeNull());
 });

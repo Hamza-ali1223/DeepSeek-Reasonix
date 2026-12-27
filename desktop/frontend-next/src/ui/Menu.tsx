@@ -24,6 +24,8 @@ export interface MenuItem {
   // the far edge of the row.
   meta?: string;
   badge?: string;
+  // A picture of what the row gives, for a choice that is made by looking.
+  art?: ReactNode;
   strength?: number;
   recommended?: boolean;
   plain?: boolean;
@@ -343,6 +345,7 @@ export function MenuRow({ it, id, current, lead, onTake }: {
         </span>
         {it.desc && <span className="ds">{it.desc}</span>}
       </span>
+      {it.art}
       {it.strength != null && (
         <span className="studio-effort-strength" aria-hidden="true">
           {it.recommended ? <StudioIcon name="spark" /> : [1, 2, 3, 4].map((level) => <i key={level} data-on={level <= (it.strength ?? 0) ? "" : undefined} />)}

@@ -13,6 +13,7 @@ import { reason } from "../i18n/kernel";
 import { useCrop } from "./useCrop";
 import { WindowSection } from "./WindowSection";
 import { GraphicsSection } from "./GraphicsSection";
+import { ContextBarPicker } from "./ContextBarPicker";
 import { SectionCard } from "./SectionCard";
 import { SegChoice, SettingRow } from "./SettingRow";
 import { Switch } from "./Switch";
@@ -386,6 +387,9 @@ export function Appearance({ port, theme, onTheme, contrast, onContrast, weight,
         <SettingRow id="effects" title={t("look.visual_effects")} desc={t("settings.frosted_glass_glow_effects")}>
           <Switch on={effects === "full"} label={t("look.visual_effects")} data-action="appearance.effects" data-value={effects}
             onClick={() => setEffectsMode(effects === "full" ? "reduced" : "full")} />
+        </SettingRow>
+        <SettingRow id="context-bar" title={t("look.context_bar")} desc={t("look.how_full_the_context_is")}>
+          <ContextBarPicker />
         </SettingRow>
       </SectionCard>
       <SectionCard title={t("settings.text_card")}>
