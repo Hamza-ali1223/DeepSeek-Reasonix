@@ -1,0 +1,2 @@
+- 改进：输入框下方的上下文用量改用条形显示，默认是「折纸」；在「设置 → 外观 → 上下文条」里可以从十种样式中挑选，原来的圆环也在其中。条画满表示到了自动压缩的时候，旁边的百分比和详情里的百分比按同一标准计算；关闭自动压缩时按模型容量计算 (#122)。
+- Improved: the context reading under the message box is now a bar, drawn as paper folds. Choose from ten designs in Settings → Appearance → Context bar; the circle is still one of them. A full bar means automatic compaction, and the percentage beside it and in the details counts the same way; with automatic compaction off, both count against the model's capacity (#122).

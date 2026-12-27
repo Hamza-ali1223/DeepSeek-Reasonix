@@ -653,6 +653,7 @@ export const ACTIONS: UIAction[] = [
   { id: "appearance.contrast", kind: "view", target: "none", proof: "browser" },
   { id: "appearance.effects", kind: "view", target: "none", proof: "browser" },
   { id: "appearance.rhythm", kind: "view", target: "none", proof: "browser" },
+  { id: "appearance.context-bar", kind: "view", target: "none", proof: "browser" },
   { id: "pane.close", kind: "destructive", target: "none", proof: "authority-effect" },
   { id: "settings.section", kind: "navigation", target: "none", proof: "interaction" },
   { id: "settings.edit-persona", kind: "navigation", target: "none", proof: "interaction" },

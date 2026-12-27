@@ -1511,6 +1511,16 @@ A sub-agent row, by the list's own width:
   is the footnote's footnote — one tier below `.ctxnote`.
 - The metrics column scrolls, and a scroller clips, so the popover is fixed to
   the viewport with its position measured by `Context` and written inline.
+- The reading under the composer has ten drawings, chosen in Appearance. All but
+  the circle are one 92 by 14 box, so a change of design moves nothing beside it.
+- A full bar is the maintenance point, and the percentage beside it is that same
+  share. The warning stays tied to the model's limit, which that point does not move.
+- What every request carries takes `--muted` and the conversation takes `--net`,
+  the pair the details card uses for its first two classes.
+- The coloured ruler gives each class a height as well as a tint: at two pixels
+  wide the palest tints are close to the empty track in light.
+- The bar goes at the last fit tier and the percentage stays: beside it the
+  drawing is the part that can be spared.
 
 ## Cost and storage
 
