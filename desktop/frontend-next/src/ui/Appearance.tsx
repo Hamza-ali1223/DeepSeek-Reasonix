@@ -2,6 +2,7 @@ import { StudioIcon } from "./StudioIcon";
 import { ApplyNote } from "./Group";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { effectsMode, onEffectsChange, onReadingRhythmChange, readingRhythm, setEffectsMode, setReadingRhythm, type ReadingRhythm } from "../state/prefs";
+import { htmlCanvasAutoCdn, htmlCanvasMode, onHtmlCanvasAutoCdnChange, onHtmlCanvasModeChange, setHtmlCanvasAutoCdn, setHtmlCanvasMode, type HtmlCanvasMode } from "../state/htmlCanvasPrefs";
 import type { AgentPort, Appearance as Look, ThemePack } from "../port/port";
 import { ZOOM_PRESETS } from "./zoom";
 import { chord } from "./keys";
@@ -88,6 +89,8 @@ export function Appearance({ port, theme, onTheme, contrast, onContrast, weight,
   const { packs, unread, load } = useThemeInventory(port);
   const effects = useSyncExternalStore(onEffectsChange, effectsMode);
   const rhythm = useSyncExternalStore(onReadingRhythmChange, readingRhythm);
+  const htmlMode = useSyncExternalStore(onHtmlCanvasModeChange, htmlCanvasMode, htmlCanvasMode);
+  const htmlAutoCdn = useSyncExternalStore(onHtmlCanvasAutoCdnChange, htmlCanvasAutoCdn, htmlCanvasAutoCdn);
 
   // Activating repaints through App's own theme effect, so this only refreshes
   // the list and asks App to re-read which pack is active.
@@ -524,6 +527,20 @@ export function Appearance({ port, theme, onTheme, contrast, onContrast, weight,
           <WindowSection port={port} />
 
         <GraphicsSection />
+      </SectionCard>
+      <SectionCard title={t("look.html_canvas")}>
+        <SettingRow id="html-display-mode" title={t("look.html_display_mode")} desc={t("look.html_display_mode_desc")}>
+          <SegChoice<HtmlCanvasMode>
+            label={t("look.html_display_mode")}
+            value={htmlMode}
+            action="appearance.html-mode"
+            onPick={setHtmlCanvasMode}
+            options={[["inline", t("look.html_mode_inline")], ["side_pane", t("look.html_mode_side_pane")]]}
+          />
+        </SettingRow>
+        <SettingRow id="html-auto-cdn" title={t("look.html_auto_cdn")} desc={t("look.html_auto_cdn_desc")}>
+          <Switch on={htmlAutoCdn} label={t("look.html_auto_cdn")} data-action="appearance.html-auto-cdn" onClick={() => setHtmlCanvasAutoCdn(!htmlAutoCdn)} />
+        </SettingRow>
       </SectionCard>
     </>
   );

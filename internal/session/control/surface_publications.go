@@ -14,7 +14,7 @@ type liveSurfacePublications struct {
 func (c *Controller) PublishNativeSurface(callID, surfaceID string) error {
 	c.snapshotMu.Lock()
 	defer c.snapshotMu.Unlock()
-	if c.executor == nil || !c.NativeSurfaces() {
+	if c.executor == nil || (!c.NativeSurfaces() && !c.hasNativeCanvas()) {
 		return surfacespec.ErrExpired
 	}
 	session := c.executor.Session()

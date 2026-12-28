@@ -1,5 +1,6 @@
 import type { BrowserTab } from "../port/port";
 import { t } from "../i18n";
+import type { HtmlCanvasCall } from "./html/spec";
 
 export type Surface =
   | { kind: "manual"; id: string }
@@ -8,13 +9,15 @@ export type Surface =
   | { kind: "agent"; ref: string; name: string }
   | { kind: "job"; id: string; name: string }
   | { kind: "terminal"; id: string; name: string; busy: boolean }
+  | { kind: "html"; id: string; title: string; call: HtmlCanvasCall }
   | { kind: "changes" };
 export function keyOf(s: Surface) {
   if (s.kind === "changes") return "changes:";
-  return `${s.kind}:${s.kind === "manual" || s.kind === "job" || s.kind === "terminal" ? s.id : s.kind === "browser" ? s.tab.target : s.kind === "agent" ? s.ref : s.path}`;
+  return `${s.kind}:${s.kind === "manual" || s.kind === "job" || s.kind === "terminal" || s.kind === "html" ? s.id : s.kind === "browser" ? s.tab.target : s.kind === "agent" ? s.ref : s.path}`;
 }
 export function labelOf(s: Surface, hosts: Record<string, string>) {
   if (s.kind === "changes") return t("common.changes");
+  if (s.kind === "html") return s.title;
   return s.kind === "manual"
     ? hosts[s.id] || t("workbench.browser")
     : s.kind === "browser"

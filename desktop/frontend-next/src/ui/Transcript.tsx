@@ -14,7 +14,7 @@ import { GuardianCard } from "./cards/GuardianCard";
 import { ApprovalCard, type PlanAction } from "./cards/ApprovalCard";
 import { AskCard } from "./cards/AskCard";
 import { revealNested } from "./cards/nestreveal";
-import { SurfaceCard, surfaceTool } from "./surface/SurfaceCard";
+import { SurfaceCard, surfaceTool } from "./surface/SurfaceCard"; import { htmlCanvasTool } from "./html/HtmlCanvasCard";
 import { ElicitCard } from "./cards/ElicitCard";
 import { SayCard, type ReplyActions } from "./cards/SayCard";
 import type { OrbitalLive, OrbitalState } from "./orbitalLive";
@@ -757,7 +757,7 @@ const Row = memo(function Row({
       // needs. Drawing the tool call too put two copies of the same question on
       // screen, each answerable.
       if (it.tool.name === "ask") return null;
-      { const surface = surfaceTool(it.tool, it.running, port); if (surface !== undefined) return surface; }
+      { const surface = surfaceTool(it.tool, it.running, port) ?? htmlCanvasTool(it.tool, it.running, port); if (surface !== undefined) return surface; }
       return (() => {
         const card = (
           <ToolCard

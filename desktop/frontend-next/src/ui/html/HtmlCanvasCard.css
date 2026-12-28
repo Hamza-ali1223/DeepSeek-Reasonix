@@ -1,0 +1,198 @@
+.html-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface);
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.html-card-docked {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.html-card-expanded {
+  position: fixed;
+  inset: 20px;
+  z-index: 1200;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-float, 0 18px 48px rgba(0, 0, 0, 0.28));
+}
+
+.html-card-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1199;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.html-card-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised, var(--surface));
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.html-card-title {
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.html-card-actions {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  background: var(--raised, var(--surface));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.html-card:hover .html-card-actions,
+.html-card:focus-within .html-card-actions,
+.html-card-docked .html-card-actions,
+.html-card-expanded .html-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.html-card-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dim);
+  font-size: 11px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.html-card-btn:hover {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.html-card-cdn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised, var(--surface));
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.html-card-cdn-hosts {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.html-card-cdn-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.html-card-cdn-btn:hover {
+  border-color: var(--brand, var(--accent));
+}
+
+.html-card-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: var(--surface);
+}
+
+.html-card-docked .html-card-frame,
+.html-card-expanded .html-card-frame {
+  flex: 1 1 auto;
+  height: 100%;
+}
+
+.html-card-source {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  max-height: 480px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--face-code, var(--surface));
+}
+
+.html-card-receipt {
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ok-ink, var(--dim));
+  background: var(--raised, var(--surface));
+}
+
+.html-card-receipt[data-state="error"] {
+  color: var(--err-ink, var(--dim));
+}
+
+.html-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md, 10px);
+  background: var(--raised, var(--surface));
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.html-chip:hover {
+  border-color: var(--brand, var(--accent));
+}
+
+.html-chip-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--dim);
+}

@@ -31,6 +31,7 @@ var leaves = []string{
 	"internal/contract/agentgraph",
 	"internal/contract/agentpreset",
 	"internal/contract/chartspec",
+	"internal/contract/htmlspec",
 	"internal/contract/surfacespec",
 	"internal/contract/walletformat",
 	"internal/model/billing",

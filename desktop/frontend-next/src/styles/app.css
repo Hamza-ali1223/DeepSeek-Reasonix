@@ -3770,7 +3770,14 @@
   .xv-t[data-tone="err"] { color: var(--err-ink) }
   .xv-t[data-tone="accent"] { color: var(--accent-ink) }
 
-  .xv-md { margin: 0; font: var(--w-reg) var(--fs-ui)/1.6 var(--ui); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere }
+  .xv-md { margin: 0; font: var(--w-reg) var(--fs-ui)/1.6 var(--ui); color: var(--muted); white-space: normal; overflow-wrap: anywhere }
+  .xv-md > :first-child { margin-top: 0 }
+  .xv-md > :last-child { margin-bottom: 0 }
+  .xv-md h1, .xv-md h2, .xv-md h3, .xv-md h4 { margin: 0.6em 0 0.3em; color: var(--text); font-weight: var(--w-semi) }
+  .xv-md p, .xv-md ul, .xv-md ol { margin: 0.4em 0 }
+  .xv-md ul, .xv-md ol { padding-left: 1.3em }
+  .xv-md code { font-family: var(--mono); font-size: 0.92em; padding: 1px 4px; border-radius: var(--r-xs); background: var(--face-code, var(--raised)) }
+  .xv-md a { color: var(--link, var(--brand)); text-decoration: underline; text-underline-offset: 2px }
   .xv-kv { display: flex; align-items: baseline; gap: 9px; font: var(--w-reg) var(--fs-ui) var(--ui) }
   .xv-kv .k { flex: none; min-width: 84px; color: var(--faint) }
   .xv-kv .v { color: var(--text); font-family: var(--mono); overflow-wrap: anywhere }

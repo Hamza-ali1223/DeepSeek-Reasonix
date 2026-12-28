@@ -38,7 +38,7 @@ import { useSubmit } from "./usesubmit";
 import { useSurfaceSlots } from "./usesurfaceslots";
 import { useSurfaceReplay } from "./surface-replay";
 import { MeterRail } from "./MeterRail";
-import { useAgentRequest } from "./useAgentRequest";
+import { useAgentRequest } from "./useAgentRequest"; import { HtmlCanvasContext } from "./html/context"; import type { HtmlRequest } from "./html/useHtmlTabs"; import type { HtmlCanvasCall } from "./html/spec";
 import { PlanFold } from "./PlanFold";
 import { latestPlanGate, PlanLiveContext, type PlanLive } from "./planLive";
 import { useOrbitalLive } from "./orbitalLive";
@@ -170,6 +170,8 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
   const openRun = agentRuns.open;
   const openRunRef = agentRuns.openRef;
   const openJob = agentRuns.openJob;
+  const [htmlRequest, setHtmlRequest] = useState<HtmlRequest | undefined>();
+  const htmlCanvasHost = useMemo(() => ({ workspaceTrusted: status?.approvalDefault?.trust === "trusted", openInSidePane: (call: HtmlCanvasCall) => { revealBrowser(); setHtmlRequest({ call, consumed: () => setHtmlRequest(undefined) }); } }), [status?.approvalDefault?.trust, revealBrowser]);
   const conversationFiles = useConversationFiles(port, status?.workspaceRoot ?? rt.root, !!rt.host, visible && tab === "flow", revealBrowser, notify);
   const compacting = useMemo(() => s.items.some((item) => item.t === "compaction" && !item.done), [s.revision]);
   const compact = useCompactNow(port, running || compacting, notify);
@@ -592,7 +594,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
       <LiveWork.Provider value={live}>
       <ColdResumeOffer.Provider value={coldOffer}>
       <NewAnswerAnchor.Provider value={marker ? newAnswerAt : null}>
-      <PlanLiveContext.Provider value={planLive}><AgentRunOpener.Provider value={openRun}><JobsLiveContext.Provider value={jobsLive}><ThoughtFolds.Provider value={thoughtFolds}>
+      <PlanLiveContext.Provider value={planLive}><AgentRunOpener.Provider value={openRun}><JobsLiveContext.Provider value={jobsLive}><ThoughtFolds.Provider value={thoughtFolds}><HtmlCanvasContext.Provider value={htmlCanvasHost}>
       <Transcript port={port} historyPaging={historyPaging}
         scope={rt.sessionPath}
         onSettings={onSettings}
@@ -631,7 +633,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
         onKeepHere={onKeepHere}
         onSuggest={onSuggest}
       />
-      </ThoughtFolds.Provider></JobsLiveContext.Provider></AgentRunOpener.Provider></PlanLiveContext.Provider>
+      </HtmlCanvasContext.Provider></ThoughtFolds.Provider></JobsLiveContext.Provider></AgentRunOpener.Provider></PlanLiveContext.Provider>
       </NewAnswerAnchor.Provider>
       </ColdResumeOffer.Provider>
       </LiveWork.Provider>
@@ -658,13 +660,13 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
           onWidth={onDockW} onOpen={(on) => onManualBrowser?.(on)} />
       )}
       <div className="scroll" data-pane="browser" hidden={tab === "analysis"} inert={!workbench}>
-          <JobsLiveContext.Provider value={jobsLive}>
+          <JobsLiveContext.Provider value={jobsLive}><HtmlCanvasContext.Provider value={htmlCanvasHost}>
           <TerminalHostContext.Provider value={rt.host ?? ""}>
           <WorkbenchPanel
             port={port}
             hub={hub}
             fileRequest={conversationFiles.request}
-            agentRequest={agentRuns.request}
+            agentRequest={agentRuns.request} htmlRequest={htmlRequest}
             tabs={pages}
             fullMode={docked ? { full: browserSize.size === "full", onToggle: browserSize.toggleFull } : undefined}
             manual={manualBrowser}
@@ -686,7 +688,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
             onShowCall={(call) => setLandAt((was) => ({ call, n: (was?.n ?? 0) + 1 }))}
           />
           </TerminalHostContext.Provider>
-          </JobsLiveContext.Provider>
+          </HtmlCanvasContext.Provider></JobsLiveContext.Provider>
       </div>
 
       {/* Keep the composer mounted so a half-written prompt survives a visit to
