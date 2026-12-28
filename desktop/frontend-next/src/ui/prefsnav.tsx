@@ -260,6 +260,8 @@ export const SETTINGS: SettingEntry[] = [
   { section: "appearance", anchor: "weight", title: "look.text_weight", scope: "machine", apply: "immediate", keywords: ["加粗", "字重"] },
   { section: "appearance", anchor: "contrast", title: "look.text_contrast", scope: "machine", apply: "immediate", keywords: ["柔和", "对比"] },
   { section: "appearance", anchor: "window", title: "common.window", scope: "machine", apply: "immediate", keywords: ["托盘", "关闭行为", "休眠", "睡眠"] },
+  { section: "appearance", anchor: "html-display-mode", title: "look.html_display_mode", scope: "machine", apply: "immediate", keywords: ["HTML", "画布", "内联", "侧边栏", "canvas", "inline", "side pane"] },
+  { section: "appearance", anchor: "html-auto-cdn", title: "look.html_auto_cdn", scope: "machine", apply: "immediate", keywords: ["HTML", "CDN", "jsDelivr", "cdnjs", "unpkg", "esm.sh", "受信任工作区"] },
   { section: "appearance", anchor: "graphics", title: "look.graphics", scope: "machine", apply: "restart", keywords: ["硬件加速", "显卡", "gpu", "软件渲染", "占用", "卡顿"] },
   { section: "memory", anchor: "memory", title: "data.memory", scope: "chosen", apply: "immediate", keywords: ["记住", "忘记", "事实"] },
   { section: "usage", anchor: "usage", title: "usage.usage_cost", scope: "machine", apply: "none", keywords: ["token", "花费", "缓存命中", "多少钱", "花钱", "费用", "成本", "账单"] },

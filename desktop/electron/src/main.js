@@ -373,6 +373,7 @@ function createWindow() {
         // Stated rather than left to the defaults: this is the list a reviewer
         // reads to know what the renderer may reach.
         nodeIntegration: false,
+        nodeIntegrationInSubFrames: false,
         contextIsolation: true,
         sandbox: true,
         webviewTag: false,

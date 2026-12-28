@@ -11,7 +11,7 @@ func surfaceActionKey(action surfacespec.Action) string {
 	return "surface:" + action.CallID + ":" + action.RequestID
 }
 
-func (c *Controller) reconcileSurfaceAction(record SurfaceActionRecord, spec *surfacespec.Spec) (SurfaceActionRecord, error) {
+func (c *Controller) reconcileSurfaceAction(record SurfaceActionRecord, target actionTarget) (SurfaceActionRecord, error) {
 	store, err := c.ensureInbox()
 	if err != nil {
 		return record, err
@@ -22,13 +22,13 @@ func (c *Controller) reconcileSurfaceAction(record SurfaceActionRecord, spec *su
 			return record, readErr
 		}
 		var action surfacespec.Action
-		if json.Unmarshal([]byte(env.Extra[surfacespec.ActionMessageName]), &action) != nil || action.SessionID != c.parentSessionID() || action.CallID != record.Action.CallID || action.SurfaceID != spec.ID() {
+		if json.Unmarshal([]byte(env.Extra[surfacespec.ActionMessageName]), &action) != nil || action.SessionID != c.parentSessionID() || action.CallID != record.Action.CallID || action.SurfaceID != target.id() {
 			continue
 		}
 		if action.ValidateIdentity() != nil {
 			continue
 		}
-		if _, valueErr := spec.ActionValues(action.ActionID, action.Values); valueErr != nil {
+		if _, valueErr := target.validateValues(action.ActionID, action.Values); valueErr != nil {
 			continue
 		}
 		record = SurfaceActionRecord{Action: action, ItemID: meta.ID, Status: "accepted"}

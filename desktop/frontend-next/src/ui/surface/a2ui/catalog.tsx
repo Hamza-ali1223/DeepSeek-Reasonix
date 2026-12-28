@@ -1,5 +1,8 @@
 import { Button } from "@mantine/core";
 import { createContext, useContext } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeSanitize from "rehype-sanitize";
 import { Catalog, CommonSchemas } from "@a2ui/web_core/v0_9";
 import { createComponentImplementation, type ReactComponentImplementation } from "@a2ui/react/v0_9";
 import { z } from "zod";
@@ -15,13 +18,38 @@ const Dashboard = lazySurface(() => import("../rich/Dashboard"));
 
 export const SurfaceContext = createContext<{ disabled: boolean; inputs: boolean; actionDisabled?: boolean; onAction?: (id: string) => void }>({ disabled: true, inputs: false });
 
+const SURFACE_REMARK = [[remarkGfm, { singleTilde: false }]];
+const SURFACE_REHYPE = [rehypeSanitize];
+const SAFE_LINK = /^(https?:|mailto:)/i;
+
+export function SurfaceMarkdown({ value, tone }: { value: string; tone?: string }) {
+  return (
+    <div className="xv-md" data-tone={tone}>
+      <ReactMarkdown
+        remarkPlugins={SURFACE_REMARK as never}
+        rehypePlugins={SURFACE_REHYPE as never}
+        components={{
+          a: ({ href, children }) =>
+            href && SAFE_LINK.test(href) ? (
+              <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+            ) : (
+              <span>{children}</span>
+            ),
+        }}
+      >
+        {value}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
 const tone = z.string().optional();
 const textSchema = z.object({ value: z.string(), tone }).strict();
 const fieldValue = z.union([CommonSchemas.DynamicString, CommonSchemas.DynamicNumber, CommonSchemas.DynamicBoolean, z.array(z.string())]);
 const implementations: ReactComponentImplementation[] = [
   createComponentImplementation({ name: "Dashboard", schema: z.object({ dataset: z.custom<SurfaceDataset>(), label: z.string().optional() }).strict() }, ({ props }) => <Dashboard dataset={props.dataset} label={props.label} />),
   createComponentImplementation({ name: "Text", schema: textSchema }, ({ props }) => <span className="xv-t" data-tone={props.tone}>{props.value}</span>),
-  createComponentImplementation({ name: "Markdown", schema: textSchema }, ({ props }) => <p className="xv-md">{props.value}</p>),
+  createComponentImplementation({ name: "Markdown", schema: textSchema }, ({ props }) => <SurfaceMarkdown value={props.value} tone={props.tone} />),
   ...(["Row", "Stack"] as const).map(name => createComponentImplementation({ name, schema: z.object({ children: CommonSchemas.ChildList }).strict() }, ({ props, buildChild }) =>
     <div className={name === "Row" ? "xv-row" : "xv-stack"}>{props.children.map(child => typeof child === "string" ? buildChild(child) : buildChild(child.id, child.basePath))}</div>)),
   createComponentImplementation({ name: "KV", schema: z.object({ key: z.string(), value: z.string(), tone }).strict() }, ({ props }) =>

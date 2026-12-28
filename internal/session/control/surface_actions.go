@@ -2,7 +2,6 @@ package control
 
 import (
 	"encoding/json"
-	"reasonix/internal/base/secrets"
 	"reasonix/internal/contract/provider"
 	"reasonix/internal/contract/surfacespec"
 	"reasonix/internal/state/sessioninbox"
@@ -26,54 +25,22 @@ type SurfaceActions interface {
 	SubmitSurfaceAction(req SurfaceActionRequest, via *provider.Via) (sessioninbox.InboxReceipt, error)
 }
 
-func (c *Controller) actionSpec(callID string) (*surfacespec.Spec, error) {
-	if !c.NativeSurfaces() || c.executor == nil {
-		return nil, surfacespec.ErrExpired
-	}
-	history := c.History()
-	var spec *surfacespec.Spec
-	complete := false
-	matches := 0
-	for _, message := range history {
-		for _, call := range message.ToolCalls {
-			if call.ID == callID {
-				matches++
-				spec, _ = surfacespec.FromCall(call.Name, call.ResolvedName, call.ExecutionArguments())
-			}
-		}
-		if message.Role == provider.RoleTool && message.ToolCallID == callID {
-			var result struct {
-				Nonblocking bool `json:"nonblocking"`
-			}
-			complete = message.ToolFailure == nil && !message.LocalOnly && json.Unmarshal([]byte(message.Content), &result) == nil && result.Nonblocking
-		}
-	}
-	if matches != 1 || spec == nil || len(spec.Actions()) == 0 || !complete {
-		return nil, surfacespec.ErrExpired
-	}
-	spec.Redact(secrets.RedactCredentials)
-	if err := spec.Validate(); err != nil {
-		return nil, err
-	}
-	return spec, nil
-}
-
 func (c *Controller) SurfaceActionState(callID string) (SurfaceActionRecord, error) {
 	c.snapshotMu.Lock()
 	defer c.snapshotMu.Unlock()
-	spec, err := c.actionSpec(callID)
+	target, err := c.actionTarget(callID)
 	if err != nil {
 		return SurfaceActionRecord{}, err
 	}
-	record := c.latestSurfaceAction(callID, spec.ID())
+	record := c.latestSurfaceAction(callID, target.id())
 	if record.Status == "" {
-		record.Action.SurfaceID = spec.ID()
+		record.Action.SurfaceID = target.id()
 	}
-	record, err = c.reconcileSurfaceAction(record, spec)
+	record, err = c.reconcileSurfaceAction(record, target)
 	if err != nil {
 		return record, err
 	}
-	record.Active = c.surfacePublished(callID, spec.ID())
+	record.Active = c.surfacePublished(callID, target.id())
 	if record.Status == "" && !record.Active {
 		return SurfaceActionRecord{}, surfacespec.ErrExpired
 	}
@@ -106,14 +73,14 @@ func (c *Controller) SubmitSurfaceAction(req SurfaceActionRequest, via *provider
 	if req.Delivery != "queue" && req.Delivery != "steer" {
 		return sessioninbox.InboxReceipt{}, surfacespec.ErrValueInvalid
 	}
-	spec, err := c.actionSpec(req.Action.CallID)
+	target, err := c.actionTarget(req.Action.CallID)
 	if err != nil {
 		return sessioninbox.InboxReceipt{}, err
 	}
-	if req.Action.SurfaceID != spec.ID() {
+	if req.Action.SurfaceID != target.id() {
 		return sessioninbox.InboxReceipt{}, surfacespec.ErrExpired
 	}
-	previous, err := c.reconcileSurfaceAction(c.latestSurfaceAction(req.Action.CallID, req.Action.SurfaceID), spec)
+	previous, err := c.reconcileSurfaceAction(c.latestSurfaceAction(req.Action.CallID, req.Action.SurfaceID), target)
 	if err != nil {
 		return sessioninbox.InboxReceipt{}, err
 	}
@@ -123,11 +90,11 @@ func (c *Controller) SubmitSurfaceAction(req SurfaceActionRequest, via *provider
 	if previous.Status == "accepted" && previous.Action.RequestID != req.Action.RequestID {
 		return sessioninbox.InboxReceipt{}, surfacespec.ErrExpired
 	}
-	values, err := spec.ActionValues(req.Action.ActionID, req.Action.Values)
+	values, err := target.validateValues(req.Action.ActionID, req.Action.Values)
 	if err != nil {
 		return sessioninbox.InboxReceipt{}, err
 	}
-	req.Action.Values, _ = json.Marshal(values)
+	req.Action.Values = values
 	if previous.Action.RequestID == req.Action.RequestID {
 		before, _ := json.Marshal(previous.Action)
 		after, _ := json.Marshal(req.Action)
@@ -143,13 +110,7 @@ func (c *Controller) SubmitSurfaceAction(req SurfaceActionRequest, via *provider
 		return sessioninbox.InboxReceipt{}, err
 	}
 	actionJSON, _ := json.Marshal(req.Action)
-	display := spec.Title
-	for _, action := range spec.Actions() {
-		if action.ActionID == req.Action.ActionID {
-			display = action.Label
-			break
-		}
-	}
+	display := target.display(req.Action.ActionID, req.Action.Values)
 	rec, err := c.EnqueueInbox(InboxRequest{Display: display, Raw: display, Submit: note, Source: "http", Via: via, Idempotency: surfaceActionKey(req.Action), SurfaceAction: &req.Action, Extra: map[string]string{surfacespec.ActionMessageName: string(actionJSON), "surface_delivery": req.Delivery}})
 	if err != nil {
 		return rec, err

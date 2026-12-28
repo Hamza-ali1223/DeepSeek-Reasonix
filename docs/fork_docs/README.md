@@ -32,6 +32,7 @@ belongs in this folder, so the shared tree stays portable back upstream.
 | `CUA_DRIVER_059_CONTRACT.md` | How CUA Driver 0.59.0 provides structured snapshots, background drag and bounded recovery guidance |
 | `WRITE_SCOPE_DELETE_PROVENANCE_CONTRACT.md` | How write-card folder provenance is stored and why recursive deletes inside those folders still ask |
 | `PERSISTENT_DECISION_ENGINE_CONTRACT.md` | How workspace-scoped decision snapshots, capability tools, and checked report delivery behave and fail |
+| `HTML_CANVAS_CONTRACT.md` | How `render_html` validates, sandboxes, theme-syncs, docks, and bridges live HTML canvases across Studio and non-Studio hosts |
 
 ## Rules a new file here is most likely to break
 

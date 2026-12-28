@@ -426,6 +426,13 @@ func (b *builder) wireTools() error {
 	if opts.NativeSurfaces {
 		t.reg.Add(agent.NewRenderSurfaceTool())
 	}
+	if opts.Observe == nil {
+		sessionDir := b.session.dir
+		t.reg.Add(agent.NewRenderHTMLTool(agent.RenderHTMLOptions{
+			NativeCanvas: opts.NativeSurfaces,
+			PreviewDir:   func() string { return sessionDir },
+		}))
+	}
 
 	t.runners = skillRunners{readOnly: t.skillRun.runReadOnly, run: t.skillRun.run, profile: skillProfile(cfg, t.sub.inheritedFor)}
 	t.cmds = loadCommands(opts, root)

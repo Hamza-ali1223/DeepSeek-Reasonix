@@ -57,7 +57,7 @@ const CodeEditor = lazy(() => import("./CodeEditor"));
 import { treeRows } from "./workbench_tree";
 import { AgentRunView } from "./AgentRunView";
 import { JobRunView } from "./JobRunView";
-import { useAgentTabs, type AgentRequest } from "./useAgentTabs";
+import { useAgentTabs, type AgentRequest } from "./useAgentTabs"; import { useHtmlTabs, type HtmlRequest } from "./html/useHtmlTabs"; import { HtmlCanvasCard } from "./html/HtmlCanvasCard";
 import { readRecentFiles, rememberFile } from "./recentFiles";
 
 export function WorkbenchPanel({
@@ -86,7 +86,7 @@ export function WorkbenchPanel({
   onSettings,
   fullMode,
   fileRequest,
-  agentRequest,
+  agentRequest, htmlRequest,
   onShowCall,
   terminalRequest = 0,
 }: {
@@ -129,7 +129,7 @@ export function WorkbenchPanel({
   onSettings?: (at?: string) => void;
   fullMode?: { full: boolean; onToggle: () => void };
   fileRequest?: { path: string; consumed?: () => void };
-  agentRequest?: AgentRequest;
+  agentRequest?: AgentRequest; htmlRequest?: HtmlRequest;
 }) {
   const preview = useHtmlPreview(port, allTabs, remote);
   const tabs = preview.tabs;
@@ -170,7 +170,7 @@ export function WorkbenchPanel({
   const { pick, follow, supersede, current } = useBrowserSelection(port, select, allTabs);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set()),
     [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const { agents, setAgents } = useAgentTabs(agentRequest, pick, setDismissed);
+  const { agents, setAgents } = useAgentTabs(agentRequest, pick, setDismissed); const { htmlTabs } = useHtmlTabs(htmlRequest, pick, setDismissed);
   // The explorer's own failure, drawn in the explorer: the file view's error
   // sits in a canvas the docked file list hides.
   const [listFailed, setListFailed] = useState("");
@@ -319,10 +319,10 @@ export function WorkbenchPanel({
         ...browsers.map((id) => ({ kind: "manual", id }) as const),
         ...tabs.map((tab) => ({ kind: "browser", tab }) as const),
         ...openFiles.map((path) => ({ kind: "file", path }) as const),
-        ...agents,
+        ...agents, ...htmlTabs,
         ...terminals.tabs,
       ].filter((s) => !dismissed.has(keyOf(s))),
-    [changesOpen, browsers, tabs, openFiles, agents, terminals.tabs, dismissed],
+    [changesOpen, browsers, tabs, openFiles, agents, htmlTabs, terminals.tabs, dismissed],
   );
   const active =
     surfaces.find((s) => keyOf(s) === selected) ??
@@ -640,7 +640,7 @@ export function WorkbenchPanel({
               remote={remote} onOpen={(path) => { openFile(path); setMode("diff"); }} onChanged={onTreeChanged} />
           )}
           {active?.kind === "job" && <JobRunView key={active.id} port={port} id={active.id} name={active.name} shown={shown && !launcher} />}
-          {active?.kind === "agent" && <AgentRunView key={active.ref} port={port} run={active} shown={shown && !launcher} onShowCall={onShowCall} />}
+          {active?.kind === "agent" ? <AgentRunView key={active.ref} port={port} run={active} shown={shown && !launcher} onShowCall={onShowCall} /> : active?.kind === "html" ? <HtmlCanvasCard key={active.id} call={active.call} port={port} docked /> : null}
           {active?.kind === "file" && (
             <>
               <WorkbenchFileBar

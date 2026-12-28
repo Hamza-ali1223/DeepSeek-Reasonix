@@ -179,6 +179,8 @@ func renderTool(it *Item, width int) string {
 	default:
 		if spec, ok := chartOf(it); ok {
 			lines = append(lines, chartRows(spec, width, it.Fold)...)
+		} else if hSpec, savedPath, ok := htmlCanvasOf(it); ok {
+			lines = append(lines, htmlCanvasRows(hSpec, savedPath, width)...)
 		} else if t.OutputDiff {
 			lines = append(lines, diffRows(t.Output, width, it.Fold)...)
 		} else {
