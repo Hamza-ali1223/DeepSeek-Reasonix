@@ -355,6 +355,10 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
       - uses: actions/download-artifact@v4
         with:
           path: assets
@@ -444,15 +448,35 @@ jobs:
           mv ../assets/updater/latest.json ../assets/latest.json
 
       - name: Generate release notes
+        id: notes
         shell: bash
         run: |
           set -euo pipefail
-          previous_tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
-          args=(-f "tag_name=$TAG")
-          args+=(-f "previous_tag_name=$previous_tag")
-          notes="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${args[@]}" --jq .body)"
-          [[ -n "$notes" && "$notes" != null ]] || { echo "::error::GitHub returned empty release notes"; exit 1; }
-          printf '%s\n' "$notes" > assets/release-notes.txt
+          [[ "$TAG" =~ ^fork-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || {
+            echo "::error::invalid fork release tag: $TAG"
+            exit 1
+          }
+          version="${BASH_REMATCH[1]}"
+          notes_out="$RUNNER_TEMP/notes-output.txt"
+          : > "$notes_out"
+          node scripts/gather-studio-release-notes.mjs \
+            --version "$version" \
+            --unreleased-dir release-notes/studio/unreleased \
+            --out "$RUNNER_TEMP/release-notes-${version}.md" \
+            --notes-out assets/release-notes.txt \
+            --consumed-out "$RUNNER_TEMP/consumed-fragments.txt" \
+            --existing-check "release-notes/studio/${version}.md" \
+            --github-output "$notes_out"
+          cat "$notes_out" >> "$GITHUB_OUTPUT"
+          has_fragments="$(grep -E '^has_fragments=' "$notes_out" | tail -n 1 | cut -d= -f2)"
+          if [[ "$has_fragments" != "true" ]]; then
+            previous_tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+            args=(-f "tag_name=$TAG")
+            args+=(-f "previous_tag_name=$previous_tag")
+            notes="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${args[@]}" --jq .body)"
+            [[ -n "$notes" && "$notes" != null ]] || { echo "::error::GitHub returned empty release notes"; exit 1; }
+            printf '%s\n' "$notes" > assets/release-notes.txt
+          fi
           iconv -f UTF-8 -t UTF-8 assets/release-notes.txt >/dev/null
           test -s assets/release-notes.txt
           test "$(wc -c < assets/release-notes.txt)" -le 262144 || {
@@ -582,3 +606,59 @@ jobs:
         run: |
           set -euo pipefail
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+      # Commit only after the GitHub release is live so a failed build never
+      # wipes release-notes/studio/unreleased/ prematurely.
+      - name: Commit changelog and clear consumed fragments
+        if: steps.notes.outputs.has_fragments == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#fork-v}"
+          target_file="release-notes/studio/${version}.md"
+          staged_file="$RUNNER_TEMP/release-notes-${version}.md"
+          consumed_file="$RUNNER_TEMP/consumed-fragments.txt"
+          wt="$RUNNER_TEMP/studio-notes-worktree"
+          rm -rf "$wt"
+          git fetch origin studio
+          git worktree add --detach "$wt" origin/studio
+          trap 'git worktree remove --force "$wt" 2>/dev/null || rm -rf "$wt"' EXIT
+
+          pushed=false
+          for attempt in 1 2 3; do
+            if [[ -f "$wt/$target_file" ]]; then
+              cmp -s "$staged_file" "$wt/$target_file" || {
+                echo "::error::${target_file} already exists on studio with different content"
+                exit 1
+              }
+            else
+              mkdir -p "$(dirname "$wt/$target_file")"
+              cp "$staged_file" "$wt/$target_file"
+              git -C "$wt" add -- "$target_file"
+            fi
+            while IFS= read -r rel || [[ -n "$rel" ]]; do
+              [[ -n "$rel" ]] || continue
+              if git -C "$wt" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+                git -C "$wt" rm -f -- "$rel"
+              fi
+            done < "$consumed_file"
+            if git -C "$wt" diff --cached --quiet; then
+              echo "::notice::${target_file} and consumed fragment deletions are already on studio"
+              pushed=true
+              break
+            fi
+            git -C "$wt" -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore(release-notes): publish ${version} changelog and clear consumed fragments"
+            if git -C "$wt" push origin HEAD:studio; then
+              pushed=true
+              break
+            fi
+            echo "::warning::push attempt ${attempt} to studio failed; retrying on latest origin/studio"
+            git fetch origin studio
+            git -C "$wt" reset --hard origin/studio
+          done
+          [[ "$pushed" == "true" ]] || {
+            echo "::error::could not push ${version} changelog commit to studio"
+            exit 1
+          }
