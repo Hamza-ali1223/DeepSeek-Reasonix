@@ -18,7 +18,12 @@ describe("the composer's model pill in a narrow conversation", () => {
   });
 
   it("keeps the pill as wide as the capped control allows, never wider than it", () => {
+    expect(rule(".compose .turntools")).toMatch(/flex-wrap:\s*nowrap/);
+    expect(rule(".compose .studio-model-group")).toMatch(/flex:\s*0 1 auto/);
+    expect(rule(".compose .studio-model-group")).toMatch(/min-width:\s*0/);
+    expect(rule(".compose .studio-model-control")).toMatch(/flex:\s*0 1 auto/);
     expect(rule(".compose .studio-model-control")).toMatch(/min-width:\s*0/);
+    expect(composer).toMatch(/@container conversation \(max-width: 280px\)\s*\{\s*\.compose \.turntools \{ flex-wrap: wrap; \}/);
   });
 
   it("keeps everything but the name at its own size, and gives a narrow conversation room for the whole pill", () => {
