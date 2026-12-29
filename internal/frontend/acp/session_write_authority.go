@@ -37,6 +37,7 @@ func resumeACPControllerForWrite(ctrl acpController, loaded *sessionstore.Sessio
 	if err := ctrl.Resume(loaded, path); err != nil {
 		return err
 	}
+	restoreACPToolDelivery(ctrl, path)
 	return bindACPWriteAuthorityOrClose(ctrl, lease)
 }
 

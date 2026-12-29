@@ -31,6 +31,12 @@ func (m *model) statusDetails() string {
 		effort = "auto"
 	}
 	lines = append(lines, "  effort     effort "+effort)
+	if delivery := strings.TrimSpace(s.ToolDelivery); delivery != "" {
+		if s.ToolDeliveryLocked {
+			delivery += " (locked)"
+		}
+		lines = append(lines, "  delivery   "+delivery)
+	}
 	if body, _, ok := cacheStatus(s); ok {
 		lines = append(lines, "  cache      "+body)
 	}

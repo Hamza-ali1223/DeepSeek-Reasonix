@@ -21,6 +21,9 @@ func registerSessionHealthMethods(conn *Conn, s *service) {
 }
 
 func (s *service) bindSessionHealthEvents(sess *acpSession) {
+	if sess.ctrl != nil {
+		sess.posture.deliveryLocked = sess.ctrl.ToolDeliveryLocked()
+	}
 	s.bindCompositionSelector(sess)
 	s.bindControllerIdle(sess)
 	s.bindStatusEvents(sess)

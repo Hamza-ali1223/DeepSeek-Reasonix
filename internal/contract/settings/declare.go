@@ -189,6 +189,7 @@ var table = []Entry{
 	{ID: "tools.present_files", Class: Elevated, Effect: OnOpen},
 	{ID: "tools.video_native_max_bytes", Class: Guarded, Effect: OnOpen},
 	{ID: "tools.mcp_load", Class: Guarded, Effect: OnOpen},
+	{ID: "tools.delivery", Class: Guarded, Effect: OnOpen},
 	{ID: "permissions.mode", Class: Guarded, Effect: OnOpen},
 	{ID: "permissions.allow", Class: Guarded, Effect: OnOpen},
 	{ID: "permissions.ask", Class: Guarded, Effect: OnOpen},

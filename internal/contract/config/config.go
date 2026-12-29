@@ -1178,6 +1178,9 @@ type ToolsConfig struct {
 	// MCPLoad maps a server name to "always" or "deferred", overriding what
 	// the server's own declaration says.
 	MCPLoad map[string]string `toml:"mcp_load"`
+	// Delivery selects the default tool schema delivery mode ("minimal" or "full").
+	// Empty defaults to "minimal".
+	Delivery string `toml:"delivery"`
 }
 
 const (

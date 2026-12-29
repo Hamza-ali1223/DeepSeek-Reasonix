@@ -75,4 +75,5 @@ export const WORKBENCH_ACTIONS: UIAction[] = [
   { id: "workbench.repos-reload", kind: "view", target: "none", proof: "interaction" },
   { id: "workbench.commit", kind: "view", target: "entity", proof: "interaction" },
   { id: "workbench.commit-file", kind: "view", target: "entity", proof: "interaction" },
+  { id: "tool.delivery", kind: "kernel-mutation", target: "none", proof: "interaction" },
 ];

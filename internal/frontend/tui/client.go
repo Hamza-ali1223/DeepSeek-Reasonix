@@ -212,22 +212,24 @@ func (c *Client) History(ctx context.Context) ([]HistoryMessage, error) {
 
 // Status is the subset of /status the TUI draws.
 type Status struct {
-	Label            string `json:"label"`
-	Running          bool   `json:"running"`
-	ToolApprovalMode string `json:"toolApprovalMode"`
-	ModelRef         string `json:"modelRef"`
-	Effort           string `json:"effort"`
-	Used             int    `json:"used"`
-	Window           int    `json:"window"`
-	CacheHit         int    `json:"cacheHit"`
-	CacheMiss        int    `json:"cacheMiss"`
-	Cwd              string `json:"cwd"`
-	SessionPath      string `json:"sessionPath"`
-	WorkspaceRoot    string `json:"workspaceRoot"`
-	Plan             bool   `json:"plan"`
-	Goal             string `json:"goal"`
-	GoalStatus       string `json:"goalStatus"`
-	GoalRuntime      *struct {
+	Label              string `json:"label"`
+	Running            bool   `json:"running"`
+	ToolApprovalMode   string `json:"toolApprovalMode"`
+	ModelRef           string `json:"modelRef"`
+	Effort             string `json:"effort"`
+	ToolDelivery       string `json:"toolDelivery"`
+	ToolDeliveryLocked bool   `json:"toolDeliveryLocked"`
+	Used               int    `json:"used"`
+	Window             int    `json:"window"`
+	CacheHit           int    `json:"cacheHit"`
+	CacheMiss          int    `json:"cacheMiss"`
+	Cwd                string `json:"cwd"`
+	SessionPath        string `json:"sessionPath"`
+	WorkspaceRoot      string `json:"workspaceRoot"`
+	Plan               bool   `json:"plan"`
+	Goal               string `json:"goal"`
+	GoalStatus         string `json:"goalStatus"`
+	GoalRuntime        *struct {
 		TurnsUsed      int    `json:"turnsUsed"`
 		TokensUsed     int    `json:"tokensUsed"`
 		RequestsUsed   int    `json:"requestsUsed"`
@@ -319,6 +321,10 @@ func (c *Client) Compaction(ctx context.Context) (Compaction, error) {
 
 func (c *Client) SetPlan(ctx context.Context, on bool) error {
 	return c.do(ctx, http.MethodPost, "/plan", map[string]bool{"on": on}, nil)
+}
+
+func (c *Client) SetToolDelivery(ctx context.Context, mode string) error {
+	return c.do(ctx, http.MethodPost, "/tool-delivery", map[string]string{"mode": mode}, nil)
 }
 
 func (c *Client) Status(ctx context.Context) (Status, error) {

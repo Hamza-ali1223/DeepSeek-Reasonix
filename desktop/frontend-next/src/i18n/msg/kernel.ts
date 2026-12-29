@@ -691,6 +691,8 @@ export const KERNEL: Messages = {
   "kernel.there_is_no_such_model": { zh: "没有这个模型连接", en: "There is no such model connection" },
   "kernel.there_is_no_such_open": { zh: "不存在该待回答的问题", en: "There is no such open question" },
   "kernel.there_is_no_such_preset": { zh: "不存在该预设", en: "There is no such preset" },
+  "kernel.there_is_no_such_tool_delivery": { zh: "不存在该工具加载模式", en: "There is no such tool delivery mode" },
+  "kernel.tool_delivery_mode_is_locked": { zh: "首轮开始后工具加载模式已锁定，以保持提示词前缀缓存；请新建对话以更改", en: "Tool delivery mode is locked after the first turn to preserve the prompt prefix cache; start a new conversation to change it" },
   "kernel.there_is_nothing_installable_in": { zh: "这个来源里没有可安装的内容：{detail}", en: "There is nothing installable in this source: {detail}" },
   "kernel.these_workspaces_are_inside_the": { zh: "这些工作区在同一个 Git 仓库 {repo} 内，同一仓库共用一个写入域；把项目移出该仓库，或在用户配置里设 write_lease = \"optimistic\"，才能并行写入", en: "These workspaces are inside the same Git repository, {repo}, and one repository is one write domain; move the project out of it, or set write_lease = \"optimistic\" in your user config, to write in parallel" },
   "kernel.they_want_to_write_the": { zh: "它们要写的路径重叠", en: "they want to write the same path" },

@@ -117,6 +117,9 @@ type Options struct {
 	// falls back to balanced. It controls verification breadth without changing
 	// the provider-visible tool schema or base system prompt.
 	AgentPreset string
+	// ToolDelivery selects the session-locked tool delivery mode (minimal|full).
+	// Empty falls back to [tools] delivery in config (default minimal).
+	ToolDelivery string
 	// TokenMode is the deprecated one-version fallback for AgentPreset.
 	// When AgentPreset is empty, TokenMode is normalized through the legacy
 	// economy/full/delivery mapping. Prefer AgentPreset.

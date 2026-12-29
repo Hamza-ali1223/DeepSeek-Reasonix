@@ -14,6 +14,7 @@ import (
 	"reasonix/internal/contract/pricing"
 	"reasonix/internal/contract/provider"
 	"reasonix/internal/contract/surface"
+	"reasonix/internal/contract/tooldelivery"
 	"reasonix/internal/session/control"
 )
 
@@ -30,6 +31,36 @@ func (s *Server) preset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.ctl().SetAgentPreset(body.Preset)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) toolDelivery(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Mode string `json:"mode"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		badBody(w)
+		return
+	}
+	if !tooldelivery.IsValid(body.Mode) {
+		refuse(w, http.StatusBadRequest, "settings.unknown_tool_delivery", "no such tool delivery mode", nil)
+		return
+	}
+	s.bindMu.Lock()
+	err := s.ctl().SetToolDelivery(body.Mode)
+	s.bindMu.Unlock()
+	if err != nil {
+		if errors.Is(err, control.ErrToolDeliveryLocked) {
+			refuse(w, http.StatusConflict, "settings.tool_delivery_locked", err.Error(), nil)
+			return
+		}
+		if errors.Is(err, control.ErrInvalidToolDelivery) {
+			refuse(w, http.StatusBadRequest, "settings.unknown_tool_delivery", err.Error(), nil)
+			return
+		}
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -199,23 +230,26 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		"label":                  s.ctl().Label(),
 		// running is what a window shows; busy is what refuses a new turn, which
 		// also holds through the delivery of the previous turn's TurnDone.
-		"running":          s.ctl().TurnInFlight(),
-		"busy":             s.ctl().Running(),
-		"plan":             s.ctl().PlanMode(),
-		"autoApproveTools": s.ctl().AutoApproveTools(),
-		"bypass":           s.ctl().AutoApproveTools(),
-		"toolApprovalMode": s.ctl().ToolApprovalMode(),
-		"approvalDefault":  s.ctl().Posture(),
-		"preset":           s.ctl().AgentPreset(),
-		"goal":             s.ctl().Goal(),
-		"goalStatus":       s.ctl().GoalStatus(),
-		"cwd":              s.ctl().SessionDir(),
-		"workspaceRoot":    s.ctl().WorkspaceRoot(),
-		"sessionPath":      s.ctl().SessionPath(),
-		"used":             used,
-		"window":           window,
-		"cacheHit":         hit,
-		"cacheMiss":        miss,
+		"running":               s.ctl().TurnInFlight(),
+		"busy":                  s.ctl().Running(),
+		"plan":                  s.ctl().PlanMode(),
+		"autoApproveTools":      s.ctl().AutoApproveTools(),
+		"bypass":                s.ctl().AutoApproveTools(),
+		"toolApprovalMode":      s.ctl().ToolApprovalMode(),
+		"approvalDefault":       s.ctl().Posture(),
+		"preset":                s.ctl().AgentPreset(),
+		"toolDelivery":          s.ctl().ToolDelivery(),
+		"toolDeliveryLocked":    s.ctl().ToolDeliveryLocked(),
+		"toolDeliveryEstimates": s.ctl().ToolDeliveryEstimates(),
+		"goal":                  s.ctl().Goal(),
+		"goalStatus":            s.ctl().GoalStatus(),
+		"cwd":                   s.ctl().SessionDir(),
+		"workspaceRoot":         s.ctl().WorkspaceRoot(),
+		"sessionPath":           s.ctl().SessionPath(),
+		"used":                  used,
+		"window":                window,
+		"cacheHit":              hit,
+		"cacheMiss":             miss,
 	}
 	if binding := compositionControllerView(s.ctl()); binding != nil {
 		sess["agentComposition"] = binding

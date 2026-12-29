@@ -762,15 +762,10 @@ export class MockPort extends MockWorkspace implements AgentPort {
   }
   async submitExtensionForm(_pluginId: string, _surfaceId: string, _values: Record<string, unknown>) {}
 
-  async setPlanMode(on: boolean) {
-    this.state.plan = on;
-  }
-  async setApprovalMode(mode: ApprovalMode) {
-    this.state.toolApprovalMode = mode;
-  }
-  async setPreset(preset: Preset) {
-    this.state.preset = preset;
-  }
+  async setPlanMode(on: boolean) { this.state.plan = on; }
+  async setApprovalMode(mode: ApprovalMode) { this.state.toolApprovalMode = mode; }
+  async setPreset(preset: Preset) { this.state.preset = preset; }
+  async setToolDelivery(mode: "minimal" | "full") { this.state.toolDelivery = mode; }
   async storage(query?: Parameters<typeof mockStorage>[0]) {
     return mockStorage(query);
   }

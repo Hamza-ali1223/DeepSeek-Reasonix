@@ -20,6 +20,7 @@ import (
 	"reasonix/internal/contract/pricing"
 	"reasonix/internal/contract/provider"
 	"reasonix/internal/contract/tool"
+	"reasonix/internal/contract/tooldelivery"
 	"reasonix/internal/ext/command"
 	"reasonix/internal/ext/extension"
 	"reasonix/internal/ext/extension/sidecar"
@@ -105,6 +106,8 @@ type toolStage struct {
 	// mcpSchemaKnown names the configured servers whose tools were known at
 	// registration, the only ones an always-load can show this session.
 	mcpSchemaKnown map[string]bool
+	surfaceSpec    ToolSurfaceSpec
+	toolDelivery   tooldelivery.Mode
 }
 
 // build is the assembly behind BuildRuntime: it loads config, resolves the
@@ -466,6 +469,23 @@ func (b *builder) wireTools() error {
 // controller that drives them, then binds what could only exist after it.
 func (b *builder) controller() (*control.Controller, error) {
 	t := &b.tools
+	pinned := pinnedMCPServers(t.mcp.alwaysLoad, t.mcpSchemaKnown)
+	knownMCP := t.mcpSchemaKnown
+	if b.opts.Composition.Live() {
+		pinned = nil
+		knownMCP = nil
+	}
+	t.surfaceSpec = ToolSurfaceSpec{
+		GoalTurnsUnreachable: b.opts.GoalTurnsUnreachable,
+		Ablation:             b.opts.Ablation,
+		PinnedMCP:            pinned,
+		KnownMCP:             knownMCP,
+	}
+	if strings.TrimSpace(b.opts.ToolDelivery) != "" {
+		t.toolDelivery = tooldelivery.Normalize(b.opts.ToolDelivery)
+	} else {
+		t.toolDelivery = b.cfg.ToolDelivery()
+	}
 	executor := b.executor()
 	runner, label, err := t.roles.planner(b.opts, executor, b.model.entry.Model, b.prompt.memory.StaticContext(), t.caps.runtime)
 	if err != nil {
@@ -491,11 +511,7 @@ func (b *builder) controller() (*control.Controller, error) {
 	// Every role setting sees one provider-visible surface, fixed before the
 	// snapshot freezes registry schemas for cache diagnostics.
 	if b.opts.Observe == nil {
-		pinned := pinnedMCPServers(t.mcp.alwaysLoad, t.mcpSchemaKnown)
-		if b.opts.Composition.Live() {
-			pinned = nil
-		}
-		applyUnifiedProviderToolSurface(t.reg, b.opts.GoalTurnsUnreachable, b.opts.Ablation, pinned)
+		ApplyProviderToolSurface(t.reg, t.toolDelivery, t.surfaceSpec)
 	}
 	if binding := b.opts.Composition; binding != nil {
 		if binding.Digest != "" {
@@ -598,14 +614,34 @@ func (b *builder) controllerOptions(runner agent.Runner, executor *agent.Agent, 
 		Hooks:                          t.hookRunner,
 		Memory:                         b.prompt.memory,
 		// Read at Close time: freeze chains the extension runtime set onto it.
-		Cleanup:               func() { defer b.closeLifetime(); b.cleanup() },
-		Balance:               opts.BalanceStore.Cache(b.keyedClient, entry.BalanceURL, billing.Format(entry.BalanceFormat), entry.APIKey()),
-		Tariff:                func(at time.Time) (pricing.Tariff, bool) { return b.cfg.LiveTariff(b.model.ref, at) },
-		Feedback:              control.FeedbackOptions{Service: feedbackService(b.roots.Home(), b.proxy, opts.AccountsURL), ProviderKind: feedbackProviderKind(entry), Surface: opts.FeedbackSurface},
-		Jobs:                  b.session.jobs,
-		TaskStore:             opts.TaskStore,
-		WorkspaceLease:        b.session.lease,
-		Registry:              t.reg,
+		Cleanup:        func() { defer b.closeLifetime(); b.cleanup() },
+		Balance:        opts.BalanceStore.Cache(b.keyedClient, entry.BalanceURL, billing.Format(entry.BalanceFormat), entry.APIKey()),
+		Tariff:         func(at time.Time) (pricing.Tariff, bool) { return b.cfg.LiveTariff(b.model.ref, at) },
+		Feedback:       control.FeedbackOptions{Service: feedbackService(b.roots.Home(), b.proxy, opts.AccountsURL), ProviderKind: feedbackProviderKind(entry), Surface: opts.FeedbackSurface},
+		Jobs:           b.session.jobs,
+		TaskStore:      opts.TaskStore,
+		WorkspaceLease: b.session.lease,
+		Registry:       t.reg,
+		ToolDelivery: control.ToolDeliveryOptions{
+			Initial: t.toolDelivery,
+			Apply: func(mode tooldelivery.Mode) {
+				if b.opts.Observe != nil || b.opts.Composition != nil {
+					return
+				}
+				ApplyProviderToolSurface(t.reg, mode, t.surfaceSpec)
+			},
+			Estimate: func(mode tooldelivery.Mode) control.ToolDeliveryEstimate {
+				est := EstimateProviderSurfaceTokens(t.reg, b.prompt.prompt, mode, t.surfaceSpec)
+				return control.ToolDeliveryEstimate{
+					TotalTokens: est.TotalTokens,
+					ToolTokens:  est.ToolTokens,
+					ToolCount:   est.ToolCount,
+				}
+			},
+			Locked: func() bool {
+				return b.opts.Composition != nil
+			},
+		},
 		DecisionReporter:      decisionReporter(t.reg),
 		PluginCtx:             b.ctx,
 		MCPDefaultCallTimeout: specOptions.DefaultCallTimeout,

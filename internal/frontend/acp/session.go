@@ -195,7 +195,7 @@ func (s *service) sessionNew(ctx context.Context, raw json.RawMessage) (any, err
 
 	// Fold in the live controller's extension catalog so plugin/... models
 	// are discoverable from the very first session/new result.
-	cfgState = withCompositionConfig(enrichStateWithExtensionModels(cfgState, ctrl.ProviderCatalog()), ctrl)
+	cfgState = withToolDeliveryConfig(withCompositionConfig(enrichStateWithExtensionModels(cfgState, ctrl.ProviderCatalog()), ctrl), ctrl)
 	return afterResponse{
 		result: SessionNewResult{
 			SessionID:     id,
@@ -535,6 +535,8 @@ func (s *service) sessionSetConfigOption(ctx context.Context, raw json.RawMessag
 		next, err = s.switchSessionRuntimeProfile(ctx, sess, p.Value)
 	case "tool_approval":
 		next, err = s.switchSessionToolApproval(ctx, sess, p.Value)
+	case "tool_delivery":
+		next, err = s.switchSessionToolDelivery(ctx, sess, p.Value)
 	default:
 		err = &RPCError{Code: ErrInvalidParams, Message: "session/set_config_option: unsupported config option " + option.ID}
 	}

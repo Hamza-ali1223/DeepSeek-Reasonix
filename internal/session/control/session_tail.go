@@ -28,12 +28,15 @@ func (c *Controller) ForkSessionTail(sourcePath string) (string, int, error) {
 	meta := sessionstore.BranchMeta{
 		ParentID: sessionstore.BranchID(sourcePath), WorkspaceRoot: c.workspaceRoot,
 		Preview: preview, Turns: turns, SchemaVersion: sessionstore.BranchMetaCountsVersion,
-		Model: c.ModelRef(), AgentPreset: c.AgentPreset(), Mode: "agent",
+		Model: c.ModelRef(), AgentPreset: c.AgentPreset(), ToolDelivery: c.ToolDelivery(), Mode: "agent",
 	}
 	if src, ok, err := sessionstore.LoadBranchMeta(sourcePath); err == nil && ok {
 		meta.Name, meta.WorkspaceRoot = src.Name, src.WorkspaceRoot
 		if src.Model != "" {
 			meta.Model, meta.AgentPreset, meta.Mode = src.Model, src.AgentPreset, src.Mode
+		}
+		if src.ToolDelivery != "" {
+			meta.ToolDelivery = src.ToolDelivery
 		}
 	}
 	if err := saveConversationBranch(path, child, meta, func() error { return nil }); err != nil {

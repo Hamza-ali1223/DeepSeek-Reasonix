@@ -344,11 +344,9 @@ func (h *Hub) openBound(ctx context.Context, req OpenRequest, inherited *agentco
 		}
 		binding = opened.bindingOf()
 	}
-	preset := ""
-	savedModel := ""
-	if settings != nil {
-		savedModel = strings.TrimSpace(settings.Model)
-		req.Model, preset = savedModel, settings.AgentPreset
+	preset, savedModel, savedDelivery := savedSessionOpenAxes(req.SessionPath, settings)
+	if savedModel != "" {
+		req.Model = savedModel
 	}
 	bc := NewBroadcaster()
 	paneSink := h.decorateSink(bc)
@@ -359,6 +357,7 @@ func (h *Hub) openBound(ctx context.Context, req OpenRequest, inherited *agentco
 			ComputerDriver:           h.opts.ComputerDriver,
 			Model:                    strings.TrimSpace(model),
 			AgentPreset:              preset,
+			ToolDelivery:             savedDelivery,
 			WorkspaceRoot:            root,
 			SessionDir:               SessionDirFor(root),
 			Sink:                     paneSink,

@@ -1813,6 +1813,7 @@ button, input, textarea { font-size: var(--fs-ui); }
 :root:not([data-fold~="phone"]) .turntools > .studio-branch-pop { order: 3 !important; }
 :root:not([data-fold~="phone"]) .turntools > [data-plan-phase] { order: 4 !important; }
 :root:not([data-fold~="phone"]) .turntools > .policy { order: 4 !important; }
+:root:not([data-fold~="phone"]) .turntools > .delivery-control { order: 5; }
 :root:not([data-fold~="phone"]) .turntools > .studio-model-group { order: 6 !important; }
 .turntools > .picker:first-of-type { order: unset; }
 .studio-model-group {
@@ -1968,6 +1969,9 @@ button, input, textarea { font-size: var(--fs-ui); }
   .turntools .policy > .mode { width: 30px; justify-content: center; padding-inline: 0; }
   .turntools .policy .lb,
   .turntools .policy .studio-control-chevron { display: none; }
+  .turntools .delivery-picker { width: 30px; justify-content: center; padding-inline: 0; gap: 0; }
+  .turntools .delivery-picker .delivery-label-wrap,
+  .turntools .delivery-picker > .studio-icon:last-child { display: none; }
     .studio-meter-speed .spark,
   .studio-meterrail .studio-meter-wallet { display: none; }
 }

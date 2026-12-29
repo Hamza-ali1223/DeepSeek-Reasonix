@@ -128,6 +128,8 @@ var mirroredWireTypesTail = []wireMirror{
 	{"internal/frontend/serve/hub_remote.go", "RemoteProbe", tsRemoteFile, "RemoteProbe"},
 	// session
 	{"internal/state/checkpoint/types.go", "FileStage", tsSessionFile, "RewindFileStage"},
+	{"internal/session/control/tool_delivery.go", "ToolDeliveryEstimate", tsSessionFile, "ToolDeliveryEstimate"},
+	{"internal/session/control/tool_delivery.go", "ToolDeliveryEstimates", tsSessionFile, "ToolDeliveryEstimates"},
 	{"internal/session/control/approval_orchestration.go", "PostureReport", tsSessionFile, "ApprovalDefault"},
 	{"internal/frontend/serve/balance.go", "walletLine", tsSessionFile, "WalletLine"},
 	{"internal/frontend/serve/balance.go", "walletBody", tsSessionFile, "WalletReading"},

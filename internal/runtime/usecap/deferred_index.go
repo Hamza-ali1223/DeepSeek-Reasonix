@@ -21,11 +21,18 @@ func deferredIndex(reg *tool.Registry) string {
 	if reg == nil {
 		return ""
 	}
+	return deferredIndexWith(reg, reg.ProviderVisible)
+}
+
+func deferredIndexWith(reg *tool.Registry, isVisible func(string) bool) string {
+	if reg == nil {
+		return ""
+	}
 	var rows []string
 	hasFetch := false
 	for _, name := range deferredIndexTools {
 		t, ok := reg.Get(name)
-		if !ok || reg.ProviderVisible(name) {
+		if !ok || (isVisible != nil && isVisible(name)) {
 			continue
 		}
 		if name == "web_fetch" {
@@ -53,6 +60,15 @@ func (t *UseCapabilityTool) Description() string {
 		return useCapabilityBase
 	}
 	return useCapabilityBase + deferredIndex(t.registry)
+}
+
+// DescriptionForSurface renders use_capability's description for a hypothetical
+// provider-visible allowlist without reading live registry visibility.
+func (t *UseCapabilityTool) DescriptionForSurface(visible map[string]bool) string {
+	if t == nil {
+		return useCapabilityBase
+	}
+	return useCapabilityBase + deferredIndexWith(t.registry, func(name string) bool { return visible[name] })
 }
 
 const useCapabilityBase = "Search and call deferred tools, skills, and MCP through stable IDs such as tool:grep, skill:review, task:subagent, and mcp-tool:server/tool. Before saying a tool, network, or integration is unavailable, search by natural-language goal; results include ranked IDs and available schemas. list enumerates the catalog, inspect loads one definition, call invokes it, and decline records why a preferred capability is skipped. task:subagent delegates 1-8 tasks that run in parallel. Calls retain all permission, sandbox, and execution checks."
