@@ -322,6 +322,7 @@ export const PAGE_CARDS: readonly PageCard[] = [
   ["appearance", "settings.theme_card", ["scheme", "wallpaper", "effects", "context-bar"]],
   ["appearance", "settings.text_card", ["font", "size", "rhythm", "weight", "contrast"]],
   ["appearance", "common.window", ["window", "graphics"]],
+  ["appearance", "look.html_canvas", ["html-display-mode", "html-auto-cdn"]],
   ["storage", "data.memory", ["memory"]],
   ["storage", "data.usage_and_cost", ["usage", "currency", "upload-usage"]],
   ["storage", "data.session_storage", ["storage", "auto-archive", "session-dir", "legacy-sessions"]],

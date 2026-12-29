@@ -305,7 +305,7 @@ export const COMPOSER: Messages = {
   "composer.tool_delivery_minimal_title": { zh: "精简 · 按需加载", en: "Minimal · On-Demand" },
   "composer.tool_delivery_minimal_desc": { zh: "仅首轮发送核心工具，其余工具与 MCP 通过 use_capability 按需加载", en: "Core tools upfront; extended built-ins & MCPs load on demand via use_capability" },
   "composer.tool_delivery_full_title": { zh: "完整 · 首轮全量", en: "Full · Upfront" },
-  "composer.tool_delivery_full_desc": { zh: "首轮直接暴露全部已启用内置工具与已授权缓存的 MCP 工具", en: "All enabled built-ins & authorized cached MCP tools upfront on Turn 1" },
+  "composer.tool_delivery_full_desc": { zh: "首轮暴露全部已启用内置工具与常驻 MCP，按需 MCP 保持按需加载", en: "All enabled built-ins & always-loaded MCPs upfront; on-demand MCPs stay deferred" },
   "composer.tool_delivery_lock_note": { zh: "首轮发送后锁定以保持约 90% 前缀缓存命中，新开对话可切换", en: "Locked after Turn 1 to preserve ~90% prefix cache · New chat resets to Minimal" },
   "composer.tool_delivery_locked_tooltip": { zh: "工具加载：{mode} · 本次对话已锁定", en: "Tool Delivery: {mode} · Locked for this chat" },
   "composer.this_workspace_is_not_version": { zh: "此工作区未受版本控制", en: "This workspace is not version-controlled" },

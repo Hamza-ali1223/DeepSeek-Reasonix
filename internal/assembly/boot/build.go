@@ -470,16 +470,13 @@ func (b *builder) wireTools() error {
 func (b *builder) controller() (*control.Controller, error) {
 	t := &b.tools
 	pinned := pinnedMCPServers(t.mcp.alwaysLoad, t.mcpSchemaKnown)
-	knownMCP := t.mcpSchemaKnown
 	if b.opts.Composition.Live() {
 		pinned = nil
-		knownMCP = nil
 	}
 	t.surfaceSpec = ToolSurfaceSpec{
 		GoalTurnsUnreachable: b.opts.GoalTurnsUnreachable,
 		Ablation:             b.opts.Ablation,
 		PinnedMCP:            pinned,
-		KnownMCP:             knownMCP,
 	}
 	if strings.TrimSpace(b.opts.ToolDelivery) != "" {
 		t.toolDelivery = tooldelivery.Normalize(b.opts.ToolDelivery)
