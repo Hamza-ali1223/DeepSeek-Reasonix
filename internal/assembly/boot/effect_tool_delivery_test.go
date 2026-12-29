@@ -171,20 +171,19 @@ func TestToolDeliveryBootSurfaceEstimatesAndLocking(t *testing.T) {
 	}
 }
 
-func TestFullSurfaceFiltersUnauthorizedUncachedMCPAndUnreachableTools(t *testing.T) {
+func TestFullSurfaceFiltersUnauthorizedOnDemandMCPAndUnreachableTools(t *testing.T) {
 	reg := tool.NewRegistry()
 	for _, x := range tool.Builtins() {
 		reg.Add(x)
 	}
 	reg.Add(stubMCPTool{name: "mcp__ok__ping", server: "ok", authorized: true})
 	reg.Add(stubMCPTool{name: "mcp__unauth__secret", server: "unauth", authorized: false})
-	reg.Add(stubMCPTool{name: "mcp__uncached__lazy", server: "uncached", authorized: true})
+	reg.Add(stubMCPTool{name: "mcp__ondemand__lazy", server: "ondemand", authorized: true})
 
 	spec := ToolSurfaceSpec{
 		GoalTurnsUnreachable: true,
 		Ablation:             ablation.New(ablation.Evidence),
-		PinnedMCP:            map[string]bool{},
-		KnownMCP:             map[string]bool{"ok": true, "unauth": true},
+		PinnedMCP:            map[string]bool{"ok": true, "unauth": true},
 	}
 
 	revBefore := reg.SchemaRevision()
@@ -199,13 +198,13 @@ func TestFullSurfaceFiltersUnauthorizedUncachedMCPAndUnreachableTools(t *testing
 	ApplyProviderToolSurface(reg, tooldelivery.Full, spec)
 	schemas := reg.Schemas()
 	if !hasSchemaName(schemas, "mcp__ok__ping") {
-		t.Fatal("authorized boot-known MCP tool must be visible in Full mode")
+		t.Fatal("authorized always-loaded MCP tool must be visible in Full mode")
 	}
 	if hasSchemaName(schemas, "mcp__unauth__secret") {
 		t.Fatal("unauthorized MCP tool must NEVER be visible in Full mode")
 	}
-	if hasSchemaName(schemas, "mcp__uncached__lazy") {
-		t.Fatal("uncached MCP tool must NEVER be visible in Full mode")
+	if hasSchemaName(schemas, "mcp__ondemand__lazy") {
+		t.Fatal("on-demand MCP tool must stay deferred in Full mode")
 	}
 	if hasSchemaName(schemas, "update_goal") {
 		t.Fatal("GoalOnlyToolNames must stay hidden when GoalTurnsUnreachable")

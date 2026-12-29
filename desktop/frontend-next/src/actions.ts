@@ -6,6 +6,7 @@ import { FEEDBACK_ACTIONS } from "./actions_feedback";
 import { PLANNER_ACTIONS } from "./actions_planner";
 import { WORKBENCH_ACTIONS } from "./actions_workbench";
 import { TRAY_ACTIONS } from "./actions_tray";
+import { HTML_ACTIONS } from "./actions_html";
 
 // The census oracle is independent of production literals so disagreements fail.
 // An id names the intent; data-target and data-value name its entity and choice.
@@ -314,6 +315,7 @@ export const ACTIONS: UIAction[] = [
   { id: "sponsor.qr", kind: "view", target: "none", proof: "interaction" },
   ...FEEDBACK_ACTIONS, ...PLANNER_ACTIONS,
   ...WORKBENCH_ACTIONS,
+  ...HTML_ACTIONS,
   { id: "side.collapse", kind: "view", target: "none", proof: "interaction" },
   { id: "side.toggle", kind: "view", target: "none", proof: "interaction" },
   { id: "side.quote", kind: "view", target: "none", proof: "interaction" },
@@ -623,7 +625,6 @@ export const ACTIONS: UIAction[] = [
   // are the same intent; changing the background's darkening is not a
   // different capability from changing its opacity, so the four sliders share
   // one id and say which parameter on data-value.
-  //
   // A pack supplies colours; the scheme decides when its light or dark set is used.
   { id: "appearance.language", kind: "kernel-mutation", target: "none", proof: "authority-effect" },
   { id: "appearance.zoom", kind: "kernel-mutation", target: "none", proof: "authority-effect" },
@@ -654,15 +655,6 @@ export const ACTIONS: UIAction[] = [
   { id: "appearance.effects", kind: "view", target: "none", proof: "browser" },
   { id: "appearance.rhythm", kind: "view", target: "none", proof: "browser" },
   { id: "appearance.context-bar", kind: "view", target: "none", proof: "browser" },
-  { id: "appearance.html-mode", kind: "view", target: "none", proof: "interaction" },
-  { id: "appearance.html-auto-cdn", kind: "view", target: "none", proof: "interaction" },
-  { id: "html.open-side-pane", kind: "navigation", target: "entity", proof: "interaction" },
-  { id: "html.expand", kind: "view", target: "none", proof: "interaction" },
-  { id: "html.reload", kind: "view", target: "none", proof: "interaction" },
-  { id: "html.copy", kind: "view", target: "none", proof: "interaction" },
-  { id: "html.save", kind: "view", target: "none", proof: "interaction" },
-  { id: "html.source", kind: "view", target: "none", proof: "interaction" },
-  { id: "html.allow-cdn", kind: "view", target: "none", proof: "interaction" },
   { id: "pane.close", kind: "destructive", target: "none", proof: "authority-effect" },
   { id: "settings.section", kind: "navigation", target: "none", proof: "interaction" },
   { id: "settings.edit-persona", kind: "navigation", target: "none", proof: "interaction" },

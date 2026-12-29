@@ -20,12 +20,9 @@ import (
 type ToolSurfaceSpec struct {
 	GoalTurnsUnreachable bool
 	Ablation             ablation.Set
-	// PinnedMCP are always-load MCP servers whose schemas were known at boot.
+	// PinnedMCP are always-load MCP servers known at boot; on-demand, uncached,
+	// or unauthorized MCP servers stay behind use_capability in both modes.
 	PinnedMCP map[string]bool
-	// KnownMCP are all MCP servers whose schemas were known at boot (cached or
-	// boot-connected). Full mode exposes only authorized servers in KnownMCP;
-	// uncached or unauthorized servers remain behind use_capability.
-	KnownMCP map[string]bool
 }
 
 // ToolSurfaceEstimate reports the Turn-1 setup token cost (System + Tools) and
@@ -113,13 +110,13 @@ func computeFullToolSurface(reg *tool.Registry, spec ToolSurfaceSpec) []string {
 			continue
 		}
 		if b, isMCP := mcpByCallable[name]; isMCP {
-			if spec.KnownMCP[b.Server] && tool.IsMCPServerAuthorized(t) {
+			if spec.PinnedMCP[b.Server] && tool.IsMCPServerAuthorized(t) {
 				allow = append(allow, name)
 			}
 			continue
 		}
 		if meta, ok := t.(tool.MCPMetadata); ok {
-			if spec.KnownMCP[meta.MCPServerName()] && tool.IsMCPServerAuthorized(t) {
+			if spec.PinnedMCP[meta.MCPServerName()] && tool.IsMCPServerAuthorized(t) {
 				allow = append(allow, name)
 			}
 			continue

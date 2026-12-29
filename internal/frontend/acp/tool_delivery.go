@@ -26,7 +26,7 @@ func withToolDeliveryConfig(state SessionConfigState, ctrl acpController) Sessio
 	est := ctrl.ToolDeliveryEstimates()
 	options := []SessionConfigSelectOption{
 		{Value: string(tooldelivery.Minimal), Name: "Minimal", Description: formatACPDeliveryDesc("Core tools upfront; load extended tools on demand via use_capability.", est.Minimal)},
-		{Value: string(tooldelivery.Full), Name: "Full", Description: formatACPDeliveryDesc("Enabled built-ins and authorized boot-cached MCP tools upfront on Turn 1.", est.Full)},
+		{Value: string(tooldelivery.Full), Name: "Full", Description: formatACPDeliveryDesc("All enabled built-ins and always-loaded MCP tools upfront on Turn 1; on-demand MCPs stay deferred.", est.Full)},
 	}
 	description := "Choose tool schema delivery before Turn 1. Locked after the first turn to preserve prefix cache."
 	if locked {
