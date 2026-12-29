@@ -63,6 +63,18 @@ func branchSettings(path string) (*sessionstore.BranchMeta, error) {
 	return &meta, nil
 }
 
+func savedSessionOpenAxes(sessionPath string, settings *sessionstore.BranchMeta) (preset, model, delivery string) {
+	if settings != nil {
+		return settings.AgentPreset, strings.TrimSpace(settings.Model), settings.ToolDelivery
+	}
+	if sessionPath != "" {
+		if meta, ok, err := sessionstore.LoadBranchMeta(sessionPath); err == nil && ok {
+			delivery = meta.ToolDelivery
+		}
+	}
+	return "", "", delivery
+}
+
 func (s *Server) branchModelAvailable(ref string) bool {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {

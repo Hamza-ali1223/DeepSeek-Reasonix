@@ -169,6 +169,7 @@ func (s *Server) resumeIntoLoaded(path string, opened *loadedSession) (int, erro
 		}
 		// A model rebuild constructs a new controller, so apply these after it.
 		s.ctl().SetAgentPreset(settings.AgentPreset)
+		s.ctl().RestoreToolDelivery(settings.ToolDelivery)
 		s.ctl().SetPlanMode(settings.Mode == "plan")
 		if s.leases == nil || s.leases.Lease() != nil {
 			if err := s.ctl().Snapshot(); err != nil {
@@ -177,6 +178,11 @@ func (s *Server) resumeIntoLoaded(path string, opened *loadedSession) (int, erro
 		}
 	} else {
 		s.adoptSessionModelLocked(realPath)
+		delivery := ""
+		if meta, ok, err := sessionstore.LoadBranchMeta(realPath); err == nil && ok {
+			delivery = meta.ToolDelivery
+		}
+		s.ctl().RestoreToolDelivery(delivery)
 	}
 	s.resetSessionViewSince(beforeResume)
 	return http.StatusNoContent, nil

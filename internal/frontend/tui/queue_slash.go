@@ -66,6 +66,28 @@ func (m *model) queueSlash(display string) (tea.Cmd, bool) {
 			}
 			return msg
 		}
+	case "/delivery":
+		arg := strings.TrimSpace(rest)
+		run = func() tea.Msg {
+			if arg == "" {
+				s, err := m.client.Status(m.ctx)
+				if err != nil {
+					return slashDoneMsg{level: "warn", text: "delivery: " + err.Error()}
+				}
+				mode := s.ToolDelivery
+				if mode == "" {
+					mode = "minimal"
+				}
+				if s.ToolDeliveryLocked {
+					return slashDoneMsg{level: "info", text: "tool delivery: " + mode + " (locked for this session)"}
+				}
+				return slashDoneMsg{level: "info", text: "tool delivery: " + mode + " (unlocked — use /delivery minimal|full before Turn 1)"}
+			}
+			if err := m.client.SetToolDelivery(m.ctx, arg); err != nil {
+				return slashDoneMsg{level: "warn", text: "delivery: " + err.Error()}
+			}
+			return slashDoneMsg{level: "info", text: "tool delivery set to " + strings.ToLower(arg)}
+		}
 	case "/btw":
 		run = m.btwRun(rest)
 	case "/export":

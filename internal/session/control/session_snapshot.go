@@ -218,6 +218,9 @@ func (c *Controller) snapshotWithDurability(markActivity, forceRewrite, shutdown
 	if err := sessionstore.UpdateSessionMeta(path, modelRef, preview, turns, markActivity); err != nil {
 		return transcriptDurable, err
 	}
+	if mode := c.ToolDelivery(); mode != "" {
+		_ = sessionstore.SetBranchToolDelivery(path, mode)
+	}
 	c.extensionSessionPayloadEvent(extension.PointSessionSave, savePayload)
 	return transcriptDurable, nil
 }

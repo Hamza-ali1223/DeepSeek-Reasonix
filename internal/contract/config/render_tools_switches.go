@@ -30,6 +30,9 @@ func mcpResourcesLine(t ToolsConfig) string {
 	if t.VideoNativeMaxBytes > 0 {
 		line += fmt.Sprintf("video_native_max_bytes = %d   # a lower ceiling, in bytes, on a video file read_video sends natively; user file only\n", t.VideoNativeMaxBytes)
 	}
+	if strings.TrimSpace(t.Delivery) != "" {
+		line += fmt.Sprintf("delivery = %q   # default Turn-1 tool delivery mode: \"minimal\" or \"full\"\n", strings.TrimSpace(t.Delivery))
+	}
 	return line
 }
 
@@ -65,5 +68,8 @@ func renderToolsSwitches(b *strings.Builder, t ToolsConfig) {
 	}
 	if t.VideoNativeMaxBytes > 0 {
 		fmt.Fprintf(b, "video_native_max_bytes = %d\n", t.VideoNativeMaxBytes)
+	}
+	if strings.TrimSpace(t.Delivery) != "" {
+		fmt.Fprintf(b, "delivery = %q\n", strings.TrimSpace(t.Delivery))
 	}
 }

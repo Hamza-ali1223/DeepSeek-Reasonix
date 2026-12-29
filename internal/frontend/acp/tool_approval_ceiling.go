@@ -30,7 +30,10 @@ type ToolApprovalData struct {
 // approvalPosture is a session's tool approval posture. kept is the higher one
 // its file held when mode was cut to the ceiling; the file keeps it until the
 // client chooses a posture itself.
-type approvalPosture struct{ mode, kept string }
+type approvalPosture struct {
+	mode, kept     string
+	deliveryLocked bool
+}
 
 var toolApprovalOrder = []string{
 	control.ToolApprovalReadOnly, control.ToolApprovalDontAsk, control.ToolApprovalAsk,

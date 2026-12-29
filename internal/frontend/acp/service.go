@@ -468,13 +468,11 @@ func (s *service) emitModeDrift(sess *acpSession) {
 }
 
 func (s *service) emitToolApprovalDrift(ctx context.Context, sess *acpSession) {
-	// Same contract as emitModeDrift: serialize with switchSessionToolApproval
-	// and rebuilds so a user selection landing between the controller read and
-	// the swap below is never reverted.
 	sess.stateChangeMu.Lock()
 	defer sess.stateChangeMu.Unlock()
+	deliveryDrifted := s.checkToolDeliveryDriftLocked(sess)
 	current := normalizeACPToolApprovalMode(sess.currentCtrl().ToolApprovalMode())
-	if sess.swapToolApprovalMode(current) == current {
+	if !deliveryDrifted && sess.swapToolApprovalMode(current) == current {
 		return
 	}
 	if cfgState, err := s.configStateForSession(ctx, sess); err == nil {
@@ -1039,8 +1037,8 @@ func (s *service) rebuildSessionLocked(ctx context.Context, sess *acpSession, cf
 		}
 	}
 	newCtrl.AdoptHistory(carried, prevPath)
-	// Re-apply all three independent session axes. A controller rebuild must not
-	// turn Plan into tool approval, drop a running Goal, or reset Ask/Auto/Yolo.
+	newCtrl.RestoreToolDelivery(cur.ToolDelivery())
+	// Re-apply independent session axes across controller rebuilds.
 	newCtrl.SetToolApprovalMode(toolApprovalMode)
 	switch modeID {
 	case sessionModePlan:

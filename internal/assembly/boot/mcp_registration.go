@@ -17,11 +17,13 @@ import (
 // known at registration. Host-session servers take a short readiness probe;
 // configured ones stay process-idle until their first call.
 func registerMCPTools(ctx context.Context, host *plugin.Host, reg *tool.Registry, plan mcpSpecPlan, sink event.Sink) ([]plugin.Spec, map[string]bool) {
+	known := map[string]bool{}
 	for _, s := range plan.extra {
 		plugin.ApplyDisabledMCPPolicy(reg, s)
-		registerHostSessionServer(ctx, host, reg, s, sink)
+		if registerHostSessionServer(ctx, host, reg, s, sink) {
+			known[s.Name] = true
+		}
 	}
-	known := map[string]bool{}
 	for _, s := range plan.configured {
 		plugin.ApplyDisabledMCPPolicy(reg, s)
 		if registerConfiguredServer(ctx, host, reg, s, plan.alwaysLoad[s.Name]) {
@@ -34,11 +36,11 @@ func registerMCPTools(ctx context.Context, host *plugin.Host, reg *tool.Registry
 // registerHostSessionServer connects a server the host session named for this
 // controller, so recovery and session-scoped servers are deterministic. A
 // failure still leaves a catalog entry for /mcp to diagnose.
-func registerHostSessionServer(ctx context.Context, host *plugin.Host, reg *tool.Registry, s plugin.Spec, sink event.Sink) {
+func registerHostSessionServer(ctx context.Context, host *plugin.Host, reg *tool.Registry, s plugin.Spec, sink event.Sink) bool {
 	if host.HasClientForSpec(s) {
 		if tools, err := host.ToolsForSpec(ctx, s); err == nil {
 			addServerTools(reg, host, s, tools)
-			return
+			return len(tools) > 0
 		}
 	}
 	addCtx, addCancel := context.WithTimeout(ctx, 5*time.Second)
@@ -46,12 +48,12 @@ func registerHostSessionServer(ctx context.Context, host *plugin.Host, reg *tool
 	addCancel()
 	if err == nil {
 		addServerTools(reg, host, s, tools)
-		return
+		return len(tools) > 0
 	}
 	if plugin.IsServerAlreadyConnected(err) {
 		if tools, err2 := host.ToolsForSpec(ctx, s); err2 == nil {
 			addServerTools(reg, host, s, tools)
-			return
+			return len(tools) > 0
 		}
 	}
 	host.RecordFailure(s, err)
@@ -59,6 +61,7 @@ func registerHostSessionServer(ctx context.Context, host *plugin.Host, reg *tool
 	addTools(reg, plugin.LazyToolset(s, cs, host, reg, ctx, false))
 	report(sink, event.Event{Level: event.LevelWarn,
 		Text: "An MCP server failed to start.", Detail: fmt.Sprintf("mcp %s: %v", s.Name, err)})
+	return plugin.CachedSchemaUsable(s, cs)
 }
 
 // registerConfiguredServer registers placeholders from the cached schema. It
@@ -74,7 +77,7 @@ func registerConfiguredServer(ctx context.Context, host *plugin.Host, reg *tool.
 		}
 	}
 	cs, _ := plugin.LoadCachedSchemaForSpec(s)
-	known := cs != nil && len(cs.Tools) > 0
+	known := plugin.CachedSchemaUsable(s, cs)
 	preconnect := alwaysLoad && plugin.ResolveStoredAuthorization(ctx, s).ServerAuthorized()
 	addTools(reg, plugin.LazyToolset(s, cs, host, reg, ctx, !known || preconnect))
 	return known

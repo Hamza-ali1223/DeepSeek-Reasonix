@@ -110,6 +110,8 @@ func (c *Controller) NewSession() error {
 		c.guardianSess.Reset()
 	}
 	c.ResetPlannerSession()
+	// Every new or cleared chat starts unlocked in minimal delivery mode.
+	c.RestoreToolDelivery("minimal")
 	freshPath := c.SessionPath()
 	c.rebindCheckpoints(freshPath)
 	c.resetRecoveryForNewSession(freshPath)
@@ -202,6 +204,8 @@ func (c *Controller) ClearSession() error {
 		c.guardianSess.Reset()
 	}
 	c.ResetPlannerSession()
+	// Every new or cleared chat starts unlocked in minimal delivery mode.
+	c.RestoreToolDelivery("minimal")
 	freshPath := c.SessionPath()
 	c.rebindCheckpoints(freshPath)
 	c.resetRecoveryForNewSession(freshPath)

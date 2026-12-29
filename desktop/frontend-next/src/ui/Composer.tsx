@@ -8,6 +8,7 @@ import { reason } from "../i18n/kernel";
 import { keepPasteAsFile, type PasteChip } from "./pastekeep";
 import type { AgentPort, ChipCall, SessionStatus, WorkMode, WorkspaceGit, WorkspaceInfo } from "../port/port";
 import { ComposerWorkModePicker } from "./ComposerWorkModePicker";
+import { ToolDeliveryPicker } from "./ToolDeliveryPicker";
 import { BranchChip } from "./BranchChip";
 import { WorktreeChip } from "./WorktreeChip";
 import { useWorktreeSetup, WorktreeSetupFailure } from "./useWorktreeSetup";
@@ -700,6 +701,22 @@ export const Composer = memo(function Composer({ port, status, running, queued =
           </span>
         )}
         <Policy port={port} status={status} onChanged={onChanged} onBoundary={() => onSettings("tools:sandbox")} />
+        <ToolDeliveryPicker
+          mode={status?.toolDelivery === "full" ? "full" : "minimal"}
+          locked={Boolean(status?.toolDeliveryLocked)}
+          ready={status !== null}
+          sessionKey={status?.sessionPath}
+          estimates={status?.toolDeliveryEstimates}
+          pending={Boolean(busy["delivery"])}
+          onPick={(mode) => change("delivery", async () => {
+            try {
+              await port.setToolDelivery(mode);
+            } catch (err) {
+              void Promise.resolve(onChanged());
+              throw err;
+            }
+          })}
+        />
         <ComposerModelPicker
           models={models}
           readings={modelReadings}

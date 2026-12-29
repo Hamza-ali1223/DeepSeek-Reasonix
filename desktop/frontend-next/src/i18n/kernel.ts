@@ -268,6 +268,8 @@ const SAID: Record<string, string> = {
   "workspace.worktree_cancelled": "kernel.creation_was_cancelled_the_task",
   "workspace.worktree_timeout": "kernel.workspace_creation_timed_out_the",
   "settings.unknown_preset": "kernel.there_is_no_such_preset",
+  "settings.unknown_tool_delivery": "kernel.there_is_no_such_tool_delivery",
+  "settings.tool_delivery_locked": "kernel.tool_delivery_mode_is_locked",
   "settings.unknown_model": "kernel.that_model_was_not_found",
   "settings.default_model_brokered": "kernel.this_panes_default_model_is",
   "drop.too_many_paths": "kernel.count_dropped_at_once_the",

@@ -457,6 +457,7 @@ func (s *service) configStateForSession(ctx context.Context, sess *acpSession) (
 	// are discoverable on every config-state read, not only when current.
 	state = enrichStateWithExtensionModels(state, sess.currentCtrl().ProviderCatalog())
 	state = withCompositionConfig(state, sess.currentCtrl())
+	state = withToolDeliveryConfig(state, sess.currentCtrl())
 	return s.withToolApprovalConfig(state, sess.currentToolApprovalMode()), nil
 }
 
@@ -566,6 +567,8 @@ func normalizeConfigID(id string) string {
 		return "work_mode"
 	case "approval", "approval_mode", "tool_approval_mode":
 		return "tool_approval"
+	case "delivery", "tool_delivery":
+		return "tool_delivery"
 	default:
 		return strings.TrimSpace(id)
 	}
@@ -593,6 +596,8 @@ func configOptionCategory(option SessionConfigOption) string {
 		return "work_mode"
 	case "tool_approval":
 		return "tool_approval"
+	case "tool_delivery":
+		return "tool_delivery"
 	default:
 		return ""
 	}

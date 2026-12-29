@@ -36,7 +36,7 @@ func SaveSupersededVersion(parentPath string, msgs []provider.Message) (string, 
 		SchemaVersion: BranchMetaCountsVersion, CreatedAt: time.Now().UTC()}
 	if parent, ok, err := LoadBranchMeta(parentPath); err == nil && ok {
 		meta.Scope, meta.WorkspaceRoot, meta.Model = parent.Scope, parent.WorkspaceRoot, parent.Model
-		meta.AgentPreset, meta.ToolApprovalMode = parent.AgentPreset, parent.ToolApprovalMode
+		meta.AgentPreset, meta.ToolDelivery, meta.ToolApprovalMode = parent.AgentPreset, parent.ToolDelivery, parent.ToolApprovalMode
 	}
 	if err := SaveBranchMeta(path, meta); err != nil {
 		_ = os.Remove(path)

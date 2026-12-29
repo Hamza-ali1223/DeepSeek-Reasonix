@@ -54,7 +54,9 @@ type BranchMeta struct {
 	// AgentPreset (balanced|delivery) when both are present.
 	TokenMode string `json:"token_mode,omitempty"`
 	// AgentPreset is the session role setting (角色设定): balanced|delivery.
-	AgentPreset      string `json:"agent_preset,omitempty"`
+	AgentPreset string `json:"agent_preset,omitempty"`
+	// ToolDelivery is the session-locked tool schema delivery mode: minimal|full.
+	ToolDelivery     string `json:"tool_delivery,omitempty"`
 	Mode             string `json:"mode,omitempty"`
 	ToolApprovalMode string `json:"tool_approval_mode,omitempty"`
 	// SessionGrants are the tool answers the person gave for the rest of this
@@ -678,6 +680,25 @@ func SetBranchModelPreserveUpdated(sessionPath, model string) error {
 		return err
 	}
 	meta.Model = strings.TrimSpace(model)
+	return saveBranchMeta(sessionPath, meta, false)
+}
+
+// SetBranchToolDelivery stores the session-locked tool delivery mode without
+// changing the session activity timestamp.
+func SetBranchToolDelivery(sessionPath, mode string) error {
+	if sessionPath == "" {
+		return fmt.Errorf("empty session path")
+	}
+	unlock, err := LockSessionMetaPath(sessionPath)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	meta, err := ensureBranchMetaUnlocked(sessionPath)
+	if err != nil {
+		return err
+	}
+	meta.ToolDelivery = strings.TrimSpace(mode)
 	return saveBranchMeta(sessionPath, meta, false)
 }
 

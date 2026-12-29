@@ -48,6 +48,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /plan-decision", s.planDecision)
 	mux.HandleFunc("POST /plan", s.plan)
 	mux.HandleFunc("POST /preset", s.preset)
+	mux.HandleFunc("POST /tool-delivery", s.toolDelivery)
 	s.registerModelRoutes(mux)
 	mux.HandleFunc("POST /effort", s.effort)
 	mux.HandleFunc("POST /model-mode", s.modelMode)

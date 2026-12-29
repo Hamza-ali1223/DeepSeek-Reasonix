@@ -208,6 +208,8 @@ type Controller struct {
 	inbox inboxState
 	// peers is this controller's side of messages between sessions; nil-safe off.
 	peers *peerMail
+	// toolDelivery owns the session-locked Turn-1 tool delivery mode behind its own lock.
+	toolDelivery *toolDeliveryState
 	// settings counts the setting proposals of the current turn.
 	settings settingsState
 }
@@ -433,6 +435,7 @@ type Options struct {
 	// temporary directory survives model/settings swaps.
 	SessionTemp    *sessiontemp.Manager
 	BrowserSession *browser.Session // the agent's browser; a rebuild hands on the same one
+	ToolDelivery   ToolDeliveryOptions
 }
 
 // New builds a Controller. A nil Sink becomes event.Discard; unless the caller
@@ -472,6 +475,7 @@ func New(opts Options) *Controller {
 		externalFolders:    externalFolders{toolRefs: opts.ExternalFolderToolRefs},
 		providerResolver:   opts.ProviderResolver,
 		runtimeGeneration:  opts.RuntimeGeneration,
+		toolDelivery:       newToolDeliveryState(opts.ToolDelivery),
 	}
 	if c.executor != nil {
 		c.bindProjectionSeer(c.deliveredNewest, c.deliveredSees)

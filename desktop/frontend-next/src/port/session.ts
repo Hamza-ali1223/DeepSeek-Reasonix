@@ -188,6 +188,19 @@ export interface ApprovalDefault {
 // it names is a question not worth asking. Old sessions still send it.
 export type Preset = "light" | "balanced" | "delivery";
 
+export type ToolDeliveryMode = "minimal" | "full";
+
+export interface ToolDeliveryEstimate {
+  totalTokens: number;
+  toolTokens: number;
+  toolCount: number;
+}
+
+export interface ToolDeliveryEstimates {
+  minimal: ToolDeliveryEstimate;
+  full: ToolDeliveryEstimate;
+}
+
 // What an answer authorises. "session" covers the calls after it until this
 // session ends; "always" also writes it down as a rule. Which of them the host
 // will honour rides on the request — see Approval.allowsSession/allowsPersist.
@@ -253,6 +266,9 @@ export interface Tariff {
 export interface SessionStatus {
   agentComposition?:CompositionSummary|null;
   agentCompositionLocked?:boolean;
+  toolDelivery?: ToolDeliveryMode;
+  toolDeliveryLocked?: boolean;
+  toolDeliveryEstimates?: ToolDeliveryEstimates;
   tariff?: Tariff;
   // Whether the current model reads images at all, and whether that answer was
   // ever given: a relay forwards models nothing here has a label for, and an

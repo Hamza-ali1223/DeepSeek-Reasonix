@@ -4,11 +4,8 @@ import (
 	"reasonix/internal/contract/ablation"
 	"reasonix/internal/contract/agentpreset"
 	"reasonix/internal/contract/tool"
-	"reasonix/internal/ext/plugin"
-	"reasonix/internal/runtime/coordinator"
-	"reasonix/internal/tools/advisor"
+	"reasonix/internal/contract/tooldelivery"
 	"reasonix/internal/tools/builtin"
-	"reasonix/internal/tools/script"
 )
 
 // Canonical Agent role-setting identifiers re-exported for frontends that
@@ -115,60 +112,11 @@ func UnifiedProviderToolNames() []string {
 // alwaysLoad. use_capability can still Get every registered tool, including
 // those hidden from the provider schema.
 func applyUnifiedProviderToolSurface(reg *tool.Registry, goalTurnsUnreachable bool, arm ablation.Set, alwaysLoad map[string]bool) {
-	if reg == nil {
-		return
-	}
-	unreachable := map[string]bool{}
-	if goalTurnsUnreachable {
-		for _, name := range GoalOnlyToolNames() {
-			unreachable[name] = true
-		}
-	}
-	// The arm has to reach the schema, not only the gate: left visible, both
-	// runs pay the same prompt and the same evidence arguments, and the
-	// comparison answers for the gate when the question was the contract.
-	if arm.Off(ablation.Evidence) {
-		for _, name := range EvidenceToolNames() {
-			unreachable[name] = true
-		}
-	}
-	// recall keeps its read half, so the arm swaps the tool rather than hiding
-	// it: an address the fold index still carries stays readable either way.
-	if arm.Off(ablation.RecallSearch) {
-		reg.Add(builtin.RecallWithoutSearch())
-	}
-	allow := make([]string, 0, 16)
-	for _, name := range UnifiedProviderToolNames() {
-		if unreachable[name] {
-			continue
-		}
-		if _, ok := reg.Get(name); ok {
-			allow = append(allow, name)
-		}
-	}
-	// The browser tools stay out of the schema: use_capability's description
-	// indexes them, and a model that sees a browser but not web_fetch opens a
-	// page to read a JSON endpoint.
-	for _, name := range ComputerToolNames() {
-		if t, ok := reg.Get(name); ok && builtin.ComputerBound(t) {
-			allow = append(allow, name)
-		}
-	}
-	// advise, best_of_n, run_script, the peer tools and read_mcp_resource are
-	// registered only when config asks, at boot; present_files follows the same rule.
-	for _, name := range []string{advisor.Name, script.Name, coordinator.ConsultationToolName, "list_peers", "send_peer_message", "dispatch_to_project", "open_projects", "view_image", plugin.ResourceReadToolName} {
-		if _, ok := reg.Get(name); ok {
-			allow = append(allow, name)
-		}
-	}
-	allow = append(allow, alwaysLoadedMCPTools(reg, alwaysLoad)...)
-	// Always keep use_capability if somehow only that remains.
-	if len(allow) == 0 {
-		if _, ok := reg.Get("use_capability"); ok {
-			allow = []string{"use_capability"}
-		}
-	}
-	reg.SetProviderVisibleTools(allow)
+	ApplyProviderToolSurface(reg, tooldelivery.Minimal, ToolSurfaceSpec{
+		GoalTurnsUnreachable: goalTurnsUnreachable,
+		Ablation:             arm,
+		PinnedMCP:            alwaysLoad,
+	})
 }
 
 // pinnedMCPServers is the always-load servers whose schema was known at boot.

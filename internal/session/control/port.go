@@ -151,6 +151,16 @@ type Goals interface {
 	// SetAgentPreset updates the role setting for subsequent turns without
 	// rebuilding the controller.
 	SetAgentPreset(preset string)
+	// ToolDelivery is the session-locked tool delivery mode (minimal|full).
+	ToolDelivery() string
+	// ToolDeliveryLocked reports whether tool delivery is locked for this chat.
+	ToolDeliveryLocked() bool
+	// SetToolDelivery switches tool delivery mode before Turn 1.
+	SetToolDelivery(mode string) error
+	// RestoreToolDelivery restores a persisted session's delivery mode on resume.
+	RestoreToolDelivery(mode string)
+	// ToolDeliveryEstimates returns Turn-1 System + Tools token estimates for both modes.
+	ToolDeliveryEstimates() ToolDeliveryEstimates
 }
 
 // SessionHistory covers checkpoint/rewind, branch/fork, and the log-restructuring

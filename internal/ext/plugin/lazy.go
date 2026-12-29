@@ -488,3 +488,8 @@ func LazyToolset(spec Spec, cs *CachedSchema, host *Host, reg *tool.Registry, se
 	}
 	return out
 }
+
+// CachedSchemaUsable reports whether cs has usable cached tools for spec.
+func CachedSchemaUsable(spec Spec, cs *CachedSchema) bool {
+	return cs != nil && len(cs.Tools) > 0 && cachedToolNamesUsable(spec, cs.Tools)
+}
