@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"reasonix/internal/contract/provider"
 	"reasonix/internal/safety/evidence"
 )
 
@@ -95,4 +96,48 @@ func canonicalTodoStatus(s string) string {
 		return "pending"
 	}
 	return s
+}
+
+// ApplyTodoToolCall applies one successful todo_write or complete_step call to
+// a canonical todo list, returning the updated slice and whether it changed.
+func ApplyTodoToolCall(todos []evidence.TodoItem, tc provider.ToolCall) ([]evidence.TodoItem, bool) {
+	switch tc.Name {
+	case "todo_write":
+		rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
+		return evidence.NormalizeSerialTodos(evidence.EnsureTodoStepIDs(rec.Todos, todos)), true
+	case "complete_step":
+		if len(todos) == 0 {
+			return todos, false
+		}
+		rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
+		if m, ok := evidence.MatchStep(rec.Step, todos); ok && evidence.AdvanceSerialTodo(todos, m.Index-1) {
+			return todos, true
+		}
+		return todos, false
+	default:
+		return todos, false
+	}
+}
+
+// SuccessfulToolCallIDs returns the set of tool call IDs whose RoleTool result
+// did not fail.
+func SuccessfulToolCallIDs(msgs []provider.Message) map[string]bool {
+	successful := map[string]bool{}
+	for _, msg := range msgs {
+		if msg.Role != provider.RoleTool || msg.ToolCallID == "" {
+			continue
+		}
+		if !toolResultFailed(msg.Content) {
+			successful[msg.ToolCallID] = true
+		}
+	}
+	return successful
+}
+
+func toolResultFailed(content string) bool {
+	content = strings.TrimSpace(content)
+	return strings.HasPrefix(content, "error:") ||
+		strings.HasPrefix(content, "blocked:") ||
+		strings.HasPrefix(content, "Error:") ||
+		strings.HasPrefix(content, "[error")
 }
