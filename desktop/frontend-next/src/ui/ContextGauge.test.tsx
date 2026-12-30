@@ -61,7 +61,7 @@ describe("each design", () => {
     expect(inked(60)).toBeLessThan(inked(100));
   });
 
-  it.each(["folds", "folded-ruler", "sheets"] as const)("%s keeps one mark for each compaction, five at most", (look) => {
+  it.each(["folds", "folded-ruler", "sheets", "tape", "stitches", "smoked-glass"] as const)("%s keeps one mark for each compaction, five at most", (look) => {
     const marks = (folds: number) => {
       const { container } = render(<ContextGauge look={look} reading={contextReading(ctx())} folds={folds} />);
       const n = container.querySelectorAll("[data-fold]").length;
@@ -71,9 +71,12 @@ describe("each design", () => {
     expect([0, 1, 3, 5, 12].map(marks)).toEqual([0, 1, 3, 5, 5]);
   });
 
-  it("gives two page corners on one screen their own clip", () => {
-    const { container } = render(<><ContextGauge look="corner" reading={contextReading(ctx())} folds={0} /><ContextGauge look="corner" reading={contextReading(ctx())} folds={0} /></>);
-    const ids = [...container.querySelectorAll("clipPath")].map((el) => el.id);
-    expect(new Set(ids).size).toBe(2);
+  it("gives two clipped gauges on one screen their own clip", () => {
+    for (const look of ["corner", "smoked-glass"] as const) {
+      const { container } = render(<><ContextGauge look={look} reading={contextReading(ctx())} folds={0} /><ContextGauge look={look} reading={contextReading(ctx())} folds={0} /></>);
+      const ids = [...container.querySelectorAll("clipPath")].map((el) => el.id);
+      expect(new Set(ids).size).toBe(2);
+      cleanup();
+    }
   });
 });
