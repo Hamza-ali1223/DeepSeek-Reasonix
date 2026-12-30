@@ -2,8 +2,10 @@ import type { ChangeDiff, StageRequest, WorkspaceBranches, WorkspaceChanges, Wor
 import type { DiscardRequest, GitCommitFiles, GitHistory, GitRepos, PushPlan, PushRequest, PushResult } from "./workspace";
 import type { JobOutput, ToolOutputPage } from "./session";
 import type { SubagentRun, SubagentTranscript } from "./subagent";
+import type { WireEvent } from "./wire";
 import type { ProcessEntry } from "./process";
 import { SseFeedback } from "./sse_feedback";
+import { RemoteEventSource } from "./cloud_remote";
 import { host } from "./host";
 import { HttpError } from "./http_error";
 
@@ -89,6 +91,41 @@ export class SseWorkspace extends SseFeedback {
   subagentTranscript(ref: string, after = 0, limit = 0) {
     const query = [after ? `after=${after}` : "", limit ? `limit=${limit}` : ""].filter(Boolean).join("&");
     return this.get<SubagentTranscript>("/subagents/" + encodeURIComponent(ref) + "/transcript" + (query ? "?" + query : ""));
+  }
+  streamSubagentTranscript(
+    ref: string,
+    after: number,
+    onPage: (page: SubagentTranscript) => void,
+    onError: (err: unknown) => void,
+    onDelta?: (ev: WireEvent) => void,
+  ): { close: () => void } | undefined {
+    if (typeof EventSource === "undefined" || (EventSource as unknown) === RemoteEventSource) return undefined;
+    const query = after > 0 ? `?after=${after}` : "";
+    const source = new EventSource(`${this.base}/subagents/${encodeURIComponent(ref)}/transcript/stream${query}`, { withCredentials: true });
+    source.onmessage = (e) => {
+      try {
+        onPage(JSON.parse(e.data) as SubagentTranscript);
+      } catch {
+        // Ignore malformed frames.
+      }
+    };
+    if (onDelta) {
+      source.addEventListener("delta", (e) => {
+        try {
+          onDelta(JSON.parse((e as MessageEvent<string>).data) as WireEvent);
+        } catch {
+          // Ignore malformed delta frames.
+        }
+      });
+    }
+    source.onerror = (err) => {
+      source.close();
+      onError(err);
+    };
+    return { close: () => source.close() };
+  }
+  steerSubagent(ref: string, text: string) {
+    return this.post("/subagents/" + encodeURIComponent(ref) + "/steer", { text });
   }
   cancelJob(jobId: string) {
     return this.post("/jobs/" + encodeURIComponent(jobId) + "/cancel");

@@ -72,13 +72,42 @@ type RunTranscript struct {
 
 func (s *SubagentStore) setLive(ref string, sess *sessionstore.Session) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	old := s.live[ref]
 	if sess == nil {
 		delete(s.live, ref)
+	} else {
+		s.live[ref] = &liveRun{sess: sess, inFlight: &liveRound{}}
+	}
+	s.mu.Unlock()
+	if old != nil && old.sess != nil && old.sess != sess {
+		old.sess.SetAppendNotify(nil)
+	}
+	if sess != nil {
+		sess.SetAppendNotify(func(role provider.Role) { s.onSessionAppend(ref, role) })
+	}
+	s.notifyWaiters(ref)
+}
+
+func (s *SubagentStore) notifyWaiters(ref string) {
+	if s == nil || ref == "" {
 		return
 	}
-	s.live[ref] = &liveRun{sess: sess}
+	s.mu.Lock()
+	subs := s.waiters[ref]
+	for ch := range subs {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+	s.mu.Unlock()
 }
+
+var closedSignal = func() <-chan struct{} {
+	ch := make(chan struct{})
+	close(ch)
+	return ch
+}()
 
 func (s *SubagentStore) liveSession(ref string) *sessionstore.Session {
 	s.mu.Lock()
@@ -204,6 +233,12 @@ func (s *SubagentStore) Transcript(ref, parentSession, workspaceRoot string, aft
 	meta, err := s.LoadMeta(ref)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			if s.starting(ref) {
+				if after < 0 {
+					after = 0
+				}
+				return RunTranscript{Info: RunInfo{Ref: ref, State: RunRunning}, After: after, Next: after, Live: true}, nil
+			}
 			return RunTranscript{}, ErrSubagentNotFound
 		}
 		return RunTranscript{}, err

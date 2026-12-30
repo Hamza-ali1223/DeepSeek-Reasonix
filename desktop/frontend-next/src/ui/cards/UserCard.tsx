@@ -116,7 +116,7 @@ export function UserCard({
                 const src = port.workspaceImageURL(path);
                 return <SavedImage key={src} path={path} src={src} />;
               })}</div>}
-              {pin ? <SkillPinView pin={pin} /> : foldedByDefault ? (
+              {pin ? <SkillPinView pin={pin} /> : foldedByDefault && !item.steer ? (
                 <details className="user-fold">
                   <summary>{item.text.split("\n")[0]}</summary>
                   <div className="txt" dir="auto">{item.text}</div>

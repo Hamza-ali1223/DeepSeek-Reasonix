@@ -10,6 +10,8 @@ type SubagentReader interface {
 	Runs(parentSession, workspaceRoot string) ([]delegation.RunInfo, error)
 	LiveRuns(parentSession, workspaceRoot string) ([]delegation.RunInfo, error)
 	Transcript(ref, parentSession, workspaceRoot string, after, limit int) (delegation.RunTranscript, error)
+	Steer(ref, parentSession, workspaceRoot, text string) error
+	SubscribeTranscript(ref, parentSession, workspaceRoot string) (delegation.TranscriptSubscription, error)
 }
 
 // SubagentRuns lists the sub-agent runs this session spawned, newest first. A
@@ -30,4 +32,24 @@ func (c *Controller) SubagentTranscript(ref string, after, limit int) (delegatio
 		return delegation.RunTranscript{}, delegation.ErrSubagentNotFound
 	}
 	return c.subagents.Transcript(ref, parent, c.WorkspaceRoot(), after, limit)
+}
+
+// SubagentSteer delivers mid-run guidance to a live sub-agent spawned by this
+// session.
+func (c *Controller) SubagentSteer(ref, text string) error {
+	parent := c.parentSessionID()
+	if c.subagents == nil || parent == "" {
+		return delegation.ErrSubagentNotFound
+	}
+	return c.subagents.Steer(ref, parent, c.WorkspaceRoot(), text)
+}
+
+// SubscribeSubagentTranscript watches a sub-agent run for transcript appends,
+// live mid-round deltas, or state transitions.
+func (c *Controller) SubscribeSubagentTranscript(ref string) (delegation.TranscriptSubscription, error) {
+	parent := c.parentSessionID()
+	if c.subagents == nil || parent == "" {
+		return delegation.TranscriptSubscription{Cancel: func() {}}, delegation.ErrSubagentNotFound
+	}
+	return c.subagents.SubscribeTranscript(ref, parent, c.WorkspaceRoot())
 }

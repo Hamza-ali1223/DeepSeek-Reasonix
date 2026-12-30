@@ -55,19 +55,15 @@ export function DeckChips({ tasks, runs = [], jobs, open, onOpen, onCancelJob, o
     );
     return () => { current = false; };
   }, [open, onReadProcesses, tasks, jobs]);
-  // Include canonical kernel runs not already shown by a matching transcript
-  // task (e.g. reopened sessions or children resumed via send_subagent_message).
-  const extraRuns = useMemo(() => {
-    if (runs.length === 0) return [];
-    const byCall = new Map(tasks.filter((x) => x.tool.id).map((x) => [x.tool.id!, x]));
-    return runs.filter((r) => {
-      const existing = r.parentCall ? byCall.get(r.parentCall) : undefined;
-      if (!existing) return true;
-      return r.state === "running" && !existing.running;
-    });
+  // Expand transcript tasks into their individual kernel runs once registered;
+  // keep a task row only as fallback before its child runs arrive.
+  const unmatchedTasks = useMemo(() => {
+    if (runs.length === 0) return tasks;
+    const matchedCalls = new Set(runs.map((r) => r.parentCall).filter((id): id is string => !!id));
+    return tasks.filter((x) => !x.tool.id || !matchedCalls.has(x.tool.id));
   }, [runs, tasks]);
-  const liveAgents = useMemo(() => agentsIn(tasks.filter((x) => x.running)) + extraRuns.filter((r) => r.state === "running").length, [tasks, extraRuns]);
-  const totalAgents = useMemo(() => agentsIn(tasks) + extraRuns.length, [tasks, extraRuns]);
+  const liveAgents = useMemo(() => agentsIn(unmatchedTasks.filter((x) => x.running)) + runs.filter((r) => r.state === "running").length, [unmatchedTasks, runs]);
+  const totalAgents = useMemo(() => agentsIn(unmatchedTasks) + runs.length, [unmatchedTasks, runs]);
   const liveJobs = useMemo(() => jobs.filter((j) => j.status === "running").length, [jobs]);
   // A failure stays loud until the list has been opened on it.
   const [seenFailed, setSeenFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -77,11 +73,11 @@ export function DeckChips({ tasks, runs = [], jobs, open, onOpen, onCancelJob, o
     const failed = jobs.filter((j) => j.status === "failed" && !seenFailed.has(j.id));
     if (failed.length) setSeenFailed((was) => new Set([...was, ...failed.map((j) => j.id)]));
   }, [open, jobs, seenFailed]);
-  if (tasks.length === 0 && extraRuns.length === 0 && jobs.length === 0) return null;
+  if (unmatchedTasks.length === 0 && runs.length === 0 && jobs.length === 0) return null;
 
   return (
     <>
-      {(tasks.length > 0 || extraRuns.length > 0) && (
+      {(unmatchedTasks.length > 0 || runs.length > 0) && (
         <div ref={agentsBox} className="studio-deck-anchor" data-open={open === "agents" ? "" : undefined}>
           <button
             type="button"
@@ -101,8 +97,8 @@ export function DeckChips({ tasks, runs = [], jobs, open, onOpen, onCancelJob, o
           </button>
           <div className="studio-deck-pop" role="dialog" aria-label={t("common.subagents")}>
             <AgentDeck
-              tasks={tasks}
-              runs={extraRuns}
+              tasks={unmatchedTasks}
+              runs={runs}
               onStop={onStopCall}
               onCancelJob={onCancelJob}
               onOpen={(id) => { shut(); void openTask(id); }}

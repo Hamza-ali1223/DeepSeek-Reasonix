@@ -51,7 +51,7 @@
 @media (prefers-reduced-motion: reduce) { .studio-deckchip .agent-live { animation: none; } }
 :root[data-effects="reduced"] .studio-deckchip .agent-live { animation: none; }
 
-.studio-deck-anchor:has(.agent-deck) { --deck-w: min(340px, calc(100vw - 32px)); }
+.studio-deck-anchor:has(.agent-deck) { --deck-w: min(400px, calc(100vw - 32px)); }
 .studio-deck-pop:has(> .agent-deck) { padding: 6px; border-radius: var(--r-md); }
 .agent-deck-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; }
 .agent-deck-head > b { flex: 1; color: var(--text); font: var(--w-semi) var(--fs-ui)/1.3 var(--ui); }
@@ -63,8 +63,8 @@
 .agent-deck-row:hover { background: var(--float-hi); }
 .agent-deck-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .agent-deck-row .agent-avatar { width: 18px; height: 18px; }
-.agent-deck-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.agent-deck-who > b { font: var(--w-med) var(--fs-meta)/1.4 var(--mono); }
+.agent-deck-who { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
+.agent-deck-who > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--w-med) var(--fs-meta)/1.4 var(--mono); }
 .agent-deck-who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font: var(--w-reg) var(--fs-meta)/1.4 var(--ui); }
 .agent-deck-state { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--muted); font: var(--w-reg) var(--fs-meta)/1 var(--ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .agent-deck-row[data-status="running"] .agent-deck-state { color: var(--net-ink); }
@@ -74,10 +74,10 @@
 .agent-deck-foot > span { flex: 1; }
 .agent-deck-foot .agent-quiet { color: var(--text); font-weight: var(--w-med); }
 
-.agentrun-hd { min-height: 40px; gap: 6px; padding: 0 8px 0 12px; box-sizing: border-box; }
-.agentrun-hd .who { color: var(--text); font: var(--w-med) var(--fs-ui)/1.3 var(--mono); }
-.agentrun-hd .model { font: var(--w-reg) var(--fs-meta)/1.3 var(--ui); color: var(--faint); }
-.agentrun-hd .rt { font: var(--w-reg) var(--fs-meta)/1.3 var(--ui); color: var(--muted); }
+.agentrun-hd { min-height: 40px; gap: 6px; padding: 0 8px 0 12px; box-sizing: border-box; overflow: hidden; }
+.agentrun-hd .who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: var(--w-med) var(--fs-ui)/1.3 var(--mono); }
+.agentrun-hd .model { flex: 0 2 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--w-reg) var(--fs-meta)/1.3 var(--ui); color: var(--faint); }
+.agentrun-hd .rt { flex: none; font: var(--w-reg) var(--fs-meta)/1.3 var(--ui); color: var(--muted); white-space: nowrap; }
 .agentrun-stop {
   margin-left: auto; height: 32px; padding: 0 14px; flex: none; box-sizing: border-box;
   border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--raised); color: var(--err-ink);
@@ -92,13 +92,22 @@
 .agentrun-task[open] > summary::before { transform: rotate(90deg); }
 .agentrun-task > summary > b { font: inherit; color: inherit; }
 .agentrun-task > p { margin: 0; padding: 0 12px 10px; max-height: 36vh; overflow-y: auto; color: var(--text); font: var(--w-reg) var(--fs-ui)/1.6 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
-.agentrun .user-fold > summary { display: flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: var(--w-med) var(--fs-meta)/1.4 var(--ui); cursor: pointer; list-style: none; user-select: none; }
+.agentrun .user-fold > summary { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: var(--w-med) var(--fs-meta)/1.4 var(--ui); cursor: pointer; list-style: none; user-select: none; }
 .agentrun .user-fold > summary::-webkit-details-marker { display: none; }
-.agentrun .user-fold > summary::before { content: "▸"; flex: none; transition: transform .12s ease; }
+.agentrun .user-fold > summary::before { content: "▸"; display: inline-block; margin-right: 6px; transition: transform .12s ease; }
 .agentrun .user-fold[open] > summary::before { transform: rotate(90deg); }
 .agentrun .user-fold[open] > summary { margin-bottom: 6px; }
 .agentrun-note { flex: none; margin: 0 14px 14px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--page); color: var(--muted); font: var(--w-reg) var(--fs-meta)/1.6 var(--ui); }
 .agentrun-note > button { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: var(--w-med); cursor: pointer; }
 .agentrun-note > button:hover { text-decoration: underline; }
+.agentrun-steer { flex: none; display: flex; flex-direction: column; gap: 6px; margin: 0 14px 14px; }
+.agentrun-steer-row { display: flex; align-items: center; gap: 8px; }
+.agentrun-steer-input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--page); color: var(--text); font: var(--w-reg) var(--fs-ui)/1.3 var(--ui); box-sizing: border-box; }
+.agentrun-steer-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.agentrun-steer-send { flex: none; height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--raised); color: var(--text); font: var(--w-med) var(--fs-ui)/1 var(--ui); cursor: pointer; }
+.agentrun-steer-send:disabled { opacity: 0.55; cursor: default; }
+.agentrun-steer-err { color: var(--err-ink); font: var(--w-reg) var(--fs-meta)/1.4 var(--ui); }
+.agentrun-steer-back { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); font: var(--w-reg) var(--fs-meta)/1.4 var(--ui); cursor: pointer; }
+.agentrun-steer-back:hover { color: var(--text); text-decoration: underline; }
 .workbench-tab .workbench-tab-pick .agent-avatar { width: 16px; height: 16px; }
 .workbench-tab .workbench-tab-pick .agent-avatar svg { width: 11px; height: 11px; }

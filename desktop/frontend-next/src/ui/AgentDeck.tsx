@@ -60,8 +60,8 @@ function RunRow({ run, onOpen }: { run: SubagentRun; onOpen?: (run: Pick<Subagen
       aria-label={t("subagent.deck.open_full", { name: run.name })} onClick={() => onOpen?.({ ref: run.ref, name: run.name })}>
       <AgentAvatar name={run.name} />
       <span className="agent-deck-who">
-        <b>{run.name}</b>
-        {run.model && <span>{run.model}</span>}
+        <b title={run.name}>{run.name}</b>
+        {run.model && <span title={run.model}>{run.model}</span>}
       </span>
       <span className="agent-deck-state">
         {status === "running" && <RMark className="plan-spin" />}
@@ -83,8 +83,8 @@ function DeckRow({ task, status, onOpen }: { task: Task; status: DelegateStatus;
       aria-label={t("subagent.deck.open_full", { name })} title={status === "failed" ? task.tool.err : undefined} onClick={() => onOpen(task.id)}>
       <AgentAvatar name={name} />
       <span className="agent-deck-who">
-        <b>{name}</b>
-        {task.tool.profile?.label && <span>{task.tool.profile.label}</span>}
+        <b title={name}>{name}{(task.tool.profile?.count ?? 1) > 1 ? ` ×${task.tool.profile?.count}` : ""}</b>
+        {task.tool.profile?.label && <span title={task.tool.profile.label}>{task.tool.profile.label}</span>}
       </span>
       <span className="agent-deck-state">
         {status === "running" && <RMark className="plan-spin" />}
