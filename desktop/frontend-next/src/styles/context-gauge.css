@@ -2,9 +2,16 @@
 .ctxgauge :is(rect, circle) { transition: x var(--t-live) var(--ease-out), width var(--t-live) var(--ease-out), y var(--t-card) var(--ease-out), height var(--t-card) var(--ease-out), r var(--t-card) var(--ease-out), fill var(--t-card) var(--ease-out); }
 .ctxgauge [data-ink="base"] { fill: var(--muted); }
 .ctxgauge [data-ink="talk"] { fill: var(--net); }
+.ctxgauge [data-ink="talk-shape"] { fill: var(--net); }
 .ctxgauge [data-ink="off"] { fill: var(--border); }
 .ctxgauge [data-ink="end"] { fill: var(--faint); }
 .ctxgauge [data-ink="shade"] { fill: color-mix(in srgb, var(--faint) 55%, var(--page)); }
+.ctxgauge [data-ink="page"] { fill: var(--page); }
+.ctxgauge [data-stroke="base"] { stroke: var(--muted); fill: none; }
+.ctxgauge [data-stroke="talk"] { stroke: var(--net); fill: none; }
+.ctxgauge [data-stroke="off"] { stroke: var(--border); fill: none; }
+.ctxgauge [data-stroke="end"] { stroke: var(--faint); fill: none; }
+.ctxgauge [data-stroke="page"] { stroke: var(--page); fill: none; }
 .ctxgauge [data-empty] { opacity: .45; }
 .ctxgauge [data-part="sys"] { fill: var(--muted); }
 .ctxgauge [data-part="tool"] { fill: var(--net); }
@@ -20,4 +27,5 @@
 .ctxpick-menu .mi .dot { display: none; }
 .ctxpick-menu .menu-current { width: 14px; }
 .ctxpick-menu .mi:not([data-on])::after { content: ""; flex: none; width: 14px; margin-left: 8px; }
+.ctxpick-desc { max-width: 296px; padding: 7px 10px 6px; margin-top: 4px; border-top: 1px solid var(--hair); font-size: 11.5px; line-height: 1.45; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .ctxgauge :is(rect, circle) { transition: none; } }

@@ -4,7 +4,10 @@ import { useSyncExternalStore } from "react";
 // screen, so it stays on this machine like the ones in prefs.ts.
 const KEY = "rx-context-bar";
 
-export const CONTEXT_BARS = ["folds", "ruler", "folded-ruler", "coloured-ruler", "layers", "sheets", "lines", "beads", "corner", "circle"] as const;
+export const CONTEXT_BARS = [
+  "folds", "ruler", "folded-ruler", "coloured-ruler", "layers", "sheets", "lines", "beads", "corner", "circle",
+  "tape", "nib", "dominoes", "stitches", "spring", "spirit-level", "smoked-glass",
+] as const;
 export type ContextBar = (typeof CONTEXT_BARS)[number];
 
 const known = (raw: string | null): raw is ContextBar => (CONTEXT_BARS as readonly (string | null)[]).includes(raw);

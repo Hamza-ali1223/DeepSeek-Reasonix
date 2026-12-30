@@ -1,6 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import type { ContextBreakdown } from "../port/port";
 import type { ContextBar } from "../state/context_bar";
+import { drawExtraContextBar, type ExtraContextBar } from "./ContextGaugeExtra";
 
 const W = 92;
 const END = W - 1.6;
@@ -147,6 +148,8 @@ function drawing(look: Exclude<ContextBar, "circle">, { fill, parts }: ContextRe
         <path key="turn" data-ink="end" d={`M${W - turn} 1.5V${1.5 + turn}H${W}Z`} />,
       ];
     }
+    default:
+      return drawExtraContextBar(look as ExtraContextBar, { fill, parts }, folds, clip);
   }
 }
 

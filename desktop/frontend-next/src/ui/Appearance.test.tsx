@@ -128,16 +128,29 @@ it("offers every context bar by name and drawing, and says which one is in use",
   const row = container.querySelector<HTMLElement>('#set-context-bar[data-setting="context-bar"]')!;
   const trigger = row.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
   expect(trigger.textContent).toContain(t("look.context_bar_folds"));
+  expect(trigger.title).toBe(t("look.context_bar_folds_desc"));
   expect(trigger.querySelector(".ctxgauge")?.getAttribute("data-look")).toBe("folds");
   fireEvent.click(trigger);
-  const rows = [...document.querySelectorAll<HTMLButtonElement>('.portmenu:not([hidden]) [data-action="appearance.context-bar"]')];
+  const menu = document.querySelector<HTMLElement>(".ctxpick-menu:not([hidden])")!;
+  expect(menu.querySelector(".mfind")).toBeNull();
+  const rows = [...menu.querySelectorAll<HTMLButtonElement>('[data-action="appearance.context-bar"]')];
   expect(rows.map((el) => el.dataset.value)).toEqual([...CONTEXT_BARS]);
   expect(new Set(rows.map((el) => el.querySelector(".lb")?.textContent)).size).toBe(CONTEXT_BARS.length);
-  for (const el of rows) expect(el.querySelector(".ctxgauge, .studio-context-ring")).not.toBeNull();
+  for (const el of rows) {
+    expect(el.querySelector(".ctxgauge, .studio-context-ring")).not.toBeNull();
+    expect(el.title.length).toBeGreaterThan(0);
+    expect(el.getAttribute("aria-description")).toBe(el.title);
+  }
+  const desc = menu.querySelector<HTMLElement>(".ctxpick-desc")!;
+  expect(desc.textContent).toBe(t("look.context_bar_folds_desc"));
+  const smoked = rows.find((el) => el.dataset.value === "smoked-glass")!;
+  fireEvent.pointerEnter(smoked);
+  expect(desc.textContent).toBe(t("look.context_bar_smoked_glass_desc"));
   expect(rows.filter((el) => el.getAttribute("aria-current")).map((el) => el.dataset.value)).toEqual(["folds"]);
   fireEvent.click(rows.find((el) => el.dataset.value === "lines")!);
   expect(contextBar()).toBe("lines");
   expect(trigger.textContent).toContain(t("look.context_bar_lines"));
+  expect(trigger.title).toBe(t("look.context_bar_lines_desc"));
   expect(document.activeElement).toBe(trigger);
   await waitFor(() => expect(container.querySelector(".palettes")).not.toBeNull());
 });

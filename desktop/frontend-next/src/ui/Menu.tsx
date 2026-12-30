@@ -17,6 +17,7 @@ export interface MenuItem {
   value: string;
   label: string;
   desc?: string;
+  title?: string;
   right?: string;
   status?: MenuStatus;
   // Dense choice menus sometimes need one short machine-facing label beside
@@ -79,10 +80,13 @@ interface Props {
   // The field is the menu's way in rather than its answer to length: a model
   // list is searched for by name however few entries it has.
   searchAlways?: boolean;
+  filterFrom?: number;
   searchPlaceholder?: string;
   // Drawn under the field and above the rows: whatever the caller offers for
   // narrowing the list, owned by the caller so its inputs stay its own.
   head?: ReactNode;
+  footer?: ReactNode;
+  onHighlight?: (value: string | undefined) => void;
   aside?: (close: () => void) => ReactNode;
   asideClassName?: string;
   stayOpen?: (value: string) => boolean;
@@ -94,7 +98,7 @@ interface Props {
 // carry theirs: the action's identity is written at the call site, and the
 // answer this menu gives is the item's own value.
 export function Picker({
-  label, items, current, onPick, place, align = "start", className, title, pending, triggerAction, ariaPressed, ariaLabel, ariaDescribedBy, wrapClassName, menuClassName, menuTitle, onOpen, searchAlways, searchPlaceholder, head, aside, asideClassName, stayOpen, sheet, ...id
+  label, items, current, onPick, place, align = "start", className, title, pending, triggerAction, ariaPressed, ariaLabel, ariaDescribedBy, wrapClassName, menuClassName, menuTitle, onOpen, searchAlways, filterFrom = FILTER_FROM, searchPlaceholder, head, footer, onHighlight, aside, asideClassName, stayOpen, sheet, ...id
 }: Props & { [K in `data-${string}`]?: string | ((value: string) => string) }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -104,7 +108,7 @@ export function Picker({
   const find = useRef<HTMLInputElement>(null);
 
   const choosable = items.filter((it) => !it.header && !it.plain).length;
-  const filtering = searchAlways || choosable > FILTER_FROM;
+  const filtering = searchAlways || choosable > filterFrom;
   const shown = useMemo(() => (filtering ? matching(items, query) : items), [filtering, items, query]);
   // What Enter takes while the field still has focus. Only shown once the
   // query narrows something, or every menu would open pre-selected.
@@ -121,7 +125,7 @@ export function Picker({
           {it.right && <span className="rt">{it.right}</span>}
         </div>
       ) : (
-        <MenuRow it={it} id={id} current={current} lead={lead} onTake={take} />
+        <MenuRow it={it} id={id} current={current} lead={lead} onTake={take} onHighlight={onHighlight} />
       )}
     </Fragment>
   );
@@ -129,6 +133,7 @@ export function Picker({
   useEffect(() => {
     if (!open) {
       setQuery("");
+      onHighlight?.(undefined);
       return;
     }
     if (filtering) find.current?.focus();
@@ -303,6 +308,7 @@ export function Picker({
           {none && <div className="mnone">{t("app.nothing_matches_2")}</div>}
           {pinned ? <div className="menu-rows">{shown.filter((it) => !it.foot).map(row)}</div> : shown.map(row)}
           {pinned && shown.filter((it) => it.foot).map(row)}
+          {footer}
           {aside && <div className={["menu-aside", asideClassName].filter(Boolean).join(" ")} role="group">{aside(closeMenu)}</div>}
         </div>,
         document.body,
@@ -311,13 +317,15 @@ export function Picker({
   );
 }
 
-export function MenuRow({ it, id, current, lead, onTake }: {
+export function MenuRow({ it, id, current, lead, onTake, onHighlight }: {
   it: MenuItem;
   id: { [K in `data-${string}`]?: string | ((value: string) => string) };
   current?: string;
   lead?: string;
   onTake: (value: string) => void;
+  onHighlight?: (value: string | undefined) => void;
 }) {
+  const tip = it.title ?? it.status?.detail;
   return (
     <button
       {...id}
@@ -327,13 +335,15 @@ export function MenuRow({ it, id, current, lead, onTake }: {
       role={it.toggle === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={it.toggle}
       aria-current={it.value === current ? true : undefined}
-      aria-description={it.status?.detail}
-      title={it.status?.detail}
+      aria-description={tip}
+      title={tip}
       disabled={it.disabled}
       data-on={it.value === current ? "" : undefined}
       data-lead={it.value === lead ? "" : undefined}
       data-strength={it.strength}
       data-recommended={it.recommended ? "" : undefined}
+      onPointerEnter={() => onHighlight?.(it.value)}
+      onFocus={() => onHighlight?.(it.value)}
       onClick={() => onTake(it.value)}
     >
       {it.providerIcon || hasVendorMark(it.mark) ? <Lead it={it} /> : <span className="dot" />}
