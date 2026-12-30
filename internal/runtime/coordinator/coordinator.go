@@ -335,9 +335,6 @@ func (c *Coordinator) Run(ctx context.Context, input string) error {
 	if _, hosted := agent.HostTurnBoundaryFrom(ctx); !hosted {
 		c.sink.Emit(event.Event{Kind: event.TurnStarted, ModelRef: c.executor.ModelRef()})
 	}
-	// A turn starts owing nothing to the last one's plan; deliverPlan installs
-	// this turn's plan only once the executor is actually about to run it.
-	c.executor.SetPlanContract(nil)
 	decision := agent.PlannerDecision{
 		Route:  agent.PlannerRoutePlanAndExecute,
 		Depth:  agent.PlannerDepthFull,
@@ -345,6 +342,11 @@ func (c *Coordinator) Run(ctx context.Context, input string) error {
 	}
 	if c.plannerPolicy != nil {
 		decision = agent.NormalizePlannerDecision(c.plannerPolicy(ctx, input))
+	}
+	// Preserve an active plan contract across executor-only continuation turns
+	// while steps remain unfinished; clear it before a new plan or once done.
+	if decision.Route != agent.PlannerRouteExecutorOnly || !c.executor.HasIncompletePlanContract() {
+		c.executor.SetPlanContract(nil)
 	}
 	ctx = context.WithValue(ctx, consultationTurnKey{}, &consultationTurn{
 		route:     decision.Route,

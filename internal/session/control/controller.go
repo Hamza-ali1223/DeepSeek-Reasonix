@@ -1140,6 +1140,11 @@ func (c *Controller) InheritLifecycleFrom(prev *Controller) {
 		c.turn = turn
 	}
 	c.mu.Unlock()
+	if c.SessionPath() == "" && c.executor != nil && prev.executor != nil {
+		if plan := prev.executor.PlanContract(); plan != nil {
+			c.executor.SetPlanContract(plan)
+		}
+	}
 }
 
 // SessionAuthorizations snapshots this controller's same-session tool

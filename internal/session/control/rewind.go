@@ -1,6 +1,7 @@
 package control
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,36 @@ import (
 	"reasonix/internal/state/checkpoint"
 	"reasonix/internal/state/sessionstore"
 )
+
+type rewindForwardSnapshot struct {
+	Messages     []provider.Message              `json:"messages"`
+	PlanContract *sessionstore.PlanContractState `json:"plan_contract,omitempty"`
+}
+
+func marshalRewindForward(c *Controller, msgs []provider.Message) ([]byte, error) {
+	if c != nil && c.executor != nil {
+		if st, ok := c.executor.SnapshotPlanContractState(); ok {
+			return json.Marshal(rewindForwardSnapshot{Messages: msgs, PlanContract: &st})
+		}
+	}
+	return json.Marshal(msgs)
+}
+
+func unmarshalRewindForward(forward []byte) ([]provider.Message, *sessionstore.PlanContractState, error) {
+	trimmed := bytes.TrimSpace(forward)
+	if len(trimmed) > 0 && trimmed[0] == '{' {
+		var snap rewindForwardSnapshot
+		if err := json.Unmarshal(trimmed, &snap); err != nil {
+			return nil, nil, err
+		}
+		return snap.Messages, snap.PlanContract, nil
+	}
+	var msgs []provider.Message
+	if err := json.Unmarshal(forward, &msgs); err != nil {
+		return nil, nil, err
+	}
+	return msgs, nil, nil
+}
 
 // ErrRewindCoverageConfirmationRequired is returned by the compatibility
 // Rewind path when restoring files from a partially covered checkpoint. New
@@ -44,7 +75,7 @@ func (a conversationApplier) ApplyConversationTruncate(boundary int, forward []b
 	}
 	if len(forward) == 0 {
 		var err error
-		forward, err = json.Marshal(msgs)
+		forward, err = marshalRewindForward(c, msgs)
 		if err != nil {
 			return err
 		}
@@ -59,6 +90,9 @@ func (a conversationApplier) ApplyConversationTruncate(boundary int, forward []b
 		_ = a.RestoreConversation(forward)
 		return fmt.Errorf("persist conversation after rewind: %w", err)
 	}
+	// Revalidate the plan contract only after SnapshotRewrite commits so a
+	// failed rewrite never deletes the sidecar before rollback.
+	c.executor.RevalidatePlanContract()
 	return nil
 }
 
@@ -67,14 +101,19 @@ func (a conversationApplier) RestoreConversation(forward []byte) error {
 	if c.executor == nil {
 		return fmt.Errorf("executor unavailable")
 	}
-	var msgs []provider.Message
-	if err := json.Unmarshal(forward, &msgs); err != nil {
+	msgs, planState, err := unmarshalRewindForward(forward)
+	if err != nil {
 		return err
 	}
 	c.executor.Session().Rewrite(msgs, "rewind_restore")
 	c.executor.RevalidateProjection()
 	if err := c.SnapshotRewrite(); err != nil {
 		return fmt.Errorf("restore conversation: %w", err)
+	}
+	if planState != nil {
+		c.executor.RestorePlanContractState(*planState)
+	} else {
+		c.executor.RevalidatePlanContract()
 	}
 	if path := c.SessionPath(); path != "" {
 		if err := sessionstore.DropVersionMatching(path, msgs); err != nil {
@@ -162,7 +201,7 @@ func (c *Controller) CommitRewind(planID string) (checkpoint.RewindResult, error
 		return checkpoint.RewindResult{OK: false, Error: err.Error(), Conflicts: []checkpoint.RewindConflict{conflict}}, c.rewindFail(err)
 	}
 
-	forward, err := json.Marshal(c.executor.Session().Snapshot())
+	forward, err := marshalRewindForward(c, c.executor.Session().Snapshot())
 	if err != nil {
 		return checkpoint.RewindResult{}, c.rewindFail(err)
 	}

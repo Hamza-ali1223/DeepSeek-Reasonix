@@ -27,8 +27,10 @@ func (a *Agent) SeedTodoState(todos []evidence.TodoItem) {
 func (a *Agent) ReplaceTodoState(todos []evidence.TodoItem) {
 	before := a.CanonicalTodoState()
 	a.setTodoState(todos)
-	a.recordTodoState(a.CanonicalTodoState())
-	a.observeTodoTransition(before, a.CanonicalTodoState())
+	after := a.CanonicalTodoState()
+	a.recordTodoState(after)
+	a.observeTodoTransition(before, after)
+	a.clearPlanContractIfFulfilled(after)
 }
 
 // CanonicalTodoState returns a copy of the host-reconstructed task list.
@@ -68,6 +70,7 @@ func (a *Agent) advanceCanonicalTodo(step string) {
 	a.recordTodoState(snapshot)
 	a.emitTodoState(snapshot, m.Index)
 	a.observeTodoTransition(before, snapshot)
+	a.clearPlanContractIfFulfilled(snapshot)
 }
 
 // recordTodoState logs the host-advanced list as a synthetic todo_write receipt

@@ -28,6 +28,7 @@ func TestSessionSidecarLayout(t *testing.T) {
 		{"inbox", SessionInboxDir(p), "/home/u/.reasonix/sessions/abc.inbox"},
 		{"cleanup-pending", SessionCleanupPending(p), "/home/u/.reasonix/sessions/abc.cleanup-pending.json"},
 		{"context", SessionContext(p), "/home/u/.reasonix/sessions/abc.context.json"},
+		{"plan-contract", SessionPlanContract(p), "/home/u/.reasonix/sessions/abc.plan-contract.json"},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
@@ -56,6 +57,7 @@ func TestSessionSidecarEmptyPath(t *testing.T) {
 		{"inbox", SessionInboxDir},
 		{"cleanup-pending", SessionCleanupPending},
 		{"context", SessionContext},
+		{"plan-contract", SessionPlanContract},
 	} {
 		if got := fn.f(""); got != "" {
 			t.Errorf("%s(\"\") = %q, want empty", fn.name, got)
@@ -119,6 +121,7 @@ func TestSessionSidecarFiles(t *testing.T) {
 		"/home/u/.reasonix/sessions/abc.conflicts.jsonl",
 		"/home/u/.reasonix/sessions/abc.recovery.json",
 		"/home/u/.reasonix/sessions/abc.context.json",
+		"/home/u/.reasonix/sessions/abc.plan-contract.json",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("SessionSidecarFiles = %v, want %v", got, want)

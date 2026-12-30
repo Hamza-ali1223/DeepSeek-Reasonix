@@ -189,6 +189,7 @@ func (a *Agent) openUserTurn(ctx context.Context, providerInput, rawInput string
 	pending.CreatedAt = time.Now().UnixMilli()
 	a.activeTurnCreatedAt.Store(pending.CreatedAt)
 	a.LandAuthoredUserMessage(ctx, pending)
+	a.anchorPlanContractToTranscript()
 	return input
 }
 

@@ -314,7 +314,7 @@ type Agent struct {
 	// turn. See taskstate.go.
 	task taskRuntime
 
-	planContract *plancontract.Plan // approved plan this turn executes, if any
+	planContract planContractState // active plan contract and its transcript anchor
 
 	// hostAdvanceSeq guarantees unique tool IDs across turns: every
 	// emitTodoState call increments it so the frontend always sees a fresh
@@ -828,6 +828,11 @@ func (a *Agent) Run(ctx context.Context, input string) (runErr error) {
 		}
 	}
 	a.recovery.runSeq.Add(1)
+	a.planContract.inRun.Store(true)
+	defer func() {
+		a.planContract.inRun.Store(false)
+		a.clearPendingPlanContractAnchor()
+	}()
 	// All role settings participate in the workspace lease for the run; the
 	// exclusive write lock is still acquired lazily on the first real writer.
 	if a.svc.workspaceLease != nil {

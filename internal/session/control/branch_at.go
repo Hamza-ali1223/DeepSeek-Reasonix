@@ -121,6 +121,7 @@ func (c *Controller) createBranchPrefix(src []provider.Message, name string) (*s
 		// A fold may travel only while its digest ends inside the branch;
 		// history after the fork point must never leak into its summary.
 		sessionstore.InheritCompactionState(c.SessionPath(), path, child.Messages)
+		sessionstore.InheritPlanContract(c.SessionPath(), path, child.Messages)
 		if name != "" {
 			return sessionstore.RenameSession(path, name)
 		}
