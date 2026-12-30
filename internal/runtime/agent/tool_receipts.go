@@ -33,6 +33,11 @@ func (a *Agent) recordToolReceipts(ctx context.Context, plan *toolCallPlan, resu
 		a.task.ledger.Record(rec)
 	default:
 		rec := evidence.ReceiptFromToolCall(call.Name, args, err == nil, plan.facts())
+		var beforeTodos []evidence.TodoItem
+		if err == nil && call.Name == "todo_write" {
+			beforeTodos = a.CanonicalTodoState()
+			rec.Todos = evidence.EnsureTodoStepIDs(rec.Todos, beforeTodos)
+		}
 		// A named-path write that reached the disk stays a write when tool.after
 		// reports it failed: the extension rules on content, not on what landed.
 		if rec.Write && plan.ranClean {
@@ -44,9 +49,8 @@ func (a *Agent) recordToolReceipts(ctx context.Context, plan *toolCallPlan, resu
 		a.reviewCoverageOf(&rec, plan, result)
 		a.task.ledger.Record(rec)
 		if err == nil && call.Name == "todo_write" {
-			before := a.CanonicalTodoState()
 			a.setTodoState(rec.Todos)
-			a.observeTodoTransition(before, a.CanonicalTodoState())
+			a.observeTodoTransition(beforeTodos, a.CanonicalTodoState())
 			if len(rec.Todos) > 0 {
 				a.turn.deliveryCriteriaEstablished = true
 			}

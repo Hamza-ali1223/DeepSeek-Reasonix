@@ -21,6 +21,7 @@ import (
 )
 
 const hostProgressHeading = "Host progress record"
+const hostTaskStateHeading = "Host task state."
 
 // progressEffectProvider plays one scripted tool-using task, then pads every
 // further turn so the window folds. Its digest names the changed file, which a
@@ -65,6 +66,15 @@ func progressWants(check string) []string { return []string{"- notes.md", "- " +
 func progressNoteOf(req provider.Request) string {
 	for _, m := range req.Messages {
 		if strings.HasPrefix(m.Content, hostProgressHeading) {
+			return m.Content
+		}
+	}
+	return ""
+}
+
+func taskStateNoteOf(req provider.Request) string {
+	for _, m := range req.Messages {
+		if strings.HasPrefix(m.Content, hostTaskStateHeading) {
 			return m.Content
 		}
 	}
@@ -171,12 +181,21 @@ func TestEffectFoldedProgressReachesTheRequestThroughRealBuild(t *testing.T) {
 		t.Skip("the verifier fixture is a shell script")
 	}
 	cases := []struct {
-		name   string
-		finish bool
-		want   []string
+		name         string
+		finish       bool
+		wantProgress []string
+		wantTask     []string
 	}{
-		{"unfinished list without ids", false, []string{"1) Read the parser (completed)", "2) Write the notes (in_progress)"}},
-		{"finished list", true, []string{"1) Read the parser (completed)", "2) Write the notes (completed)"}},
+		{
+			name:     "unfinished list without ids",
+			finish:   false,
+			wantTask: []string{"[step_01] Read the parser (completed)", "[step_02] Write the notes (in_progress)"},
+		},
+		{
+			name:         "finished list",
+			finish:       true,
+			wantProgress: []string{"[step_01] Read the parser (completed)", "[step_02] Write the notes (completed)"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -215,9 +234,17 @@ func TestEffectFoldedProgressReachesTheRequestThroughRealBuild(t *testing.T) {
 				}
 				checked++
 				note := progressNoteOf(req)
-				for _, want := range append(append(progressWants(check), "do not redo"), tc.want...) {
+				for _, want := range append(append(progressWants(check), "do not redo"), tc.wantProgress...) {
 					if !strings.Contains(note, want) {
 						t.Fatalf("request %d after the fold: progress record lacks %q:\n%s\nmessages=%s", folded+i, want, note, messageDigest(req.Messages))
+					}
+				}
+				if len(tc.wantTask) > 0 {
+					taskNote := taskStateNoteOf(req)
+					for _, want := range tc.wantTask {
+						if !strings.Contains(taskNote, want) {
+							t.Fatalf("request %d after the fold: task state lacks %q:\n%s\nmessages=%s", folded+i, want, taskNote, messageDigest(req.Messages))
+						}
 					}
 				}
 			}
@@ -252,11 +279,104 @@ func TestEffectFoldedProgressReachesTheRequestThroughRealBuild(t *testing.T) {
 				t.Fatal("no request after resume")
 			}
 			note := progressNoteOf(after[0])
-			for _, want := range append(progressWants(check), tc.want...) {
+			for _, want := range append(progressWants(check), tc.wantProgress...) {
 				if !strings.Contains(note, want) {
 					t.Fatalf("resumed request: progress record lacks %q:\n%s", want, note)
 				}
 			}
+			if len(tc.wantTask) > 0 {
+				taskNote := taskStateNoteOf(after[0])
+				for _, want := range tc.wantTask {
+					if !strings.Contains(taskNote, want) {
+						t.Fatalf("resumed request: task state lacks %q:\n%s", want, taskNote)
+					}
+				}
+			}
 		})
+	}
+}
+
+func TestEffectFreehandTodosReprojectAfterFoldThroughRealBuild(t *testing.T) {
+	isolateConfigHome(t)
+	dir := robustTempDir(t)
+	t.Chdir(dir)
+
+	script := []*provider.ToolCall{
+		browserCall("todo-1", "todo_write", map[string]any{"todos": []map[string]string{
+			{"content": "Read the parser", "status": "in_progress"},
+			{"content": "Write the notes", "status": "pending"},
+		}}),
+		browserCall("step-1", "complete_step", map[string]any{"step_id": "step_01", "result": "read parser"}),
+	}
+	rec := &progressEffectProvider{bulk: strings.Repeat("work output line with detail. ", 600), script: script}
+	ctrl := buildProgressEffect(t, dir, fmt.Sprintf("boot-freehand-todo-%d", progressKinds.Add(1)), rec)
+
+	path := filepath.Join(dir, ".reasonix", "sessions", "freehand.jsonl")
+	ctrl.SetSessionPath(path)
+	for _, prompt := range append([]string{"do the job"}, slices.Repeat([]string{"keep going"}, 11)...) {
+		if err := ctrl.Run(context.Background(), prompt); err != nil {
+			t.Fatalf("Run(%q): %v", prompt, err)
+		}
+	}
+	ctrl.Close()
+
+	reqs := rec.requests()
+	folded := firstDigestRequest(reqs)
+	if folded < 0 {
+		t.Fatalf("no request carried a digest; the fixture never compacted (%d requests)", len(reqs))
+	}
+
+	wantLines := []string{
+		"[step_01] Read the parser (completed)",
+		"[step_02] Write the notes (in_progress)",
+	}
+	checked := 0
+	for i, req := range reqs[folded:] {
+		if len(req.Tools) == 0 {
+			continue
+		}
+		checked++
+		note := taskStateNoteOf(req)
+		for _, want := range wantLines {
+			if !strings.Contains(note, want) {
+				t.Fatalf("request %d after fold: task state lacks %q:\n%s", folded+i, want, note)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no agent request followed the fold")
+	}
+
+	head := agentRequests(reqs)[0]
+	headTools, _ := json.Marshal(head.Tools)
+	for i, req := range agentRequests(reqs) {
+		reqTools, _ := json.Marshal(req.Tools)
+		if string(headTools) != string(reqTools) || head.Messages[0].Content != req.Messages[0].Content {
+			t.Fatalf("request %d moved the cache-stable prefix", i)
+		}
+	}
+
+	resumedRec := &progressEffectProvider{bulk: "ok"}
+	resumed := buildProgressEffect(t, dir, fmt.Sprintf("boot-freehand-todo-%d", progressKinds.Add(1)), resumedRec)
+	defer resumed.Close()
+	loaded, err := sessionstore.LoadSession(path)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if err := resumed.Resume(loaded, path); err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+	if err := resumed.Run(context.Background(), "what is next?"); err != nil {
+		t.Fatalf("Run after resume: %v", err)
+	}
+	after := agentRequests(resumedRec.requests())
+	if len(after) == 0 {
+		t.Fatal("no request after resume")
+	}
+	note := taskStateNoteOf(after[0])
+	for _, want := range wantLines {
+		if !strings.Contains(note, want) {
+			t.Fatalf("resumed request: task state lacks %q:\n%s", want, note)
+		}
 	}
 }

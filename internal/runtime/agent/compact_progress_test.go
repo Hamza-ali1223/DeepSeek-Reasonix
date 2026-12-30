@@ -127,10 +127,10 @@ func TestFoldedTodoListWithoutIdsReachesTheRequestTail(t *testing.T) {
 	msgs := progressTranscript(steps...)
 	a := foldedProgressAgent(t, withTail(msgs), len(msgs))
 
-	got := progressNote(t, a)
-	for _, want := range []string{"1) Read the parser (completed)", "2) Review the tests (completed)", "3) Write the fix (in_progress)", "do not redo"} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("progress record lacks %q:\n%s", want, got)
+	visible := a.window().modelVisibleMessages()
+	for _, want := range []string{"[step_01] Read the parser (completed)", "[step_02] Review the tests (completed)", "[step_03] Write the fix (in_progress)"} {
+		if !messagesMention(visible, want) {
+			t.Fatalf("request tail lacks %q", want)
 		}
 	}
 }
@@ -140,7 +140,7 @@ func TestFoldedFinishedTodoListStillReachesTheRequestTail(t *testing.T) {
 	a := foldedProgressAgent(t, withTail(msgs), len(msgs))
 
 	got := progressNote(t, a)
-	if !strings.Contains(got, "1) Audit the module (completed)") || !strings.Contains(got, "2) Report findings (completed)") {
+	if !strings.Contains(got, "[step_01] Audit the module (completed)") || !strings.Contains(got, "[step_02] Report findings (completed)") {
 		t.Fatalf("a finished list must still be projected once its todo_write is folded:\n%s", got)
 	}
 }
@@ -387,16 +387,22 @@ func TestFoldedProgressQuotesRecordedTextAsSingleLines(t *testing.T) {
 func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
 
 func TestFoldedProgressBoundsTheTaskList(t *testing.T) {
-	var items []string
+	var todos []evidence.TodoItem
 	for i := range maxProgressTodos + 10 {
 		status := "completed"
 		if i >= maxProgressTodos+8 {
 			status = "pending"
 		}
-		items = append(items, fmt.Sprintf(`{"content":"item %02d %s","status":%q}`, i, strings.Repeat("x", 400), status))
+		todos = append(todos, evidence.TodoItem{
+			Content: fmt.Sprintf("item %02d %s", i, strings.Repeat("x", 400)),
+			Status:  status,
+		})
 	}
-	msgs := progressTranscript(todoStep("[" + strings.Join(items, ",") + "]"))
+	msgs := progressTranscript(progressStep{"read_file", `{"path":"a.go"}`, "ok"})
 	a := foldedProgressAgent(t, withTail(msgs), len(msgs))
+	// Inject an ID-less legacy list directly so the progress record (not the
+	// identity tail) carries it and exercises the maxProgressTodos bound.
+	a.setTodoState(todos)
 
 	got := progressNote(t, a)
 	if n := strings.Count(got, "\n  - "); n != maxProgressTodos+1 {

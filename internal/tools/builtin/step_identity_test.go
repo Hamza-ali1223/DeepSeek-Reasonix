@@ -92,13 +92,19 @@ func TestTodoWriteRejectsDroppingAnExistingStepID(t *testing.T) {
 		{Content: "Change the DB", Status: "in_progress", StepID: "plan_step_01"},
 		{Content: "Change the API", Status: "pending", StepID: "plan_step_02"},
 	})
-	args := todoWriteArgs(t, []evidence.TodoItem{
+	partialDrop := todoWriteArgs(t, []evidence.TodoItem{
 		{Content: "Change the DB", Status: "in_progress"},
 		{Content: "Change the API", Status: "pending", StepID: "plan_step_02"},
 	})
-	_, err := (todoWrite{}).Execute(ctx, args)
-	if err == nil || !strings.Contains(err.Error(), "plan_step_01") {
-		t.Fatalf("dropped step_id error = %v", err)
+	if _, err := (todoWrite{}).Execute(ctx, partialDrop); err == nil || !strings.Contains(err.Error(), "plan_step_01") {
+		t.Fatalf("partial dropped step_id error = %v", err)
+	}
+	allDropped := todoWriteArgs(t, []evidence.TodoItem{
+		{Content: "Change the DB", Status: "in_progress"},
+		{Content: "Update API endpoints", Status: "pending"},
+	})
+	if _, err := (todoWrite{}).Execute(ctx, allDropped); err == nil || !strings.Contains(err.Error(), "plan_step_01") {
+		t.Fatalf("all dropped plan step_ids error = %v", err)
 	}
 }
 
@@ -124,5 +130,63 @@ func TestTodoWriteKeepsFreehandListsWorkingWithoutIDs(t *testing.T) {
 	})
 	if _, err := (todoWrite{}).Execute(ctx, args); err != nil {
 		t.Fatalf("a list that never had ids must keep working: %v", err)
+	}
+}
+
+func TestTodoWriteAutoMintsAndInheritsStepIDs(t *testing.T) {
+	initial := []evidence.TodoItem{
+		{Content: "Add parser", Status: "in_progress"},
+		{Content: "Add tests", Status: "pending"},
+	}
+	out, err := (todoWrite{}).Execute(context.Background(), todoWriteArgs(t, initial))
+	if err != nil {
+		t.Fatalf("initial freehand todo_write: %v", err)
+	}
+	for _, want := range []string{`"step_01"`, "[step_01] Add parser", "[step_02] Add tests"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("todo_write output = %q, want %q", out, want)
+		}
+	}
+
+	// Follow-up refinement omits step_ids, rewords pending item 2, adds an
+	// explicit id, and appends a new blank item: step_01 inherits, step_02 is
+	// not recycled, and explicit ids stay untouched.
+	prev := evidence.EnsureTodoStepIDs(initial, nil)
+	refined := []evidence.TodoItem{
+		{Content: "Add parser", Status: "in_progress"},
+		{Content: "Add unit tests", Status: "pending"},
+		{Content: "Custom step", Status: "pending", StepID: "step_03"},
+		{Content: "Ship", Status: "pending"},
+	}
+	got := evidence.EnsureTodoStepIDs(refined, prev)
+	wantIDs := []string{"step_01", "step_04", "step_03", "step_05"}
+	for i, want := range wantIDs {
+		if got[i].StepID != want {
+			t.Fatalf("item %d (%q) StepID = %q, want %q", i+1, got[i].Content, got[i].StepID, want)
+		}
+	}
+
+	// A 3rd refinement must advance monotonically past step_05 instead of
+	// backfilling retired step_02.
+	third := append(append([]evidence.TodoItem(nil), refined...), evidence.TodoItem{Content: "Verify", Status: "pending"})
+	gotThird := evidence.EnsureTodoStepIDs(third, got)
+	if gotThird[len(gotThird)-1].StepID != "step_06" {
+		t.Fatalf("3rd call appended StepID = %q, want step_06 (must not recycle step_02)", gotThird[len(gotThird)-1].StepID)
+	}
+
+	// Valid ID-less refinement against a minted baseline succeeds without false
+	// ID-mismatch errors and reports the newly minted id.
+	ctx, _ := ledgerWithTodos(prev)
+	followup := []evidence.TodoItem{
+		{Content: "Add parser", Status: "in_progress"},
+		{Content: "Add tests", Status: "pending"},
+		{Content: "Ship it", Status: "pending"},
+	}
+	out, err = (todoWrite{}).Execute(ctx, todoWriteArgs(t, followup))
+	if err != nil {
+		t.Fatalf("freehand refinement failed: %v", err)
+	}
+	if !strings.Contains(out, "[step_03] Ship it") {
+		t.Fatalf("refinement output = %q, want minted step_03", out)
 	}
 }

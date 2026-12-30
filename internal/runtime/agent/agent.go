@@ -934,41 +934,39 @@ func (a *Agent) RebuildTodoState() {
 	a.rebuildTodoState(a.Session().Snapshot())
 }
 
-// rebuildTodoState reconstructs the canonical task list from a transcript: the
-// latest successful todo_write is the base, then every complete_step after it
-// advances an item. Deterministic from persisted messages, so it survives a
-// fresh load or a rewind (the truncated history yields the historical state).
-// Empty after compaction drops the todo_write — no worse than no canonical list.
+// rebuildTodoState reconstructs the canonical task list from a transcript by
+// replaying successful todo_write and complete_step calls in order.
+// Deterministic from persisted messages, so reload and rewind reproduce the
+// exact same minted step_ids and statuses.
 func (a *Agent) rebuildTodoState(msgs []provider.Message) {
 	successful := successfulToolCallIDs(msgs)
 	var todos []evidence.TodoItem
-	baseIdx := -1
-	for i, msg := range msgs {
+	seen := false
+	for _, msg := range msgs {
 		for _, tc := range msg.ToolCalls {
-			if tc.Name != "todo_write" || !successful[tc.ID] {
+			if !successful[tc.ID] {
 				continue
 			}
-			rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
-			// A successful empty todo_write is an explicit clear. Preserve it as the
-			// latest base so history reloads do not resurrect an older non-empty list.
-			todos = evidence.NormalizeSerialTodos(rec.Todos)
-			baseIdx = i
+			switch tc.Name {
+			case "todo_write":
+				rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
+				// A successful empty todo_write is an explicit clear.
+				todos = evidence.NormalizeSerialTodos(evidence.EnsureTodoStepIDs(rec.Todos, todos))
+				seen = true
+			case "complete_step":
+				if !seen || len(todos) == 0 {
+					continue
+				}
+				rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
+				if m, ok := evidence.MatchStep(rec.Step, todos); ok {
+					evidence.AdvanceSerialTodo(todos, m.Index-1)
+				}
+			}
 		}
 	}
-	if baseIdx < 0 {
+	if !seen {
 		a.setTodoState(nil)
 		return
-	}
-	for i := baseIdx; i < len(msgs); i++ {
-		for _, tc := range msgs[i].ToolCalls {
-			if tc.Name != "complete_step" || !successful[tc.ID] {
-				continue
-			}
-			rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
-			if m, ok := evidence.MatchStep(rec.Step, todos); ok {
-				evidence.AdvanceSerialTodo(todos, m.Index-1)
-			}
-		}
 	}
 	a.setTodoState(todos)
 }
