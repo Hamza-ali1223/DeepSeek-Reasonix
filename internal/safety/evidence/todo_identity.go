@@ -98,7 +98,7 @@ func EnsureTodoStepIDs(todos, previous []TodoItem) []TodoItem {
 		return nil
 	}
 	out := make([]TodoItem, len(todos))
-	used := make(map[string]bool, len(todos)+len(previous))
+	used := make(map[string]bool)
 	for i, todo := range todos {
 		todo.StepID = strings.TrimSpace(todo.StepID)
 		out[i] = todo
