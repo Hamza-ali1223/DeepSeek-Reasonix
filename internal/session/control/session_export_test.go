@@ -34,10 +34,20 @@ func TestExportKeepsOnlyWhatWasSaid(t *testing.T) {
 		{Role: provider.RoleUser, Content: "host note", HostAuthored: true},
 		{Role: provider.RoleAssistant, Content: "done"},
 	}
-	got, n := ConversationMarkdown(msgs)
+	got, n := ConversationMarkdown("", msgs)
 	want := "# reasonix session\n\n## User\n\nfix the bug\n\n## Assistant\n\nlooking\n\ndone\n\n"
 	if got != want || n != 3 {
 		t.Fatalf("export = %q (%d), want %q", got, n, want)
+	}
+
+	titled, tn := ConversationMarkdown("Deploy\nfix  notes", []provider.Message{
+		{Role: provider.RoleUser, Content: "<response-language>en</response-language>\ncheck build"},
+		{Role: provider.RoleUser, Content: sessionstore.MidTurnSteerPrefix + "\nchange plan"},
+		{Role: provider.RoleAssistant, Content: "checked"},
+	})
+	wantTitled := "# Deploy fix notes\n\n## User\n\ncheck build\n\n## Assistant\n\nchecked\n\n"
+	if titled != wantTitled || tn != 2 {
+		t.Fatalf("titled export = %q (%d), want %q", titled, tn, wantTitled)
 	}
 }
 

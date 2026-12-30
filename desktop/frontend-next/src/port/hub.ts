@@ -234,7 +234,7 @@ export interface HubPort extends SharePort {
   syncPins(paths: string[]): Promise<void>;
   renameSession(path: string, title: string): Promise<void>;
   autoNameSession(path: string): Promise<{ title: string }>;
-  exportSession(path: string): Promise<{ name: string; content: string }>;
+  exportSession(path: string, opts?: { format?: "json" | "md"; title?: string }): Promise<{ name: string; content: string }>;
   importLegacySessions(path: string, workspace: string): Promise<LegacyImport>;
   importNativeSession(file: Blob, workspace: string): Promise<{ path: string }>;
   // The host book with each link's state, or null where this kernel refuses
@@ -459,8 +459,8 @@ export class SseHub implements HubPort {
     return this.post<{ title: string }>("/tree/sessions/auto-name", { path });
   }
 
-  exportSession(path: string) {
-    return this.post<{ name: string; content: string }>("/tree/sessions/export", { path });
+  exportSession(path: string, opts?: { format?: "json" | "md"; title?: string }) {
+    return this.post<{ name: string; content: string }>("/tree/sessions/export", { path, ...opts });
   }
 
   importLegacySessions(path: string, workspace: string) {
