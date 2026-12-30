@@ -241,11 +241,12 @@ export function AgentRunView({ port, run, shown, onShowCall }: { port: AgentPort
           onExtSubmit={noop} onPrepareRewind={noop} onCommitRewind={noop} onPrepareFileRevert={noop} onCommitFileRevert={noop} port={port} turnRunning={running} foldUserMessages />
       )}
       {info && canSteer ? (
-        <form className="agentrun-steer" onSubmit={(e) => void sendSteer(e)}>
+        <form className="agentrun-steer" data-action="agent.steer-form" onSubmit={(e) => void sendSteer(e)}>
           <div className="agentrun-steer-row">
             <input
               type="text"
               className="agentrun-steer-input"
+              data-action="agent.steer-input"
               value={steerText}
               onChange={(e) => setSteerText(e.target.value)}
               placeholder={t("subagent.tab.steer_placeholder")}

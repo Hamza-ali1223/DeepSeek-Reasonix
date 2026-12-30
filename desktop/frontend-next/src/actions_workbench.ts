@@ -76,4 +76,6 @@ export const WORKBENCH_ACTIONS: UIAction[] = [
   { id: "workbench.commit", kind: "view", target: "entity", proof: "interaction" },
   { id: "workbench.commit-file", kind: "view", target: "entity", proof: "interaction" },
   { id: "tool.delivery", kind: "kernel-mutation", target: "none", proof: "interaction" },
+  { id: "agent.steer-form", kind: "kernel-mutation", target: "none", proof: "interaction" },
+  { id: "agent.steer-input", kind: "view", target: "none", proof: "interaction" },
 ];
