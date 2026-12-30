@@ -51,5 +51,5 @@ func (a *Agent) todoWriteEchoes(c provider.ToolCall, before []evidence.TodoItem,
 		return false
 	}
 	rec := evidence.ReceiptFromToolCall(c.Name, json.RawMessage(c.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
-	return evidence.SameTodos(before, rec.Todos)
+	return evidence.SameTodos(before, evidence.EnsureTodoStepIDs(rec.Todos, before))
 }

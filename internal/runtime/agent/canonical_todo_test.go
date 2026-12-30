@@ -271,3 +271,44 @@ func TestRebuildTodoStateKeepsAFinishedPlanFinished(t *testing.T) {
 		t.Fatal("a finished plan came back from a rebuild with a current item")
 	}
 }
+
+func TestRebuildTodoStateDeterministicallyMintsFreehandStepIDs(t *testing.T) {
+	msgs := []provider.Message{
+		{Role: provider.RoleAssistant, ToolCalls: []provider.ToolCall{{
+			ID: "t1", Name: "todo_write",
+			Arguments: `{"todos":[{"content":"Add parser","status":"in_progress"},{"content":"Add tests","status":"pending"}]}`,
+		}}},
+		{Role: provider.RoleTool, ToolCallID: "t1", Name: "todo_write", Content: "Todos updated"},
+		{Role: provider.RoleAssistant, ToolCalls: []provider.ToolCall{{
+			ID: "c1", Name: "complete_step", Arguments: `{"step_id":"step_01","result":"done"}`,
+		}}},
+		{Role: provider.RoleTool, ToolCallID: "c1", Name: "complete_step", Content: "Step done"},
+		{Role: provider.RoleAssistant, ToolCalls: []provider.ToolCall{{
+			ID: "t2", Name: "todo_write",
+			Arguments: `{"todos":[{"content":"Add parser","status":"completed"},{"content":"Add unit tests","status":"in_progress"},{"content":"Ship","status":"pending"}]}`,
+		}}},
+		{Role: provider.RoleTool, ToolCallID: "t2", Name: "todo_write", Content: "Todos updated"},
+		{Role: provider.RoleAssistant, ToolCalls: []provider.ToolCall{{
+			ID: "c2", Name: "complete_step", Arguments: `{"step_id":"step_03","result":"done"}`,
+		}}},
+		{Role: provider.RoleTool, ToolCallID: "c2", Name: "complete_step", Content: "Step done"},
+	}
+
+	a := &Agent{}
+	a.rebuildTodoState(msgs)
+
+	want := []struct{ id, status string }{
+		{"step_01", "completed"},
+		{"step_03", "completed"},
+		{"step_04", "in_progress"},
+	}
+	if len(a.sess.todoState) != len(want) {
+		t.Fatalf("rebuilt %d todos, want %d: %+v", len(a.sess.todoState), len(want), a.sess.todoState)
+	}
+	for i, w := range want {
+		got := a.sess.todoState[i]
+		if got.StepID != w.id || got.Status != w.status {
+			t.Fatalf("todo %d = %+v, want step_id=%q status=%q", i+1, got, w.id, w.status)
+		}
+	}
+}

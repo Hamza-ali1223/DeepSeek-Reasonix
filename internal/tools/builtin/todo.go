@@ -101,18 +101,22 @@ func (todoWrite) Execute(ctx context.Context, args json.RawMessage) (string, err
 			return "", fmt.Errorf("todo %d: invalid status %q (want pending|in_progress|completed)", i+1, t.Status)
 		}
 	}
-	if err := evidence.ValidateSerialTodos(toEvidenceTodos(p.Todos)); err != nil {
+	next := toEvidenceTodos(p.Todos)
+	if err := evidence.ValidateSerialTodos(next); err != nil {
 		return "", fmt.Errorf("%w%s", err, validSerialListExample)
 	}
 	if err := verifyUniqueStepIDs(p.Todos); err != nil {
 		return "", err
 	}
+	previous := todoBaseline(ctx)
 	if !tool.HasPlanReplacementAuthorization(ctx) {
 		if err := verifyTodoCurrentContinuity(ctx, p.Todos); err != nil {
 			return "", err
 		}
-		if err := verifyStepIDsPreserved(ctx, p.Todos); err != nil {
-			return "", err
+		if len(evidence.TodoStepIDs(next)) > 0 || hasExplicitStepIDs(previous) {
+			if err := verifyStepIDsPreserved(ctx, p.Todos); err != nil {
+				return "", err
+			}
 		}
 	}
 	if err := verifyCompletedTodoPositions(ctx, p.Todos); err != nil {
@@ -121,27 +125,42 @@ func (todoWrite) Execute(ctx context.Context, args json.RawMessage) (string, err
 	if err := verifyTodoCompletionTransitions(ctx, p.Todos); err != nil {
 		return "", err
 	}
+	resolved := evidence.EnsureTodoStepIDs(next, previous)
 	// Restating the list the host already holds is what a sign-off leaves
 	// behind: complete_step advanced it and said so. Reporting that back as an
 	// update is what makes a round of nothing look like progress.
-	if evidence.SameTodos(todoBaseline(ctx), toEvidenceTodos(p.Todos)) {
+	if evidence.SameTodos(previous, resolved) {
 		return fmt.Sprintf("Task list unchanged: %d total — %d completed, %d in progress, %d pending. The host already holds this list.%s",
-			len(p.Todos), done, active, pending, signableStepHint(p.Todos)), nil
+			len(p.Todos), done, active, pending, signableStepHint(resolved)), nil
 	}
-	return fmt.Sprintf("Todos updated: %d total — %d completed, %d in progress, %d pending.%s",
-		len(p.Todos), done, active, pending, signableStepHint(p.Todos)), nil
+	return fmt.Sprintf("Todos updated: %d total — %d completed, %d in progress, %d pending.%s%s",
+		len(p.Todos), done, active, pending, signableStepHint(resolved), mintedStepIDsHint(p.Todos, resolved)), nil
 }
 
 // signableStepHint names the id of the only item a sign-off may currently cite.
 // complete_step asks for a stable id, so the host has to hand one back: shown
 // nothing but its own ordinals, a model cites those, and they go stale the
 // moment a replan inserts a step above them.
-func signableStepHint(todos []todoItem) string {
-	match, ok := evidence.InProgressTodo(toEvidenceTodos(todos))
+func signableStepHint(todos []evidence.TodoItem) string {
+	match, ok := evidence.InProgressTodo(todos)
 	if !ok || match.StepID == "" {
 		return ""
 	}
 	return fmt.Sprintf(" The in_progress item is %q — cite that step_id when you sign it off.", match.StepID)
+}
+
+func mintedStepIDsHint(submitted []todoItem, resolved []evidence.TodoItem) string {
+	parts := make([]string, 0, len(resolved))
+	for i, item := range resolved {
+		if strings.TrimSpace(submitted[i].StepID) != "" || item.StepID == "" {
+			continue
+		}
+		parts = append(parts, evidence.TodoCitation(item.StepID, i+1, item.Content))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " Assigned step_ids: " + strings.Join(parts, ", ") + "."
 }
 
 // verifyUniqueStepIDs keeps a step id an identity: two items claiming the same
@@ -160,6 +179,15 @@ func verifyUniqueStepIDs(todos []todoItem) error {
 		seen[id] = i
 	}
 	return nil
+}
+
+func hasExplicitStepIDs(todos []evidence.TodoItem) bool {
+	for _, todo := range todos {
+		if todo.StepID != "" && !evidence.IsMintedStepID(todo.StepID) {
+			return true
+		}
+	}
+	return false
 }
 
 // verifyStepIDsPreserved rejects a rewrite that keeps a step but drops the id it

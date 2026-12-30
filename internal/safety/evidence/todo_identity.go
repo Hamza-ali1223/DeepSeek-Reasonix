@@ -5,6 +5,7 @@ package evidence
 // never carried one, where wording and position are all there is to go on.
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,6 +54,99 @@ func TodoStepIDs(todos []TodoItem) []string {
 	for _, todo := range todos {
 		if todo.StepID != "" {
 			out = append(out, todo.StepID)
+		}
+	}
+	return out
+}
+
+const mintedStepIDPrefix = "step_"
+
+// IsMintedStepID reports whether id has the host-minted freehand format
+// ("step_01", "step_02", ...).
+func IsMintedStepID(id string) bool {
+	_, ok := mintedStepNumber(id)
+	return ok
+}
+
+func mintedStepNumber(id string) (int, bool) {
+	raw, ok := strings.CutPrefix(strings.TrimSpace(id), mintedStepIDPrefix)
+	if !ok || raw == "" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return 0, false
+	}
+	return n, true
+}
+
+func maxMintedStepNumber(used map[string]bool) int {
+	highest := 0
+	for id := range used {
+		if n, ok := mintedStepNumber(id); ok && n > highest {
+			highest = n
+		}
+	}
+	return highest
+}
+
+// EnsureTodoStepIDs fills missing step_id values deterministically while
+// preserving explicit ids. Blank items first inherit the id of an unclaimed
+// previous item with matching text, then receive strictly monotonic ids.
+func EnsureTodoStepIDs(todos, previous []TodoItem) []TodoItem {
+	if len(todos) == 0 {
+		return nil
+	}
+	out := make([]TodoItem, len(todos))
+	used := make(map[string]bool, len(todos)+len(previous))
+	for i, todo := range todos {
+		todo.StepID = strings.TrimSpace(todo.StepID)
+		out[i] = todo
+		if todo.StepID != "" {
+			used[todo.StepID] = true
+		}
+	}
+	claimed := make([]bool, len(previous))
+	for j, prev := range previous {
+		if id := strings.TrimSpace(prev.StepID); id != "" {
+			if used[id] {
+				claimed[j] = true
+			}
+			used[id] = true
+		}
+	}
+	for i := range out {
+		if out[i].StepID != "" {
+			continue
+		}
+		for j, prev := range previous {
+			if claimed[j] {
+				continue
+			}
+			id := strings.TrimSpace(prev.StepID)
+			if id == "" {
+				continue
+			}
+			if sameStepText(out[i].Content, prev.Content) || sameStepText(out[i].ActiveForm, prev.ActiveForm) {
+				out[i].StepID = id
+				claimed[j] = true
+				break
+			}
+		}
+	}
+	next := maxMintedStepNumber(used) + 1
+	for i := range out {
+		if out[i].StepID != "" {
+			continue
+		}
+		for {
+			id := fmt.Sprintf("%s%02d", mintedStepIDPrefix, next)
+			next++
+			if !used[id] {
+				used[id] = true
+				out[i].StepID = id
+				break
+			}
 		}
 	}
 	return out
