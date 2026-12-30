@@ -20,7 +20,8 @@ import { splitProviderSearch } from "./providersearch";
 export type { CurrencyAmount, Item, Metrics, PlanStep, RememberedFact, RuntimeNotice, SessionState, TodoStatus, TurnTerminal, Waiting };
 export { currentStep, stepDone, stepLabel };
 import { askAnnounced, askEngaged, askFromCall, promptOpen, prompted, sealByReceipt } from "./prompts";
-import { stampPlan } from "./plan_card";
+import { livePlan, parsePlan, stampPlan, todoStep } from "./plan_card";
+export { livePlan, parsePlan, todoStep };
 import { foldPlannerPhase } from "./planner_phase";
 import { nameTurnStart, othersSteer } from "./turn_start";
 import { appendText, foldMessage, sealSay, stopThought } from "./say";
@@ -57,6 +58,7 @@ export const initialState: SessionState = {
   enteredThrough: 0,
   revision: 0,
   plan: [],
+  planUpdated: false,
   outWindow: [],
   outLive: 0,
   metrics: { hit: 0, miss: 0, out: 0, bySource: {}, cost: [], turn: [],
@@ -317,12 +319,13 @@ function apply(s: SessionState, ev: SessionEvent): SessionState {
   if (ev.kind === "__history_prepend") return prependHistory(s, ev);
   if (ev.kind === "__restore") {
     const merged = rebuild(s, ev);
-    return ev.plan ? { ...merged, plan: livePlan(ev.plan), items: stampPlan(merged.items, ev.plan) } : merged;
+    return ev.plan ? { ...merged, plan: livePlan(ev.plan), planUpdated: false, items: stampPlan(merged.items, ev.plan) } : { ...merged, planUpdated: false };
   }
   // The kernel's canonical task list, asked for rather than re-derived: the
   // advances are not todo_write calls, and the refused writes are.
   if (ev.kind === "__todos") {
-    return { ...s, plan: livePlan(ev.plan), items: stampPlan(s.items, ev.plan) };
+    const plan = livePlan(ev.plan);
+    return { ...s, plan, planUpdated: plan.length > 0 ? s.planUpdated : false, items: stampPlan(s.items, ev.plan) };
   }
   // The session's own running totals, read back from the kernel rather than
   // restarted here: a count that begins at zero makes the next request the whole
@@ -380,7 +383,7 @@ function apply(s: SessionState, ev: SessionEvent): SessionState {
       // twice: no seal — calls still run, a prompt is still owed — but naming
       // still runs, because the row may have been sent between the two.
       if (s.running && ev.msgIndex !== undefined && ev.msgIndex === s.turnMsgIndex) return nameTurnStart(s, ev);
-      return nameTurnStart({ ...s, metrics: { ...s.metrics, turn: [] }, running: true, runSince: Date.now(), doing: "common.running", terminal: null, outLive: 0, turnModel: ev.modelRef || s.turnModel, waiting: { ttftSince: Date.now() }, turnMsgIndex: ev.msgIndex ?? s.turnMsgIndex, items: sealTurn(sealSay(s.items, true)) }, ev);
+      return nameTurnStart({ ...s, metrics: { ...s.metrics, turn: [] }, running: true, runSince: Date.now(), doing: "common.running", terminal: null, planUpdated: false, outLive: 0, turnModel: ev.modelRef || s.turnModel, waiting: { ttftSince: Date.now() }, turnMsgIndex: ev.msgIndex ?? s.turnMsgIndex, items: sealTurn(sealSay(s.items, true)) }, ev);
 
     case "reasoning":
       return {
@@ -609,7 +612,14 @@ function apply(s: SessionState, ev: SessionEvent): SessionState {
       };
     }
 
-    case "turn_done":
+    case "todo_progress": {
+      const kind = ev.todoProgress?.kind;
+      if (kind === "replan") return s.planUpdated ? s : { ...s, planUpdated: true };
+      if (kind === "advance" || kind === "terminal") return s.planUpdated ? { ...s, planUpdated: false } : s;
+      return s;
+    }
+
+    case "turn_done": {
       // A readiness complaint ends the turn without the work having failed, and
       // the reason is the only part worth reading. Anything but a clean finish
       // keeps the run amber rather than claiming the tick.
@@ -619,15 +629,18 @@ function apply(s: SessionState, ev: SessionEvent): SessionState {
       // not, and leaving it struck through in the rail reads as if the next
       // turn already has a plan. One that still has open steps stays — that is
       // the half the user needs.
+      const plan = livePlan(s.plan);
       return {
         ...s,
         running: false,
         terminal: turnTerminal(ev),
         doing: ev.outcome === "no_progress" ? "app.held" : ev.cancelled ? "common.cancelled" : ev.err ? "common.interrupted" : "common.done_2",
         waiting: {},
-        plan: livePlan(s.plan),
+        plan,
+        planUpdated: plan.length > 0 ? s.planUpdated : false,
         items: [...sealTurn(sealSay(s.items, true, ev.cancelled ? "stopped" : ev.err && ev.outcome !== "no_progress" ? "failed" : undefined), ev.outcome === "no_progress" || ev.cancelled ? undefined : ev.err), ...worked(ev.workDurationMs, ev.workStartedAt), ...(ev.receipt?.saysSomething ? [{ t: "receipt" as const, id: nextId(), r: ev.receipt }] : [])],
       };
+    }
 
     default:
       return s;
@@ -657,35 +670,6 @@ function turnTerminal(ev: WireEvent): TurnTerminal {
 const CONTROL =
   /<(reasoning-language|turn-narration|response-language|execution-policy|memory-update|background-jobs|active-goal|autoresearch-runtime|hook-context|available-skills|current-date|session-scratch|project-instructions|project-rules|scoped-rules|capability-route|interrupted-turn-recovery|workspace|scheduled-run|mcp-prompt-failure|refused-calls)[\s\S]*?<\/\1>\s*/g;
 const stripControl = (s: string) => s.replace(CONTROL, "").trim();
-
-// A plan that ran to the end is spent: struck through in the rail it reads as
-// if the next turn already has one. One definition, because the kernel keeps a
-// finished list and both ingest paths have to draw it the same.
-export function livePlan(steps: PlanStep[]): PlanStep[] {
-  return steps.length > 0 && steps.every(stepDone) ? [] : steps;
-}
-
-// todo_write carries the plan as its payload; the panel needs it as state, not
-// as one more line that scrolls away.
-// The todos live in args; output is only a receipt ("Todos updated: 3 total").
-// Returning null keeps the existing plan instead of overwriting it with junk.
-export function parsePlan(tool: Tool): PlanStep[] | null {
-  try {
-    const v = JSON.parse(tool.args ?? "");
-    const list = Array.isArray(v?.todos) ? v.todos : Array.isArray(v) ? v : null;
-    if (!list) return null;
-    return list.map(todoStep);
-  } catch {
-    return null;
-  }
-}
-
-/** One row of the kernel's list, on either path it arrives by: a todo_write's
- *  arguments, or GET /todos. Status is carried, never flattened. */
-export function todoStep(x: { content?: string; status?: string; activeForm?: string; level?: number }): PlanStep {
-  const status: TodoStatus = x.status === "completed" || x.status === "in_progress" ? x.status : "pending";
-  return { text: String(x.content ?? ""), status, activeForm: x.activeForm, level: x.level };
-}
 
 // A reload has no event stream to replay, so the transcript is rebuilt from the
 // provider conversation. Control-plane turns (system, and the language preamble

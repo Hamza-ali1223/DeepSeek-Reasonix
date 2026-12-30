@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Plan } from "./Plan";
+import { stepKeys } from "./PlanSteps";
 import type { PlanStep } from "../state/session";
 
 const steps = (...done: boolean[]): PlanStep[] =>
@@ -87,6 +88,26 @@ describe("the plan block", () => {
   it("keeps duplicate steps apart", () => {
     const same: PlanStep[] = [{ text: "跑测试", status: "completed" }, { text: "跑测试", status: "in_progress" }];
     expect(renderToStaticMarkup(<Plan steps={same} />).match(/class="s"/g)).toHaveLength(2);
+  });
+
+  it("keys steps by stepId across rewords and falls back deterministically for legacy items", () => {
+    const before: PlanStep[] = [
+      { stepId: "step_01", text: "Draft API", status: "in_progress" },
+      { text: "Legacy", status: "pending" },
+      { text: "Legacy", status: "pending" },
+    ];
+    const after: PlanStep[] = [
+      { stepId: "step_01", text: "Update API endpoints", status: "in_progress" },
+      { text: "Legacy", status: "pending" },
+      { text: "Legacy", status: "pending" },
+    ];
+    expect(stepKeys(after)[0]).toBe(stepKeys(before)[0]);
+    expect(new Set(stepKeys(before)).size).toBe(3);
+  });
+
+  it("surfaces a subtle updated badge only when replanned", () => {
+    expect(renderToStaticMarkup(<Plan steps={steps(false, false)} />)).not.toContain("data-plan-updated");
+    expect(renderToStaticMarkup(<Plan steps={steps(false, false)} updated />)).toContain("data-plan-updated");
   });
 });
 

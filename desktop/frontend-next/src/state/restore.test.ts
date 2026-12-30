@@ -82,11 +82,22 @@ describe("where the task panel gets its list", () => {
 
   it("re-reads only the list when asked", async () => {
     let got: SessionEvent | null = null;
-    await refreshTodos(port([{ content: "item two", status: "in_progress" }]), (ev) => void (got = ev));
+    await refreshTodos(port([{ content: "item two", status: "in_progress", step_id: "step_02" }]), (ev) => void (got = ev));
     expect(got).toEqual({
       kind: "__todos",
-      plan: [{ text: "item two", status: "in_progress", activeForm: undefined, level: undefined }],
+      plan: [{ text: "item two", status: "in_progress", activeForm: undefined, level: undefined, stepId: "step_02" }],
     });
+  });
+
+  it("tracks replan state on todo_progress and resets on advance, terminal, or new turn", () => {
+    const base = run([{ kind: "__todos", plan: [{ text: "one", status: "in_progress", stepId: "step_01" }] }]);
+    const replanned = run([{ kind: "todo_progress", todoProgress: { kind: "replan" } } as SessionEvent], base);
+    expect(replanned.planUpdated).toBe(true);
+    const refreshed = run([{ kind: "__todos", plan: [{ text: "one (revised)", status: "in_progress", stepId: "step_01" }] }], replanned);
+    expect(refreshed.planUpdated).toBe(true);
+    expect(run([{ kind: "todo_progress", todoProgress: { kind: "advance" } } as SessionEvent], refreshed).planUpdated).toBe(false);
+    expect(run([{ kind: "todo_progress", todoProgress: { kind: "terminal" } } as SessionEvent], refreshed).planUpdated).toBe(false);
+    expect(run([{ kind: "turn_started", msgIndex: 2 } as SessionEvent], refreshed).planUpdated).toBe(false);
   });
 });
 

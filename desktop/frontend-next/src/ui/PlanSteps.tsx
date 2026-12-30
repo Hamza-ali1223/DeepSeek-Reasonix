@@ -3,16 +3,16 @@ import { currentStep, stepDone, stepLabel, type PlanStep } from "../state/sessio
 import { RMark } from "./RMark";
 import { StudioIcon } from "./StudioIcon";
 
-// Keyed by text, not index: todo_write rewrites the whole list every call, and
-// under index keys row one morphs into a different sentence instead of the old
-// row leaving and a new one arriving. Duplicates get a suffix so React still
-// sees one key per row.
+// Keyed by stable step_id when present, falling back to text for legacy lists:
+// todo_write rewrites the whole list every call, so stable keys preserve row
+// identity across rewords. Duplicates get a suffix so React keeps one key per row.
 export function stepKeys(steps: PlanStep[]): string[] {
   const seen = new Map<string, number>();
   return steps.map((s) => {
-    const n = (seen.get(s.text) ?? 0) + 1;
-    seen.set(s.text, n);
-    return n === 1 ? s.text : `${s.text}#${n}`;
+    const base = s.stepId?.trim() ? `id:${s.stepId.trim()}` : `txt:${s.text}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return n === 1 ? base : `${base}#${n}`;
   });
 }
 

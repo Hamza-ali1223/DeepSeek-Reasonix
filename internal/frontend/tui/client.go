@@ -377,6 +377,7 @@ type TodoItem struct {
 	Status     string `json:"status"`
 	ActiveForm string `json:"activeForm,omitempty"`
 	Level      int    `json:"level,omitempty"`
+	StepID     string `json:"step_id,omitempty"`
 }
 
 func (c *Client) Todos(ctx context.Context) ([]TodoItem, error) {

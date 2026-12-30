@@ -13,13 +13,14 @@ type todoItem struct {
 	Status     string `json:"status"`
 	ActiveForm string `json:"activeForm,omitempty"`
 	Level      int    `json:"level,omitempty"`
+	StepID     string `json:"step_id,omitempty"`
 }
 
 func (s *Server) todos(w http.ResponseWriter, _ *http.Request) {
 	raw := s.ctl().Todos()
 	out := make([]todoItem, len(raw))
 	for i, t := range raw {
-		out[i] = todoItem{Content: t.Content, Status: t.Status, ActiveForm: t.ActiveForm, Level: t.Level}
+		out[i] = todoItem{Content: t.Content, Status: t.Status, ActiveForm: t.ActiveForm, Level: t.Level, StepID: t.StepID}
 	}
 	writeJSON(w, out)
 }

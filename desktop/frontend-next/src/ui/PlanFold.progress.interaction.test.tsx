@@ -120,4 +120,13 @@ describe("optional progress below the collapsed plan", () => {
     expect(steps).toEqual(["done", "current", "todo"]);
     expect(container.querySelector(".studio-todo-steps")?.getAttribute("aria-hidden")).toBe("true");
   });
+
+  it("shows the updated indicator on the strip and header when replanned", async () => {
+    const view = render(<PlanFold plan={plan} shown />);
+    expect(view.container.querySelector("[data-plan-updated]")).toBeNull();
+    view.rerender(<PlanFold plan={plan} planUpdated shown />);
+    expect(view.container.querySelector(".studio-todo-sum [data-plan-updated]")).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(view.container.querySelector(".studio-todo-head [data-plan-updated]")).not.toBeNull();
+  });
 });

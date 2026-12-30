@@ -90,6 +90,7 @@ export interface HostTodo {
   status: string;
   activeForm?: string;
   level?: number;
+  step_id?: string;
 }
 
 // GET /checkpoints as internal/frontend/serve writes it: the snapshot the kernel took
