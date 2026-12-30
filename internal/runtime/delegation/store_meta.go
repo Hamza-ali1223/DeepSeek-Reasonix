@@ -69,6 +69,7 @@ func childToolIdentityContext(ctx context.Context) context.Context {
 }
 
 type liveRun struct {
-	sess  *sessionstore.Session
-	steer agent.Steerer
+	sess     *sessionstore.Session
+	steer    agent.Steerer
+	inFlight *liveRound
 }

@@ -69,6 +69,18 @@ type Session struct {
 	// only when that lane already holds a transcript this session would not
 	// preserve. Empty is the normal state: one writer, one recovery file.
 	recoveryLane string
+	appendNotify func(provider.Role)
+}
+
+// SetAppendNotify registers a lightweight callback fired after AddIndexed
+// releases s.mu. Nil clears it.
+func (s *Session) SetAppendNotify(fn func(provider.Role)) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.appendNotify = fn
+	s.mu.Unlock()
 }
 
 // NewSession initializes a session with an optional system prompt.
@@ -90,13 +102,18 @@ func (s *Session) Add(m provider.Message) {
 // reading the length afterwards would be a second, racing answer.
 func (s *Session) AddIndexed(m provider.Message) int {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if m.Role == provider.RoleUser && !m.LocalOnly {
 		s.markCompositionStartedLocked()
 	}
 	s.Messages = append(s.Messages, m)
 	s.version++
-	return len(s.Messages) - 1
+	idx := len(s.Messages) - 1
+	notify := s.appendNotify
+	s.mu.Unlock()
+	if notify != nil {
+		notify(m.Role)
+	}
+	return idx
 }
 
 // AddDecisionReceipt persists local decision metadata without inserting a

@@ -164,8 +164,8 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
   const statusRead = useCallback(() => dispatch({ kind: "__error_clear", from: "status" } as never), []);
   const subagentJobKey = useMemo(() => {
     const all = [...(status?.jobs ?? NO_JOBS), ...(status?.endedJobs ?? NO_JOBS)];
-    return `${rt.sessionPath ?? ""}|${all.filter((j) => j.kind === "subagent").map((j) => `${j.id}:${j.status}`).join(",")}`;
-  }, [rt.sessionPath, status?.jobs, status?.endedJobs]);
+    return `${rt.sessionPath ?? ""}|${all.filter((j) => j.kind === "subagent").map((j) => `${j.id}:${j.status}`).join(",")}|${Object.entries(s.subagentPhase).map(([k, v]) => `${k}:${v}`).join(",")}|${Object.keys(s.executions).length}`;
+  }, [rt.sessionPath, status?.jobs, status?.endedJobs, s.subagentPhase, s.executions]);
   const agentRuns = useAgentRequest(port, revealBrowser, subagentJobKey);
   const openRun = agentRuns.open;
   const openRunRef = agentRuns.openRef;

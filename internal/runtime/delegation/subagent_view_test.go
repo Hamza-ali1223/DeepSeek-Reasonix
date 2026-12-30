@@ -4,8 +4,10 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"reasonix/internal/base/testenv"
+	"reasonix/internal/contract/event"
 	"reasonix/internal/contract/provider"
 )
 
@@ -187,5 +189,120 @@ func TestARunNamesTheToolCallThatSpawnedIt(t *testing.T) {
 	page, err := store.Transcript(live.Ref, spec.ParentSession, spec.WorkspaceRoot, 0, 0)
 	if err != nil || page.Info.ParentToolCallID != "call_task_7" {
 		t.Fatalf("transcript info = %+v err=%v", page.Info, err)
+	}
+}
+
+func TestSubscribeTranscriptWakesOnAppendAndCompletion(t *testing.T) {
+	store, spec := viewFixture(t)
+	run := startedRun(t, store, spec, said(provider.RoleUser, "start"))
+	defer run.Release()
+
+	sub, err := store.SubscribeTranscript(run.Ref, spec.ParentSession, spec.WorkspaceRoot)
+	if err != nil {
+		t.Fatalf("SubscribeTranscript: %v", err)
+	}
+	defer sub.Cancel()
+
+	run.Session.Add(said(provider.RoleAssistant, "step 1"))
+	select {
+	case <-sub.Wake:
+	case <-time.After(time.Second):
+		t.Fatal("expected wakeup after Session.Add")
+	}
+
+	if err := store.SaveCompleted(run); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-sub.Wake:
+	case <-time.After(time.Second):
+		t.Fatal("expected wakeup after SaveCompleted")
+	}
+	run.Release()
+
+	// Finished run returns a closed channel immediately.
+	doneSub, err := store.SubscribeTranscript(run.Ref, spec.ParentSession, spec.WorkspaceRoot)
+	if err != nil {
+		t.Fatalf("finished SubscribeTranscript: %v", err)
+	}
+	defer doneSub.Cancel()
+	select {
+	case _, open := <-doneSub.Wake:
+		if open {
+			t.Fatal("expected closed channel for finished run")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("finished run channel did not close immediately")
+	}
+
+	if _, err := store.SubscribeTranscript(run.Ref, "other-session", spec.WorkspaceRoot); !errors.Is(err, ErrSubagentNotOwned) {
+		t.Fatalf("wrong owner err = %v, want ErrSubagentNotOwned", err)
+	}
+	if _, err := store.SubscribeTranscript("sa_missing_01", spec.ParentSession, spec.WorkspaceRoot); !errors.Is(err, ErrSubagentNotFound) {
+		t.Fatalf("missing ref err = %v, want ErrSubagentNotFound", err)
+	}
+}
+
+func TestObserveChildEventStreamsUnmutatedDeltasAndResetsOnDiscard(t *testing.T) {
+	store, spec := viewFixture(t)
+	run := startedRun(t, store, spec, said(provider.RoleUser, "start"))
+	defer run.Release()
+
+	sub, err := store.SubscribeTranscript(run.Ref, spec.ParentSession, spec.WorkspaceRoot)
+	if err != nil {
+		t.Fatalf("SubscribeTranscript: %v", err)
+	}
+	defer sub.Cancel()
+
+	tracker := &progressTracker{sink: event.Discard, parentID: "parent_call_1", childID: "child_1"}
+	sink := newChildSink(event.Discard, tracker, func(e event.Event) {
+		store.ObserveChildEvent(run.Ref, e)
+	})
+	sink.Emit(event.Event{Kind: event.Reasoning, Text: "deep thought"})
+	sink.Emit(event.Event{Kind: event.ToolDispatch, Tool: event.Tool{ID: "call_local", Name: "read_file"}})
+
+	ev1 := <-sub.Deltas
+	ev2 := <-sub.Deltas
+	if ev1.Kind != event.Reasoning || ev1.Text != "deep thought" {
+		t.Fatalf("ev1 = %+v, want reasoning", ev1)
+	}
+	if ev2.Kind != event.ToolDispatch || ev2.Tool.ParentID != "" || ev2.Tool.ID != "call_local" {
+		t.Fatalf("ev2 = %+v, want un-mutated top-level tool dispatch", ev2)
+	}
+
+	// Mid-thought subscriber receives bounded in-flight catch-up snapshot.
+	late, err := store.SubscribeTranscript(run.Ref, spec.ParentSession, spec.WorkspaceRoot)
+	if err != nil {
+		t.Fatalf("late subscribe: %v", err)
+	}
+	defer late.Cancel()
+	if len(late.InFlight) < 2 || late.InFlight[0].Kind != event.Reasoning || late.InFlight[0].Text != "deep thought" {
+		t.Fatalf("late.InFlight = %+v, want reasoning + tool catch-up", late.InFlight)
+	}
+
+	// Unrelated user steer must not wipe in-flight reasoning.
+	run.Session.Add(said(provider.RoleUser, "extra steer"))
+	checkKeep, err := store.SubscribeTranscript(run.Ref, spec.ParentSession, spec.WorkspaceRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkKeep.Cancel()
+	if len(checkKeep.InFlight) == 0 {
+		t.Fatal("RoleUser append wiped in-flight reasoning")
+	}
+
+	// StreamAttemptDiscard clears in-flight state and notifies subscribers.
+	sink.Emit(event.Event{Kind: event.StreamAttempt, StreamAttempt: event.StreamAttemptInfo{Action: event.StreamAttemptDiscard}})
+	evDiscard := <-sub.Deltas
+	if evDiscard.Kind != event.StreamAttempt || evDiscard.StreamAttempt.Action != event.StreamAttemptDiscard {
+		t.Fatalf("evDiscard = %+v, want discard", evDiscard)
+	}
+	afterDiscard, err := store.SubscribeTranscript(run.Ref, spec.ParentSession, spec.WorkspaceRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterDiscard.Cancel()
+	if len(afterDiscard.InFlight) != 0 {
+		t.Fatalf("afterDiscard.InFlight = %+v, want empty", afterDiscard.InFlight)
 	}
 }

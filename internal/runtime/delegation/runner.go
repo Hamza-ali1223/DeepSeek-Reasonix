@@ -481,7 +481,12 @@ func (r *Runner) run(ctx context.Context, prep *runPrepare, out io.Writer) (RunO
 	}
 	// Captured before the run so a resumed child reports only what this run touched.
 	before := len(prep.run.Session.Snapshot())
-	answer, err := runChild(childCtx, prep.prov, prep.subReg, prep.run.Session, agent.SubagentImageNote(ctx)+task, opts, newChildSink(parent, tracker))
+	var observe func(event.Event)
+	if r.Store != nil && prep.run.Ref != "" {
+		ref := prep.run.Ref
+		observe = func(e event.Event) { r.Store.ObserveChildEvent(ref, e) }
+	}
+	answer, err := runChild(childCtx, prep.prov, prep.subReg, prep.run.Session, agent.SubagentImageNote(ctx)+task, opts, newChildSink(parent, tracker, observe))
 	tracker.finish(ctx.Err() != nil, err)
 	if err != nil {
 		return RunOutput{Ref: prep.run.Ref}, joinErr(err, r.Store.saveCancelledOrFailed(prep.run, ctx))

@@ -19,6 +19,7 @@ import (
 
 	"reasonix/internal/base/fileutil"
 	fileencoding "reasonix/internal/base/fileutil/encoding"
+	"reasonix/internal/contract/event"
 	"reasonix/internal/contract/tool"
 	"reasonix/internal/state/store"
 )
@@ -93,7 +94,9 @@ type SubagentStore struct {
 	locked map[string]bool
 	// live holds the conversation of every run this process is executing, so a
 	// reader sees a child while it works: its file is written only at the end.
-	live map[string]*liveRun
+	live         map[string]*liveRun
+	waiters      map[string]map[chan struct{}]struct{}
+	deltaWaiters map[string]map[chan event.Event]struct{}
 	// steerSent counts guidance delivered to each live ref in the last minute.
 	steerSent map[string][]time.Time
 	// steerNow is the rate window's clock; nil uses time.Now.
@@ -524,7 +527,11 @@ func (s *SubagentStore) saveMeta(meta sessionstore.SubagentMeta) error {
 		os.Remove(tmpPath)
 		return err
 	}
-	return fileutil.ReplaceFile(tmpPath, s.metaPath(meta.Ref))
+	if err := fileutil.ReplaceFile(tmpPath, s.metaPath(meta.Ref)); err != nil {
+		return err
+	}
+	s.notifyWaiters(meta.Ref)
+	return nil
 }
 
 func (s *SubagentStore) parentDestroyed(run *SubagentRun) bool {

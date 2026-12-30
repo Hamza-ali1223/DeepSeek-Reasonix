@@ -179,16 +179,26 @@ type childSink struct {
 	event.AuditForwarder
 	tracker *progressTracker
 	parent  event.Sink
+	observe func(event.Event)
 }
 
-func newChildSink(parent event.Sink, tracker *progressTracker, _ ...any) event.Sink {
+func newChildSink(parent event.Sink, tracker *progressTracker, extra ...any) event.Sink {
 	if parent == nil {
 		parent = event.Discard
 	}
-	return childSink{AuditForwarder: event.AuditForwarder{Inner: parent}, tracker: tracker, parent: parent}
+	var observe func(event.Event)
+	for _, x := range extra {
+		if fn, ok := x.(func(event.Event)); ok {
+			observe = fn
+		}
+	}
+	return childSink{AuditForwarder: event.AuditForwarder{Inner: parent}, tracker: tracker, parent: parent, observe: observe}
 }
 
 func (s childSink) Emit(e event.Event) {
+	if s.observe != nil {
+		s.observe(e)
+	}
 	s.tracker.track(e)
 	switch e.Kind {
 	case event.ToolDispatch, event.ToolResult, event.ToolProgress:

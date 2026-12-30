@@ -33,6 +33,16 @@ const (
 	parentGuidancePrefix = "From the parent session that delegated this task:"
 )
 
+// TrimParentGuidance strips the host-added parent-guidance framing from a
+// steered child message so frontends can display the guidance text directly.
+func TrimParentGuidance(text string) (string, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(text), parentGuidancePrefix)
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(rest), true
+}
+
 // SubagentMessageTool sends the parent's guidance to a child run. A running
 // child reads it at its next tool call; a finished child is resumed from its
 // stored conversation under the same ref, in the background.

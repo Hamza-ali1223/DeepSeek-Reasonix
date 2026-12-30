@@ -43,23 +43,162 @@ describe("a sub-agent run read from the kernel's record", () => {
     expect(screen.getByText("deepseek/pro")).toBeTruthy();
   });
 
-  it("keeps polling from where the last page ended while the run is live, and stops once it is not", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { port, calls } = reader([
-      page([say("first", 1)], 0),
-      page([say("second", 2)], 1),
-      page([], 2, { live: false, run: run({ state: "completed" }) }),
-    ]);
+  it("streams live updates over SSE without polling, deduplicates cursors, and closes once finished", async () => {
+    let emit: ((p: SubagentTranscript) => void) | undefined;
+    const close = vi.fn();
+    const streamSubagentTranscript = vi.fn((_ref: string, _after: number, onPage: (p: SubagentTranscript) => void) => {
+      emit = onPage;
+      return { close };
+    });
+    const { port } = reader([]);
+    Object.assign(port, { streamSubagentTranscript });
+
     render(<AgentRunView port={port} run={{ ref: "sa_1", name: "audit" }} shown />);
+    expect(streamSubagentTranscript).toHaveBeenCalledWith("sa_1", 0, expect.any(Function), expect.any(Function), expect.any(Function));
+    expect(port.subagentTranscript).not.toHaveBeenCalled();
+
+    act(() => { emit?.(page([say("first", 1)], 0)); });
     await screen.findByText(/first/);
-    await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
+
+    // Duplicate msgIndex from a catch-up frame must not duplicate rows.
+    act(() => { emit?.(page([say("first", 1), say("second", 2)], 1)); });
     await screen.findByText(/second/);
-    expect(screen.getByText(/first/)).toBeTruthy();
-    await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-    const settled = calls.length;
-    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
-    expect(calls.slice(0, 3)).toEqual([0, 1, 2]);
-    expect(calls.length).toBe(settled);
+    expect(screen.getAllByText(/first/)).toHaveLength(1);
+    expect(close).not.toHaveBeenCalled();
+
+    act(() => { emit?.(page([], 2, { live: false, run: run({ state: "completed" }) })); });
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  });
+
+  it("backs off SSE reconnects when live and cancels pending retries on unmount", async () => {
+    vi.useFakeTimers();
+    let fail: ((err: unknown) => void) | undefined;
+    const streamSubagentTranscript = vi.fn((_ref: string, _after: number, _onPage: (p: SubagentTranscript) => void, onError: (err: unknown) => void) => {
+      fail = onError;
+      return { close: vi.fn() };
+    });
+    const { port } = reader([page([say("alive", 1)], 0, { live: true })]);
+    Object.assign(port, { streamSubagentTranscript });
+
+    const view = render(<AgentRunView port={port} run={{ ref: "sa_1", name: "audit" }} shown />);
+    expect(streamSubagentTranscript).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fail?.(new Event("error"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(streamSubagentTranscript).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(streamSubagentTranscript).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    expect(streamSubagentTranscript).toHaveBeenCalledTimes(2);
+
+    // Second consecutive SSE failure backs off to 1000ms (not reset by HTTP fallback).
+    await act(async () => {
+      fail?.(new Event("error"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(streamSubagentTranscript).toHaveBeenCalledTimes(2);
+
+    view.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(streamSubagentTranscript).toHaveBeenCalledTimes(2);
+  });
+
+  it("swaps waiting indicator for live thinking deltas, clears without duplication on commit, and resets on ref switch", async () => {
+    let emitPage: ((p: SubagentTranscript) => void) | undefined;
+    let emitDelta: ((ev: { kind: string; text?: string }) => void) | undefined;
+    const streamSubagentTranscript = vi.fn((_ref: string, _after: number, onPage: (p: SubagentTranscript) => void, _onError: (err: unknown) => void, onDelta?: (ev: { kind: string; text?: string }) => void) => {
+      emitPage = onPage;
+      emitDelta = onDelta;
+      return { close: vi.fn() };
+    });
+    const { port } = reader([]);
+    Object.assign(port, { streamSubagentTranscript });
+
+    const view = render(<AgentRunView port={port} run={{ ref: "sa_1", name: "audit" }} shown />);
+    act(() => { emitPage?.(page([], 0, { live: true, run: run({ state: "running" }) })); });
+    await waitFor(() => expect(document.querySelector(".await")).not.toBeNull());
+
+    // Live reasoning delta clears "Waiting for a response" and renders live thinking.
+    act(() => { emitDelta?.({ kind: "reasoning", text: "checking graph edges" }); });
+    await waitFor(() => expect(document.querySelector(".await")).toBeNull());
+    expect(await screen.findByText(/checking graph edges/)).toBeTruthy();
+
+    // Committed page replaces live delta with zero duplication.
+    act(() => { emitPage?.(page([{ role: "assistant", content: "answer text", reasoning: "checking graph edges", msgIndex: 1 }], 0, { next: 1, total: 1, live: true })); });
+    await screen.findByText(/answer text/);
+    expect(screen.getAllByText(/checking graph edges/)).toHaveLength(1);
+
+    // Switching run.ref clears live tail cleanly.
+    view.rerender(<AgentRunView port={port} run={{ ref: "sa_2", name: "other" }} shown />);
+    expect(screen.queryByText(/answer text/)).toBeNull();
+  });
+
+  it("reconciles live tool_dispatch deltas with committed toolCalls without duplicating cards", async () => {
+    let emitPage: ((p: SubagentTranscript) => void) | undefined;
+    let emitDelta: ((ev: Record<string, unknown>) => void) | undefined;
+    const streamSubagentTranscript = vi.fn((_ref: string, _after: number, onPage: (p: SubagentTranscript) => void, _onError: (err: unknown) => void, onDelta?: (ev: Record<string, unknown>) => void) => {
+      emitPage = onPage;
+      emitDelta = onDelta;
+      return { close: vi.fn() };
+    });
+    const { port } = reader([]);
+    Object.assign(port, { streamSubagentTranscript });
+
+    render(<AgentRunView port={port} run={{ ref: "sa_1", name: "audit" }} shown />);
+    act(() => {
+      emitPage?.(page([{
+        role: "assistant", content: "", msgIndex: 1,
+        toolCalls: [{ id: "call_1", name: "read_file", arguments: "{\"path\":\"a.go\"}" }],
+      }], 0, { next: 1, total: 1, live: true }));
+    });
+    act(() => {
+      emitDelta?.({ kind: "tool_dispatch", tool: { id: "call_1", name: "read_file", args: "{\"path\":\"a.go\"}" } });
+    });
+    await waitFor(() => {
+      const cards = document.querySelectorAll('[data-call="call_1"]');
+      expect(cards).toHaveLength(1);
+      expect(cards[0].hasAttribute("data-running")).toBe(true);
+    });
+  });
+
+  it("steers a running sub-agent, shows errors, disables when finished, and resets on ref switch", async () => {
+    let emit: ((p: SubagentTranscript) => void) | undefined;
+    const steerSubagent = vi.fn(async (_ref: string, text: string) => {
+      if (text === "fail") throw new Error("rate limited");
+    });
+    const streamSubagentTranscript = vi.fn((_ref: string, _after: number, onPage: (p: SubagentTranscript) => void) => {
+      emit = onPage;
+      return { close: vi.fn() };
+    });
+    const { port } = reader([]);
+    Object.assign(port, { streamSubagentTranscript, steerSubagent });
+
+    const view = render(<AgentRunView port={port} run={{ ref: "sa_1", name: "audit" }} shown />);
+    act(() => { emit?.(page([say("working", 1)], 0, { live: true, run: run({ state: "running" }) })); });
+
+    const input = await screen.findByLabelText("向运行中的子代理发送指示") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "look in v2/" } });
+    fireEvent.click(document.querySelector('[data-action="agent.steer"]')!);
+    await waitFor(() => expect(steerSubagent).toHaveBeenCalledWith("sa_1", "look in v2/"));
+    expect(input.value).toBe("");
+
+    fireEvent.change(input, { target: { value: "fail" } });
+    fireEvent.click(document.querySelector('[data-action="agent.steer"]')!);
+    expect((await screen.findByRole("alert")).textContent).toContain("rate limited");
+
+    view.rerender(<AgentRunView port={port} run={{ ref: "sa_2", name: "other" }} shown />);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    act(() => { emit?.(page([say("done", 1)], 0, { live: false, run: run({ ref: "sa_2", state: "completed" }) })); });
+    await screen.findByText(/done/);
+    expect(document.querySelector('[data-action="agent.steer"]')).toBeNull();
   });
 
   it("reads further pages straight away when the run holds more than one page", async () => {
@@ -124,6 +263,26 @@ describe("opening a sub-agent from the deck", () => {
     expect(onOpenRunRef).toHaveBeenCalledWith({ ref: "sa_resumed", name: "shuffle-survey" });
     fireEvent.click(document.querySelector('[data-action="agent.stop-all"]')!);
     expect(onCancelJob).toHaveBeenCalledWith("reasonix.subagent.job.r1");
+  });
+
+  it("expands a multi-spawn tool call into all N individual runs without double-counting", () => {
+    const onOpenRunRef = vi.fn();
+    const fleetTask = ({
+      t: "tool", id: "t_fleet", running: true, children: [],
+      tool: { id: "call_fleet", name: "use_capability", args: "{}", profile: { name: "fleet", count: 4 } },
+    }) as unknown as Task;
+    const children = [1, 2, 3, 4].map((n) =>
+      run({ ref: `sa_${n}`, name: `worker-${n}`, parentCall: "call_fleet", state: n <= 2 ? "running" : "completed" }),
+    );
+    render(<DeckChips tasks={[fleetTask]} runs={children} jobs={[]} open="agents" onOpen={vi.fn()} onOpenRunRef={onOpenRunRef} />);
+    const chip = document.querySelector('[data-action="deck.agents"]');
+    expect(chip?.querySelector("b")?.textContent).toBe("2");
+    expect(document.querySelector(".agent-deck-head")?.textContent).toContain("2");
+    expect(document.querySelector(".agent-deck-head")?.textContent).toContain("4");
+    const rows = document.querySelectorAll('[data-action="agent.open"]');
+    expect(rows).toHaveLength(4);
+    fireEvent.click(document.querySelector('[data-action="agent.open"][data-target="sa_3"]')!);
+    expect(onOpenRunRef).toHaveBeenCalledWith({ ref: "sa_3", name: "worker-3" });
   });
 });
 

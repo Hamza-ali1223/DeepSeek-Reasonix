@@ -463,6 +463,8 @@ type PeerMail interface {
 type SubagentView interface {
 	SubagentRuns() ([]delegation.RunInfo, error)
 	SubagentTranscript(ref string, after, limit int) (delegation.RunTranscript, error)
+	SubagentSteer(ref, text string) error
+	SubscribeSubagentTranscript(ref string) (delegation.TranscriptSubscription, error)
 }
 
 // ProcessView reads what the session has running now, across owners.

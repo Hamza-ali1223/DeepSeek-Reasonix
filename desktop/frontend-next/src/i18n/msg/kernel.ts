@@ -393,6 +393,8 @@ export const KERNEL: Messages = {
   "kernel.that_source_could_not_be": { zh: "无法读取这个来源：{detail}", en: "That source could not be read: {detail}" },
   "kernel.that_sub_agent_belongs_to": { zh: "这个子代理不属于当前会话", en: "That sub-agent belongs to a different conversation" },
   "kernel.that_sub_agent_is_no": { zh: "这个子代理已经不在运行，读不到新的指示", en: "That sub-agent is no longer running, so it cannot read new guidance" },
+  "kernel.that_sub_agent_is_settling": { zh: "这个子代理正在启动或收尾，暂时无法接收指示，请稍后再试", en: "That sub-agent is starting or finishing and cannot take guidance right now; try again shortly" },
+  "kernel.could_not_send_guidance_to": { zh: "无法向这个子代理发送指示：{detail}", en: "Could not send guidance to that sub-agent: {detail}" },
   "kernel.that_submission_key_was_already": { zh: "该提交标识已被使用，且当时的内容不同", en: "That submission key was already used, with different content" },
   "kernel.that_terminal_is_not_open": { zh: "这个终端已经不在了", en: "That terminal is no longer open" },
   "kernel.that_theme_could_not_be": { zh: "无法读取该主题：{detail}", en: "That theme could not be read: {detail}" },
