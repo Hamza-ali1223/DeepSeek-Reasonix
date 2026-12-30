@@ -306,7 +306,7 @@ export function Picker({
           )}
           {head}
           {none && <div className="mnone">{t("app.nothing_matches_2")}</div>}
-          {pinned ? <div className="menu-rows">{shown.filter((it) => !it.foot).map(row)}</div> : shown.map(row)}
+          {pinned || footer ? <div className="menu-rows">{shown.filter((it) => !it.foot).map(row)}</div> : shown.map(row)}
           {pinned && shown.filter((it) => it.foot).map(row)}
           {footer}
           {aside && <div className={["menu-aside", asideClassName].filter(Boolean).join(" ")} role="group">{aside(closeMenu)}</div>}
