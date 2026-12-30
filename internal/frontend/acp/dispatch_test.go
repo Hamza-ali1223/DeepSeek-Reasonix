@@ -793,6 +793,59 @@ func TestUpdateSinkReplayNamesTheTool(t *testing.T) {
 	}
 }
 
+func TestUpdateSinkReplayAppliesCompleteStep(t *testing.T) {
+	fn := &fakeNotifier{}
+	sink := newUpdateSink(fn, "sess-1")
+	sink.replay([]provider.Message{
+		{
+			Role: provider.RoleAssistant,
+			ToolCalls: []provider.ToolCall{{
+				ID:        "tw-1",
+				Name:      "todo_write",
+				Arguments: `{"todos":[{"step_id":"step_01","content":"Build","status":"in_progress"},{"step_id":"step_02","content":"Test","status":"pending"}]}`,
+			}},
+		},
+		{Role: provider.RoleTool, ToolCallID: "tw-1", Content: "Todos updated: 2 total"},
+		{
+			Role: provider.RoleAssistant,
+			ToolCalls: []provider.ToolCall{{
+				ID:        "cs-fail",
+				Name:      "complete_step",
+				Arguments: `{"step":"step_01"}`,
+			}},
+		},
+		{Role: provider.RoleTool, ToolCallID: "cs-fail", Content: "error: verification missing"},
+		{
+			Role: provider.RoleAssistant,
+			ToolCalls: []provider.ToolCall{{
+				ID:        "cs-ok",
+				Name:      "complete_step",
+				Arguments: `{"step":"step_01"}`,
+			}},
+		},
+		{Role: provider.RoleTool, ToolCallID: "cs-ok", Content: "Signed off"},
+	})
+
+	var plans []map[string]any
+	for i := range fn.notifs {
+		u := fn.updateMap(t, i)
+		if u["sessionUpdate"] == "plan" {
+			plans = append(plans, u)
+		}
+	}
+	if len(plans) != 2 {
+		t.Fatalf("emitted %d plan updates, want 2 (initial todo_write + successful complete_step)", len(plans))
+	}
+	raw, _ := json.Marshal(plans[1]["entries"])
+	var entries []PlanEntry
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatalf("unmarshal entries: %v", err)
+	}
+	if len(entries) != 2 || entries[0].Status != "completed" || entries[1].Status != "in_progress" {
+		t.Fatalf("final replayed entries = %+v, want [completed, in_progress]", entries)
+	}
+}
+
 // Taking a question over is not a new question: the client is asked once.
 func TestUpdateSinkAskEngagedDoesNotAskTheClientAgain(t *testing.T) {
 	var mu sync.Mutex

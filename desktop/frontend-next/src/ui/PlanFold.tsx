@@ -11,6 +11,7 @@ import { useDismiss } from "./dismiss";
 
 interface Props {
   plan: PlanStep[];
+  planUpdated?: boolean;
   goal?: string;
   goalStatus?: string;
   goalRuntime?: GoalRuntime;
@@ -29,7 +30,7 @@ interface Props {
  *  question waiting on a person is read at the transcript's end, so the strip
  *  gives way to it. Mounted whether or not it is shown, so the fold survives a
  *  visit to another view. */
-export function PlanFold({ plan, goal, goalStatus, goalRuntime, shown, running, paused, cardInView, onJump, onGoal }: Props) {
+export function PlanFold({ plan, planUpdated, goal, goalStatus, goalRuntime, shown, running, paused, cardInView, onJump, onGoal }: Props) {
   const [open, setOpen] = useState(false);
   const progress = useSyncExternalStore(onPlanProgressChange, showsPlanProgress, showsPlanProgress);
   const bar = useRef<HTMLButtonElement>(null);
@@ -103,6 +104,7 @@ export function PlanFold({ plan, goal, goalStatus, goalRuntime, shown, running, 
       >
         {moving && plan.length > 0 ? <RMark className="plan-spin" /> : <StudioIcon name={goalOnly ? "target" : "list"} />}
         <b>{title}</b>
+        {planUpdated && plan.length > 0 && <span className="plan-updated" data-plan-updated="">{t("plan.updated")}</span>}
         <span>{plan.length ? stepLabel(plan[now] ?? plan[0]) : goal}</span>
         {status}
         {progress && plan.length > 0 && (
@@ -123,6 +125,7 @@ export function PlanFold({ plan, goal, goalStatus, goalRuntime, shown, running, 
           <div className="studio-todo-head">
             {moving && plan.length > 0 ? <RMark className="plan-spin" /> : goalOnly && <StudioIcon name="target" />}
             <b>{title}</b>
+            {planUpdated && plan.length > 0 && <span className="plan-updated" data-plan-updated="">{t("plan.updated")}</span>}
             {status}
             {onJump && plan.length > 0 && (
               <button type="button" className="studio-todo-jump" data-action="plan.jump"

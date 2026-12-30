@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { currentStep, stepDone, stepLabel, type PlanStep } from "../state/session";
 import { stepIndent as indent, stepKeys as keys, subStep } from "./PlanSteps";
 
-export function Plan({ steps, shownElsewhere, paused }: { steps: PlanStep[]; shownElsewhere?: boolean; paused?: boolean }) {
+export function Plan({ steps, shownElsewhere, paused, updated }: { steps: PlanStep[]; shownElsewhere?: boolean; paused?: boolean; updated?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<{ y: number; h: number } | null>(null);
   const now = currentStep(steps);
@@ -31,6 +31,7 @@ export function Plan({ steps, shownElsewhere, paused }: { steps: PlanStep[]; sho
     <div className="block" data-b="plan">
       <div className="lbl">
         {t("common.plan")}
+        {updated && <span className="plan-updated" data-plan-updated="">{t("plan.updated")}</span>}
         <span className="c">
           {done} / {steps.length}
         </span>

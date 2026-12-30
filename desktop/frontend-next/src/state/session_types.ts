@@ -155,6 +155,8 @@ export interface PlanStep {
   activeForm?: string;
   /** Depth in the kernel's list. Sub-steps read as peers without it. */
   level?: number;
+  /** Stable kernel identity; absent on legacy transcripts. */
+  stepId?: string;
 }
 
 export const stepDone = (s: PlanStep) => s.status === "completed";
@@ -246,6 +248,7 @@ export interface SessionState {
   // *text* of a card must key off items instead.
   revision: number;
   plan: PlanStep[];
+  planUpdated: boolean;
   // Recent streamed-output samples. The down-rate has to come from what arrived
   // in the last few seconds; usage totals only land at round boundaries, and
   // nothing at all arrives while a tool runs.

@@ -700,7 +700,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
         </span>
         {/* Everything stacked above the input box shares one ceiling, so no
             child of this region may grow without bound. */}
-        <PlanFold plan={s.plan} goal={status?.goal} goalStatus={status?.goalStatus} goalRuntime={status?.goalRuntime} shown={tab === "flow"} running={running} paused={blocked}
+        <PlanFold plan={s.plan} planUpdated={s.planUpdated} goal={status?.goal} goalStatus={status?.goalStatus} goalRuntime={status?.goalRuntime} shown={tab === "flow"} running={running} paused={blocked}
           cardInView={!!planStarted && planSeen} onJump={planStarted ? () => setLandAt((was) => ({ item: planStarted, n: (was?.n ?? 0) + 1 })) : undefined}
           onGoal={(command) => void port.submit(`/goal ${command}`).then(refreshStatus, notify)} />
         {tab === "flow" && <RunLine label={worktreePhase ? t(["failed", "cleanup_failed"].includes(worktreePhase) ? "app.creation_failed" : worktreePhase === "cancelled" ? "app.creation_cancelled" : "app.preparing_workspace") : chipLabel(s, running)} running={running} blocked={blocked} since={s.running ? s.runSince : undefined} sent={sent} received={received} estimated={s.outLive > 0}>
@@ -773,6 +773,7 @@ function PaneView({ port, hub, rt, title, active, visible, covered = false, side
             done={!running}
             posture={posture(run, blocked)}
             plan={s.plan}
+            planUpdated={s.planUpdated}
             blocked={blocked}
             wallet={wallet}
             account={status?.providerDisplayName || accountOf(status?.modelRef)}

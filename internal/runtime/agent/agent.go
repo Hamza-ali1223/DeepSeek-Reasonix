@@ -944,39 +944,54 @@ func (a *Agent) RebuildTodoState() {
 // Deterministic from persisted messages, so reload and rewind reproduce the
 // exact same minted step_ids and statuses.
 func (a *Agent) rebuildTodoState(msgs []provider.Message) {
-	successful := successfulToolCallIDs(msgs)
+	successful := SuccessfulToolCallIDs(msgs)
 	var todos []evidence.TodoItem
-	seen := false
+	hasBase := false
 	for _, msg := range msgs {
 		for _, tc := range msg.ToolCalls {
 			if !successful[tc.ID] {
 				continue
 			}
-			switch tc.Name {
-			case "todo_write":
-				rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
-				// A successful empty todo_write is an explicit clear.
-				todos = evidence.NormalizeSerialTodos(evidence.EnsureTodoStepIDs(rec.Todos, todos))
-				seen = true
-			case "complete_step":
-				if !seen || len(todos) == 0 {
-					continue
-				}
-				rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
-				if m, ok := evidence.MatchStep(rec.Step, todos); ok {
-					evidence.AdvanceSerialTodo(todos, m.Index-1)
-				}
+			if tc.Name == "todo_write" {
+				hasBase = true
 			}
+			if !hasBase {
+				continue
+			}
+			todos, _ = ApplyTodoToolCall(todos, tc)
 		}
 	}
-	if !seen {
+	if !hasBase {
 		a.setTodoState(nil)
 		return
 	}
 	a.setTodoState(todos)
 }
 
-func successfulToolCallIDs(msgs []provider.Message) map[string]bool {
+// ApplyTodoToolCall applies one successful todo_write or complete_step call to
+// a canonical todo list, returning the updated slice and whether it changed.
+func ApplyTodoToolCall(todos []evidence.TodoItem, tc provider.ToolCall) ([]evidence.TodoItem, bool) {
+	switch tc.Name {
+	case "todo_write":
+		rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
+		return evidence.NormalizeSerialTodos(evidence.EnsureTodoStepIDs(rec.Todos, todos)), true
+	case "complete_step":
+		if len(todos) == 0 {
+			return todos, false
+		}
+		rec := evidence.ReceiptFromToolCall(tc.Name, json.RawMessage(tc.ExecutionArguments()), true, evidence.ToolFacts{ReadOnly: true})
+		if m, ok := evidence.MatchStep(rec.Step, todos); ok && evidence.AdvanceSerialTodo(todos, m.Index-1) {
+			return todos, true
+		}
+		return todos, false
+	default:
+		return todos, false
+	}
+}
+
+// SuccessfulToolCallIDs returns the set of tool call IDs whose RoleTool result
+// did not fail.
+func SuccessfulToolCallIDs(msgs []provider.Message) map[string]bool {
 	successful := map[string]bool{}
 	for _, msg := range msgs {
 		if msg.Role != provider.RoleTool || msg.ToolCallID == "" {

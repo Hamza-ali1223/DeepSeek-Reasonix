@@ -16,6 +16,7 @@ import (
 	"reasonix/internal/contract/eventwire"
 	"reasonix/internal/contract/provider"
 	"reasonix/internal/runtime/agent"
+	"reasonix/internal/safety/evidence"
 	"reasonix/internal/safety/permission"
 	"reasonix/internal/session/control"
 )
@@ -350,6 +351,8 @@ func (s *updateSink) send(update any) {
 // system message is skipped (not user-visible); everything is reported as already
 // completed since it is history, not a live turn.
 func (s *updateSink) replay(msgs []provider.Message) {
+	successful := agent.SuccessfulToolCallIDs(msgs)
+	var todos []evidence.TodoItem
 	for _, m := range msgs {
 		switch m.Role {
 		case provider.RoleUser:
@@ -386,10 +389,13 @@ func (s *updateSink) replay(msgs []provider.Message) {
 					RawInput:      rawJSON(tc.Arguments),
 					Locations:     s.toolLocations(tc.Name, tc.Arguments),
 				})
-				// Replaying the latest plan keeps the client's plan view in sync
-				// with the restored conversation; each update replaces the last.
-				if tc.Name == "todo_write" {
-					if entries, ok := planEntriesFromTodoArgs(tc.Arguments); ok {
+				if !successful[tc.ID] {
+					continue
+				}
+				var changed bool
+				todos, changed = agent.ApplyTodoToolCall(todos, tc)
+				if changed {
+					if entries, ok := planEntriesFromTodos(todos); ok {
 						s.send(planUpdate{SessionUpdate: "plan", Entries: entries})
 					}
 				}
@@ -760,41 +766,4 @@ func (s *updateSink) absPath(p string) string {
 		return p
 	}
 	return filepath.Join(s.cwd, p)
-}
-
-// planEntriesFromTodoArgs maps a todo_write argument payload onto ACP plan
-// entries. Phase items (level 0) rank high, sub-steps medium; unknown statuses
-// degrade to pending so a malformed item cannot poison the whole update.
-func planEntriesFromTodoArgs(rawArgs string) ([]PlanEntry, bool) {
-	var p struct {
-		Todos []struct {
-			Content string `json:"content"`
-			Status  string `json:"status"`
-			Level   int    `json:"level"`
-		} `json:"todos"`
-	}
-	if json.Unmarshal([]byte(rawArgs), &p) != nil || len(p.Todos) == 0 {
-		return nil, false
-	}
-	entries := make([]PlanEntry, 0, len(p.Todos))
-	for _, t := range p.Todos {
-		if strings.TrimSpace(t.Content) == "" {
-			continue
-		}
-		status := t.Status
-		switch status {
-		case "pending", "in_progress", "completed":
-		default:
-			status = "pending"
-		}
-		priority := "medium"
-		if t.Level == 0 {
-			priority = "high"
-		}
-		entries = append(entries, PlanEntry{Content: t.Content, Priority: priority, Status: status})
-	}
-	if len(entries) == 0 {
-		return nil, false
-	}
-	return entries, true
 }

@@ -41,6 +41,7 @@ export const PLAN: Messages = {
   "plan.the_goal_was_not_making": { zh: "目标没有进展", en: "the goal was not making progress" },
   "plan.the_spend_limit_was_reached": { zh: "达到花费上限", en: "the spend limit was reached" },
   "plan.title": { zh: "计划", en: "Plan" },
+  "plan.updated": { zh: "计划已更新", en: "Plan updated" },
   "plan.turns_turns_requests_requests_tokens": { zh: "{turns} 轮 · {requests} 次请求 · {tokens} tokens · 用时 {time}", en: "{turns} turns · {requests} requests · {tokens} tokens · {time} of work" },
   "plan.waiting_for_your_answer": { zh: "在等你回答", en: "waiting for your answer" },
   "plan.you_stopped_it": { zh: "你手动停止", en: "you stopped it" },
