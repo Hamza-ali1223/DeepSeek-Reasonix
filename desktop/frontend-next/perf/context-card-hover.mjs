@@ -55,7 +55,7 @@ try {
     await trigger.click();
     const rows = page.locator('.portmenu:not([hidden]) [data-action="appearance.context-bar"]');
     const looks = await rows.evaluateAll((els) => els.map((el) => el.dataset.value));
-    check(`${width}: the menu offers every design`, looks.length === 10, looks.join(" "));
+    check(`${width}: the menu offers every design`, looks.length === 17, looks.join(" "));
     const drawn = await rows.evaluateAll((els) => els.filter((el) => {
       const art = el.querySelector(".ctxgauge, .studio-context-ring")?.getBoundingClientRect();
       const row = el.getBoundingClientRect();
