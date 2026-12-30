@@ -50,7 +50,7 @@ func (c *Controller) ExportConversation(format ExportFormat) (path string, messa
 		return "", 0, fmt.Errorf("%w: %q", ErrUnknownExportFormat, format)
 	}
 	history := c.History()
-	doc, n := ConversationMarkdown(history)
+	doc, n := ConversationMarkdown(SessionExportTitle(c.SessionPath()), history)
 	if n == 0 {
 		return "", 0, nil
 	}
@@ -128,12 +128,33 @@ func (c *Controller) writeExport(ext, doc string) (string, error) {
 	return "", os.ErrExist
 }
 
+// SessionExportTitle returns the session's persisted display name when set,
+// collapsing line breaks so it fits a single Markdown heading line.
+func SessionExportTitle(sessionPath string) string {
+	if strings.TrimSpace(sessionPath) == "" {
+		return ""
+	}
+	meta, ok, err := sessionstore.LoadBranchMeta(sessionPath)
+	if err != nil || !ok {
+		return ""
+	}
+	return sanitizeExportTitle(meta.Name)
+}
+
+func sanitizeExportTitle(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
 // ConversationMarkdown renders what the person and the model said: no system
 // text, reasoning, tool traffic, steers or lines the host wrote on the
-// person's behalf. n counts the messages written.
-func ConversationMarkdown(msgs []provider.Message) (doc string, n int) {
+// person's behalf. Empty titles fall back to "reasonix session".
+func ConversationMarkdown(title string, msgs []provider.Message) (doc string, n int) {
+	heading := sanitizeExportTitle(title)
+	if heading == "" {
+		heading = "reasonix session"
+	}
 	var b strings.Builder
-	b.WriteString("# reasonix session\n\n")
+	b.WriteString("# " + heading + "\n\n")
 	var last provider.Role
 	for _, msg := range msgs {
 		var content string

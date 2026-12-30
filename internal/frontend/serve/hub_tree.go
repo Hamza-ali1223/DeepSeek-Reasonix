@@ -17,6 +17,7 @@ import (
 	"reasonix/internal/contract/config"
 	"reasonix/internal/contract/event"
 	"reasonix/internal/platform/worktree"
+	"reasonix/internal/session/control"
 	"reasonix/internal/state/migration"
 	"reasonix/internal/state/store"
 )
@@ -549,10 +550,17 @@ func sessionHolder(held *sessionstore.SessionLeaseError) map[string]any {
 // kernel owns which path is safe to read.
 func (h *Hub) exportSession(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Path string `json:"path"`
+		Path   string `json:"path"`
+		Format string `json:"format,omitempty"`
+		Title  string `json:"title,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		badBody(w)
+		return
+	}
+	format := strings.ToLower(strings.TrimSpace(body.Format))
+	if format != "" && format != string(control.ExportJSON) && format != string(control.ExportMarkdown) {
+		refuse(w, http.StatusBadRequest, "export.unknown_format", "export format must be md or json", map[string]any{"format": body.Format})
 		return
 	}
 	path, err := filepath.Abs(strings.TrimSpace(body.Path))
@@ -587,18 +595,28 @@ func (h *Hub) exportSession(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
-	content, err := root.ReadFile(name)
-	if loaded.Composition() != nil {
-		content, err = sessionstore.ExportNativeArchive(path)
-	}
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
-		return
+	var content string
+	if format == string(control.ExportMarkdown) {
+		title := control.SessionExportTitle(path)
+		if title == "" {
+			title = body.Title
+		}
+		content, _ = control.ConversationMarkdown(title, loaded.Snapshot())
+	} else {
+		raw, err := root.ReadFile(name)
+		if loaded.Composition() != nil {
+			raw, err = sessionstore.ExportNativeArchive(path)
+		}
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		content = string(raw)
 	}
 	writeJSON(w, struct {
 		Name    string `json:"name"`
 		Content string `json:"content"`
-	}{Name: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), Content: string(content)})
+	}{Name: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), Content: content})
 }
 
 // ownsSessionDir reports whether dir is the session directory of a workspace

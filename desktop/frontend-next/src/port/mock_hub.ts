@@ -334,8 +334,12 @@ export class MockHub implements HubPort {
     return Promise.resolve({ title: "最近的聊天话题" });
   }
 
-  exportSession(path: string) {
+  exportSession(path: string, opts?: { format?: "json" | "md"; title?: string }) {
     const name = path.split(/[/\\]/).at(-1)?.replace(/\.jsonl$/i, "") || "session";
+    if (opts?.format === "md") {
+      const heading = opts.title?.trim() || "reasonix session";
+      return Promise.resolve({ name, content: `# ${heading}\n\n## User\n\nmock session\n\n` });
+    }
     return Promise.resolve({ name, content: '{"role":"user","content":"mock session"}\n' });
   }
 
