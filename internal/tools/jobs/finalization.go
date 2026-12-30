@@ -84,6 +84,5 @@ func (m *Manager) finishUninvokedJob(j *Job, st Status, cause error) {
 	}
 	notify := j.notifyCompletion
 	j.mu.Unlock()
-	close(j.done)
-	m.publishTerminal(ev, notify)
+	m.settleTerminal(j, ev, notify)
 }

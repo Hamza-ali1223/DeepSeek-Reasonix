@@ -124,6 +124,55 @@ func TestDeliveredCompletionLeavesNoLegacyNote(t *testing.T) {
 	}
 }
 
+// A collected job must drop its queued completion note before its done channel
+// opens: a waiter woken by done must never drain a completion the foreground
+// caller already holds. Holding the manager lock across the terminal ordering
+// keeps the ack waiting, so done opening while the lock is still held means
+// done opened first.
+func TestCollectedJobDropsNoteBeforeDoneOpens(t *testing.T) {
+	m := NewManager(event.Discard)
+	defer m.Close()
+
+	gate := &gateRecorder{entered: make(chan struct{}), release: make(chan struct{})}
+	m.SetTaskRecorder(gate)
+	j := m.StartForSession("session-a", "task", "collected", func(context.Context, io.Writer) (string, error) {
+		return "collected answer", nil
+	}, WithoutCompletionNotification())
+
+	<-gate.entered
+	m.mu.Lock()
+	close(gate.release)
+	select {
+	case <-j.done:
+		m.mu.Unlock()
+		t.Fatal("done opened before the queued completion note was settled")
+	case <-time.After(50 * time.Millisecond):
+	}
+	m.mu.Unlock()
+	select {
+	case <-j.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("done did not open after the note was settled")
+	}
+	if note := m.DrainCompletedNoteForSession("session-a"); note != "" {
+		t.Fatalf("collected job left a completion note: %q", note)
+	}
+}
+
+// gateRecorder pauses the job inside RecordDone, which runs after the note is
+// queued and before the terminal ordering is settled.
+type gateRecorder struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (r *gateRecorder) RecordStart(string, string, string) {}
+
+func (r *gateRecorder) RecordDone(string, Status, error) {
+	close(r.entered)
+	<-r.release
+}
+
 // An observer that could not take the event leaves the old path intact, so the
 // completion still reaches the model on the next real turn.
 func TestUndeliveredCompletionKeepsLegacyNote(t *testing.T) {

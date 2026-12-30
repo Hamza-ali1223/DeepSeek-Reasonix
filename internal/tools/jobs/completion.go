@@ -128,14 +128,18 @@ func (m *Manager) PromoteCompletion(parentSession, id string) (Status, bool) {
 	return j.status, true
 }
 
-// publishTerminal publishes ev only when the job may open a turn; otherwise it
-// drops the manager's queued note so the collecting caller is the only reader.
-func (m *Manager) publishTerminal(ev CompletionEvent, notify bool) {
-	if notify {
-		m.publishCompletion(ev)
+// settleTerminal closes the job's done channel after settling its completion
+// delivery. A collected job (notify false) drops its queued note before done
+// opens, so a waiter woken by done cannot drain a note the caller already has;
+// a notified job opens done first so the observer sees a terminal job.
+func (m *Manager) settleTerminal(j *Job, ev CompletionEvent, notify bool) {
+	if !notify {
+		m.ackCompletion(ev.ID)
+		close(j.done)
 		return
 	}
-	m.ackCompletion(ev.ID)
+	close(j.done)
+	m.publishCompletion(ev)
 }
 
 // artifactRefLocked is the job's own log path once it is complete. Callers hold
