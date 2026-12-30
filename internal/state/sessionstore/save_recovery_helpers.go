@@ -42,6 +42,7 @@ func (s *Session) writeRecoveryBranchAtPath(
 		}
 		if bytes.Equal(existingDigest[:], digest[:]) {
 			InheritCompactionState(opts.OriginalPath, path, msgs)
+			InheritPlanContract(opts.OriginalPath, path, msgs)
 			meta, err := s.saveRecoveryBranchMeta(path, opts, preview, turns, digestText, recoveryDepth)
 			if err != nil {
 				return RecoveryBranchInfo{}, false, err
@@ -75,6 +76,7 @@ func (s *Session) writeRecoveryBranchAtPath(
 		return RecoveryBranchInfo{}, false, err
 	}
 	InheritCompactionState(opts.OriginalPath, path, msgs)
+	InheritPlanContract(opts.OriginalPath, path, msgs)
 	meta, err := s.saveRecoveryBranchMeta(path, opts, preview, turns, digestText, recoveryDepth)
 	if err != nil {
 		return RecoveryBranchInfo{}, false, err

@@ -363,6 +363,11 @@ func (a *Agent) BindSessionPath(path string, loadSidecar bool) {
 		return
 	}
 	a.window().bindSessionPath(path, loadSidecar)
+	if loadSidecar {
+		a.loadPlanContractSidecar(path)
+	} else {
+		a.clearPlanContractInMemory()
+	}
 }
 
 func (a *contextWindow) bindSessionPath(path string, loadSidecar bool) {

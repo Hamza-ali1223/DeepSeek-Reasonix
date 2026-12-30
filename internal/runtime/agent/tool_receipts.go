@@ -50,7 +50,9 @@ func (a *Agent) recordToolReceipts(ctx context.Context, plan *toolCallPlan, resu
 		a.task.ledger.Record(rec)
 		if err == nil && call.Name == "todo_write" {
 			a.setTodoState(rec.Todos)
-			a.observeTodoTransition(beforeTodos, a.CanonicalTodoState())
+			after := a.CanonicalTodoState()
+			a.observeTodoTransition(beforeTodos, after)
+			a.clearPlanContractIfFulfilled(after)
 			if len(rec.Todos) > 0 {
 				a.turn.deliveryCriteriaEstablished = true
 			}
