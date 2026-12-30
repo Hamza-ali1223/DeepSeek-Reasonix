@@ -23,9 +23,11 @@
 .ctxpick { display: inline-flex; align-items: center; gap: 10px; height: 30px; }
 .ctxpick .studio-icon { width: 12px; height: 12px; color: var(--faint); rotate: 90deg; }
 .ctxpick-menu { min-width: 272px; }
+.ctxpick-menu:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+.ctxpick-menu .menu-rows { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .ctxpick-menu.portmenu .mi { min-height: 36px; }
 .ctxpick-menu .mi .dot { display: none; }
 .ctxpick-menu .menu-current { width: 14px; }
 .ctxpick-menu .mi:not([data-on])::after { content: ""; flex: none; width: 14px; margin-left: 8px; }
-.ctxpick-desc { max-width: 296px; padding: 7px 10px 6px; margin-top: 4px; border-top: 1px solid var(--hair); font-size: var(--fs-meta); line-height: 1.45; color: var(--muted); }
+.ctxpick-desc { flex: none; max-width: 296px; min-height: 3.1em; padding: 7px 10px 6px; margin-top: 4px; border-top: 1px solid var(--hair); font-size: var(--fs-meta); line-height: 1.45; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .ctxgauge :is(rect, circle) { transition: none; } }
