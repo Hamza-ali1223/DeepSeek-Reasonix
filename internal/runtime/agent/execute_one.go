@@ -761,8 +761,16 @@ func (a *Agent) executeStoppable(turn, cctx context.Context, plan *toolCallPlan)
 		// verifier. The exit status answers for the whole command, so it is a
 		// verdict about the verifier only when no later stage can decide it.
 		if execution != nil && plan.verification {
-			execution.Verification = shellVerificationVerdict(bashCommandFromArgs(plan.evidenceArgs),
-				bashDeclaredCheck(plan.evidenceArgs) != "", execution.PipeStatus, err)
+			switch {
+			case execution.State == tool.ShellStateNotRun,
+				execution.State == tool.ShellStateCancelled,
+				execution.State == tool.ShellStateBackgroundStarted,
+				execution.FailurePhase == tool.ShellPhaseLaunch:
+				execution.Verification = tool.ShellVerificationNotRun
+			default:
+				execution.Verification = shellVerificationVerdict(bashCommandFromArgs(plan.evidenceArgs),
+					bashDeclaredCheck(plan.evidenceArgs) != "", execution.PipeStatus, err)
+			}
 			result = shellVerificationNotice(result, execution)
 		} else if execution != nil && execution.Verification == "" {
 			execution.Verification = tool.ShellVerificationNotVerification

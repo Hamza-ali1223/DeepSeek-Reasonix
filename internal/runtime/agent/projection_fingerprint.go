@@ -16,9 +16,13 @@ type coveredHashMemo struct {
 	rewriteVersion int
 	n              int
 	hash           string
-	// progress is derived from the same covered prefix, so it is valid for
+	// receipts are derived from the same covered prefix, so they are valid for
 	// exactly as long as this entry is.
-	progress *foldProgress
+	receipts *progressReceipts
+	// tailVersion and tailProgress cache the folded+tail record for one
+	// transcript version so repeated status reads skip re-parsing the tail.
+	tailVersion  uint64
+	tailProgress *foldProgress
 }
 
 // prefixHasher returns a fingerprint function for messages captured under the
