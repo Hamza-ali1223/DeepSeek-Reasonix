@@ -163,7 +163,9 @@ export function Rail({ marks, total, scroll, flow, onJump, bound, scope, earlier
 
   const follow = useCallback(() => {
     const root = scroll.current;
-    if (root) setBand(viewBand(root.scrollTop, root.clientHeight, root.scrollHeight, geom.current.rail, head));
+    if (!root) return;
+    const next = viewBand(root.scrollTop, root.clientHeight, root.scrollHeight, geom.current.rail, head);
+    setBand((was) => (was === next || (was !== null && next !== null && was.top === next.top && was.height === next.height) ? was : next));
   }, [scroll, head]);
 
   const measure = useCallback(() => {
@@ -175,7 +177,8 @@ export function Rail({ marks, total, scroll, flow, onJump, bound, scope, earlier
     if (!root || !inner || !box || rail <= 0) return;
     box.style.setProperty("--rail-h", rail + "px");
     geom.current = { rail };
-    setTops(place(fractions(marks, total, root, inner), rail, head));
+    const next = place(fractions(marks, total, root, inner), rail, head);
+    setTops((was) => (was.length === next.length && was.every((v, i) => v === next[i]) ? was : next));
     follow();
   }, [marks, total, scroll, flow, head, follow]);
 
@@ -190,14 +193,23 @@ export function Rail({ marks, total, scroll, flow, onJump, bound, scope, earlier
     const root = scroll.current;
     const inner = flow.current;
     if (!root || !inner) return;
-    // One measurement per frame, not one per block that resized while mounting.
+    // Coalesce streaming growth bursts so measure() does not force layout at 60fps.
     let raf = 0;
-    const ro = new ResizeObserver(() => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        measure();
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver((entries) => {
+      if (entries.some((e) => e.target === root)) {
+        if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; measure(); });
+        return;
+      }
+      if (timer !== undefined || raf) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          measure();
+        });
+      }, 200);
     });
     ro.observe(inner);
     ro.observe(root);
@@ -207,6 +219,7 @@ export function Rail({ marks, total, scroll, flow, onJump, bound, scope, earlier
     };
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      if (timer !== undefined) clearTimeout(timer);
       if (raf) cancelAnimationFrame(raf);
       if (moved) cancelAnimationFrame(moved);
       ro.disconnect();
