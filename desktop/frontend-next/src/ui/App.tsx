@@ -345,9 +345,11 @@ export function App({ hub }: { hub: HubPort }) {
   // The host book is edited in settings and read by the sidebar, and nothing
   // else would tell it a machine was added: an idle host reports no change to
   // poll for, so a folder added there stayed invisible until the next launch.
+  const settingsOpenRef = useRef(false);
+  settingsOpenRef.current = !!settings;
   const hidePrefs = useCallback(() => {
-    setSettings(false);
-    void reloadRemotes();
+    if (!settingsOpenRef.current) return;
+    settingsOpenRef.current = false; setSettings(false); void reloadRemotes();
   }, [reloadRemotes]);
 
   const openFiles = useCallback(() => {

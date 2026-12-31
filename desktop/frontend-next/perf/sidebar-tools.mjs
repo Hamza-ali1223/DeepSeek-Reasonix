@@ -53,6 +53,7 @@ try {
       await toggle.click();
       await item.click();
       await menu.waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => document.querySelector('.app')?.getAttribute('data-browser') === 'on');
       assert.equal(await page.locator('.app').getAttribute('data-browser'), 'on');
       if (width === 390) await page.locator('.studio-menu').click();
     }

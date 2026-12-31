@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { usePaneView, type PaneView } from "../state/paneview";
+import { paneView, usePaneView, type PaneView } from "../state/paneview";
 import { swapping } from "./swap";
 
 /** Every route into a view goes through here, so the nav never grows a motion
@@ -10,15 +10,16 @@ export function useShowView(id: string, onManualBrowser?: (on: boolean) => void)
   const [tab, setTab] = usePaneView(id);
   const showView = useCallback(
     (to: PaneView) => {
+      const current = paneView(id);
       if (to === "browser") {
         onManualBrowser?.(true);
-        swapping(() => setTab("flow"), "tab");
+        if (current !== "flow") swapping(() => setTab("flow"), "tab");
         return;
       }
       if (to === "flow") onManualBrowser?.(false);
-      swapping(() => setTab(to), "tab");
+      if (current !== to) swapping(() => setTab(to), "tab");
     },
-    [onManualBrowser, setTab],
+    [id, onManualBrowser, setTab],
   );
   return [tab, showView];
 }
