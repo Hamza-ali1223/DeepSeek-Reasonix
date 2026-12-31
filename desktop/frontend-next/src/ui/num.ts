@@ -26,17 +26,57 @@ export function useTrail(value: number, on: boolean, span = 60): number[] {
 // Wall time gets one power over it and no other: to end it. Between arrivals
 // the last observation stands, and at the window's edge it goes to zero in a
 // single step rather than sliding there through readings nothing produced.
+const RATE_THROTTLE_MS = 250;
+
 export function useRate(win: Sample[], on: boolean): number {
   const [rate, setRate] = useState(0);
+  const lastUpdate = useRef<number | null>(null);
+  const lastRate = useRef(0);
   useEffect(() => {
     const last = on ? win[win.length - 1] : undefined;
     if (!last) {
+      lastUpdate.current = null;
+      lastRate.current = 0;
       setRate(0);
       return;
     }
-    setRate(tokensPerSecond(win, Date.now()));
-    const id = setTimeout(() => setRate(0), Math.max(0, last.t + WINDOW_MS - Date.now()));
-    return () => clearTimeout(id);
+    const now = Date.now();
+    const remaining = last.t + WINDOW_MS - now;
+    if (remaining <= 0) {
+      lastUpdate.current = null;
+      lastRate.current = 0;
+      setRate(0);
+      return;
+    }
+    const next = tokensPerSecond(win, last.t);
+    const elapsed = lastUpdate.current === null ? Infinity : now - lastUpdate.current;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    if (next === 0) {
+      lastUpdate.current = null;
+      lastRate.current = 0;
+      setRate(0);
+    } else if (lastRate.current === 0 || elapsed < 0 || elapsed >= RATE_THROTTLE_MS) {
+      lastUpdate.current = now;
+      lastRate.current = next;
+      setRate(next);
+    } else {
+      pending = setTimeout(() => {
+        pending = undefined;
+        lastUpdate.current = Date.now();
+        lastRate.current = next;
+        setRate(next);
+      }, RATE_THROTTLE_MS - elapsed);
+    }
+    const drop = setTimeout(() => {
+      if (pending !== undefined) { clearTimeout(pending); pending = undefined; }
+      lastUpdate.current = null;
+      lastRate.current = 0;
+      setRate(0);
+    }, remaining);
+    return () => {
+      if (pending !== undefined) clearTimeout(pending);
+      clearTimeout(drop);
+    };
   }, [win, on]);
   return rate;
 }

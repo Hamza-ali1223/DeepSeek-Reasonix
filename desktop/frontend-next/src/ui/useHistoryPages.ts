@@ -106,5 +106,6 @@ export function useHistoryPages(port: Pick<AgentPort, "history" | "historyPage">
   }, [owner, port, dispatch, load]);
 
   const reload = useCallback(() => load(), [load]);
-  return { load, paging: { ...state, more, reload } satisfies HistoryPaging };
+  const paging = useMemo<HistoryPaging>(() => ({ ...state, more, reload }), [state, more, reload]);
+  return { load, paging };
 }
