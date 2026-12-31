@@ -156,7 +156,11 @@ func extendSessionDisplayIndex(indexPath string, msgs []provider.Message, digest
 	if err != nil || prev == nil {
 		return nil
 	}
-	if prev.MessageCount != appendFrom || !prev.RevisionKnown || prev.Revision != revision-1 {
+	return extendSessionDisplayIndexFrom(prev, msgs, digest, revision, appendFrom)
+}
+
+func extendSessionDisplayIndexFrom(prev *SessionDisplayIndex, msgs []provider.Message, digest [sha256.Size]byte, revision int64, appendFrom int) *SessionDisplayIndex {
+	if prev == nil || prev.MessageCount != appendFrom || !prev.RevisionKnown || prev.Revision != revision-1 {
 		return nil
 	}
 	idx := &SessionDisplayIndex{
@@ -181,13 +185,21 @@ func extendSessionDisplayIndex(indexPath string, msgs []provider.Message, digest
 // other save shape rebuilds from the full slice. Rewind, compaction, and other
 // rewrites change revision+digest, so they land here as rebuilds naturally.
 func refreshSessionDisplayIndex(path string, msgs []provider.Message, digest [sha256.Size]byte, revision int64, appendFrom int) error {
+	return refreshSessionDisplayIndexWithBase(path, msgs, digest, revision, appendFrom, nil)
+}
+
+func refreshSessionDisplayIndexWithBase(path string, msgs []provider.Message, digest [sha256.Size]byte, revision int64, appendFrom int, prev *SessionDisplayIndex) error {
 	indexPath := store.SessionDisplayIndex(path)
 	if indexPath == "" {
 		return nil
 	}
 	var idx *SessionDisplayIndex
 	if appendFrom > 0 {
-		idx = extendSessionDisplayIndex(indexPath, msgs, digest, revision, appendFrom)
+		if prev != nil {
+			idx = extendSessionDisplayIndexFrom(prev, msgs, digest, revision, appendFrom)
+		} else {
+			idx = extendSessionDisplayIndex(indexPath, msgs, digest, revision, appendFrom)
+		}
 	}
 	if idx == nil {
 		idx = BuildSessionDisplayIndex(msgs, revision, true, digest)

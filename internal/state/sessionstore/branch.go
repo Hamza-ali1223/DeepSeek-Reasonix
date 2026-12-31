@@ -689,6 +689,7 @@ func SetBranchToolDelivery(sessionPath, mode string) error {
 	if sessionPath == "" {
 		return fmt.Errorf("empty session path")
 	}
+	trimmed := strings.TrimSpace(mode)
 	unlock, err := LockSessionMetaPath(sessionPath)
 	if err != nil {
 		return err
@@ -698,7 +699,10 @@ func SetBranchToolDelivery(sessionPath, mode string) error {
 	if err != nil {
 		return err
 	}
-	meta.ToolDelivery = strings.TrimSpace(mode)
+	if meta.ToolDelivery == trimmed {
+		return nil
+	}
+	meta.ToolDelivery = trimmed
 	return saveBranchMeta(sessionPath, meta, false)
 }
 

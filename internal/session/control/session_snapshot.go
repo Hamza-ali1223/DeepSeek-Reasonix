@@ -210,19 +210,23 @@ func (c *Controller) snapshotWithDurability(markActivity, forceRewrite, shutdown
 	transcriptDurable := true
 	// Persist recovery gate state so unresolved checkpoints survive restart.
 	c.saveRecoveryState(path)
-	// Record the listing-only sidecar fields (model, preview, user-turn count)
-	// straight from the in-memory conversation, so the sidebar and resume picker
-	// never have to decode the whole .jsonl just to show them. markActivity bumps
-	// UpdatedAt; false preserves it.
+	if err := c.updateSnapshotMeta(s, path, modelRef, markActivity); err != nil {
+		return transcriptDurable, err
+	}
+	c.extensionSessionPayloadEvent(extension.PointSessionSave, savePayload)
+	return transcriptDurable, nil
+}
+
+func (c *Controller) updateSnapshotMeta(s *sessionstore.Session, path, modelRef string, markActivity bool) error {
 	preview, turns := sessionstore.SessionPreviewFromMessages(s.Snapshot())
 	if err := sessionstore.UpdateSessionMeta(path, modelRef, preview, turns, markActivity); err != nil {
-		return transcriptDurable, err
+		return err
 	}
 	if mode := c.ToolDelivery(); mode != "" {
 		_ = sessionstore.SetBranchToolDelivery(path, mode)
 	}
-	c.extensionSessionPayloadEvent(extension.PointSessionSave, savePayload)
-	return transcriptDurable, nil
+	s.RefreshDiskMetaStamp(path)
+	return nil
 }
 
 func (c *Controller) emitRecoveryDepthCapNotice(path string) {
