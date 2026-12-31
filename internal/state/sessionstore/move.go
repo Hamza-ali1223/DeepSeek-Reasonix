@@ -35,15 +35,16 @@ type AdoptRecord struct {
 // project allowed (approval mode, goal, presets) is not here on purpose: the
 // target project decides those for itself.
 type AdoptInput struct {
-	Messages  []provider.Message
-	Title     string
-	Model     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Pinned    bool
-	Archived  bool
-	Root      string
-	Record    AdoptRecord
+	Messages     []provider.Message
+	Title        string
+	Model        string
+	ToolDelivery string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Pinned       bool
+	Archived     bool
+	Root         string
+	Record       AdoptRecord
 }
 
 // AdoptConversation writes the messages as a new native session in dir. Nothing
@@ -68,7 +69,8 @@ func AdoptConversation(dir string, in AdoptInput) (string, error) {
 	}
 	meta := BranchMeta{
 		ID: BranchID(path), CreatedAt: created, UpdatedAt: updated, CustomTitle: in.Title, Pinned: in.Pinned, Archived: in.Archived,
-		Model: in.Model, WorkspaceRoot: in.Root, Preview: preview, Turns: turns, SchemaVersion: BranchMetaCountsVersion, Adopted: &in.Record,
+		// Tool delivery is session-locked, not a project authorization.
+		Model: in.Model, ToolDelivery: in.ToolDelivery, WorkspaceRoot: in.Root, Preview: preview, Turns: turns, SchemaVersion: BranchMetaCountsVersion, Adopted: &in.Record,
 	}
 	if in.Record.At.IsZero() {
 		meta.Adopted.At = time.Now()
@@ -114,7 +116,7 @@ func MoveSession(src, dstDir, dstRoot string) (string, error) {
 	}
 	meta, _, _ := LoadBranchMeta(src)
 	dst, err := AdoptConversation(dstDir, AdoptInput{
-		Messages: withoutSystem(msgs), Title: meta.CustomTitle, Model: meta.Model, CreatedAt: meta.CreatedAt, UpdatedAt: meta.UpdatedAt,
+		Messages: withoutSystem(msgs), Title: meta.CustomTitle, Model: meta.Model, ToolDelivery: meta.ToolDelivery, CreatedAt: meta.CreatedAt, UpdatedAt: meta.UpdatedAt,
 		Pinned: meta.Pinned, Archived: meta.Archived, Root: dstRoot,
 		Record: AdoptRecord{Kind: "move", From: src, FromRoot: meta.WorkspaceRoot, At: time.Now()},
 	})

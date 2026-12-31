@@ -29,6 +29,7 @@ import (
 	"reasonix/internal/contract/planmode"
 	"reasonix/internal/contract/provider"
 	"reasonix/internal/contract/tool"
+	"reasonix/internal/contract/tooldelivery"
 	"reasonix/internal/ext/command"
 	"reasonix/internal/ext/extension"
 	"reasonix/internal/ext/extension/dispatch"
@@ -1133,6 +1134,7 @@ func (c *Controller) InheritLifecycleFrom(prev *Controller) {
 	started := prev.startedOnce
 	turn := prev.turn
 	prev.mu.Unlock()
+	c.applyToolDelivery(tooldelivery.Mode(prev.recordedToolDelivery()))
 
 	c.mu.Lock()
 	c.startedOnce = started

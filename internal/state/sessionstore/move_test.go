@@ -23,7 +23,7 @@ func movableSession(t *testing.T, dir string) string {
 	}
 	if err := UpdateBranchMeta(path, false, func(m *BranchMeta) error {
 		m.CustomTitle, m.Pinned, m.Archived = "Keep me", true, true
-		m.ToolApprovalMode, m.Mode, m.Goal, m.AgentPreset, m.TokenMode = "yolo", "plan", "ship it", "delivery", "full"
+		m.ToolApprovalMode, m.Mode, m.Goal, m.AgentPreset, m.TokenMode, m.ToolDelivery = "yolo", "plan", "ship it", "delivery", "full", "full"
 		m.WorkspaceRoot = "/old/project"
 		return nil
 	}); err != nil {
@@ -61,6 +61,9 @@ func TestMoveSessionCarriesTheConversationAndNoAuthorization(t *testing.T) {
 	}
 	if meta.CustomTitle != "Keep me" || !meta.Pinned || !meta.Archived {
 		t.Fatalf("title, pin and archive state belong to the person and travel: %+v", meta)
+	}
+	if meta.ToolDelivery != "full" {
+		t.Fatalf("tool delivery = %q, want the session's locked full mode", meta.ToolDelivery)
 	}
 	if meta.ToolApprovalMode != "" || meta.Mode != "" || meta.Goal != "" || meta.AgentPreset != "" || meta.TokenMode != "" {
 		t.Fatalf("what the old project allowed must not follow the conversation: %+v", meta)

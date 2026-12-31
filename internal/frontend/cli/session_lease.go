@@ -76,6 +76,7 @@ func copySessionForWriting(src string) (string, error) {
 		Turns:         turns,
 		SchemaVersion: sessionstore.BranchMetaCountsVersion,
 		Model:         srcMeta.Model,
+		ToolDelivery:  srcMeta.ToolDelivery,
 	}
 	if title := strings.TrimSpace(firstNonEmpty(srcMeta.CustomTitle, srcMeta.TopicTitle)); title != "" {
 		meta.CustomTitle = title + " (copy)"
