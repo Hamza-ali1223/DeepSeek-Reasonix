@@ -334,7 +334,7 @@ export function Markdown({ text, streaming, local, images = true }: { text: stri
       {parts.map((p, i) => (
         <Block key={i} src={p} math={math} emoji={emoji} code={code} local={local} images={images} />
       ))}
-      <Block src={shown.slice(at)} math={math} emoji={emoji} code={code} local={local} images={images} tail live={streaming} />
+      <Block src={shown.slice(at)} math={math} emoji={emoji} code={streaming ? null : code} local={local} images={images} tail live={streaming} />
       {streaming && <span className="caret" />}
     </div>
   );
