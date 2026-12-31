@@ -1,2 +1,0 @@
-- 改进：新增沙箱化实时 HTML 画布工具 `render_html`，支持主题实时同步、可选非阻塞输入回传、外观内联/侧边栏模式切换、受信任工作区 CDN 白名单授权、非 Studio 自动临时预览文件回退，并修复 `render_surface` 的 Markdown 渲染（#112）。
-- Improved: Added sandboxed live HTML UI canvas tool `render_html` with live Studio theme sync, optional nonblocking input return, Inline vs. Side-pane Appearance toggle, opt-in curated CDN allowlist, non-Studio temp preview fallback, and sanitized Markdown rendering in `render_surface` (#112).
