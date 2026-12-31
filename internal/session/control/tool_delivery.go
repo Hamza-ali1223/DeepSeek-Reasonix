@@ -2,6 +2,7 @@ package control
 
 import (
 	"errors"
+	"log/slog"
 	"sync"
 
 	"reasonix/internal/contract/tooldelivery"
@@ -141,22 +142,49 @@ func (c *Controller) SetToolDelivery(raw string) error {
 // during resume without checking the Turn-1 lock. Empty/unknown values normalize
 // to minimal.
 func (c *Controller) RestoreToolDelivery(raw string) {
+	c.applyToolDelivery(tooldelivery.Normalize(raw))
+}
+
+// openToolDelivery puts the controller on the mode recorded for the session at
+// path. Callers hold snapshotMu from binding path until this returns, so no save
+// can record the outgoing session's mode there.
+func (c *Controller) openToolDelivery(path string) {
+	mode, err := sessionstore.LoadSessionToolDelivery(path)
+	if err != nil {
+		slog.Warn("controller: tool delivery unreadable; running on minimal without recording it", "path", path, "err", err)
+		c.applyToolDelivery("")
+		return
+	}
+	c.RestoreToolDelivery(mode)
+}
+
+// applyToolDelivery accepts the empty mode for "unknown": it runs as minimal,
+// and recordedToolDelivery keeps it out of the session's metadata.
+func (c *Controller) applyToolDelivery(mode tooldelivery.Mode) {
 	if c == nil {
 		return
 	}
-	mode := tooldelivery.Normalize(raw)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.toolDelivery == nil {
-		c.toolDelivery = newToolDeliveryState(ToolDeliveryOptions{Initial: mode})
-		return
+		c.toolDelivery = newToolDeliveryState(ToolDeliveryOptions{})
 	}
 	c.toolDelivery.mu.Lock()
 	defer c.toolDelivery.mu.Unlock()
 	c.toolDelivery.mode = mode
 	if c.toolDelivery.apply != nil {
-		c.toolDelivery.apply(mode)
+		c.toolDelivery.apply(tooldelivery.Normalize(string(mode)))
 	}
+}
+
+// recordedToolDelivery is the mode a save may write, empty when it is unknown.
+func (c *Controller) recordedToolDelivery() string {
+	if c == nil || c.toolDelivery == nil {
+		return ""
+	}
+	c.toolDelivery.mu.RLock()
+	defer c.toolDelivery.mu.RUnlock()
+	return string(c.toolDelivery.mode)
 }
 
 // ToolDeliveryEstimates returns Turn-1 System + Tools token estimates for both modes.

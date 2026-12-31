@@ -1037,7 +1037,6 @@ func (s *service) rebuildSessionLocked(ctx context.Context, sess *acpSession, cf
 		}
 	}
 	newCtrl.AdoptHistory(carried, prevPath)
-	newCtrl.RestoreToolDelivery(cur.ToolDelivery())
 	// Re-apply independent session axes across controller rebuilds.
 	newCtrl.SetToolApprovalMode(toolApprovalMode)
 	switch modeID {

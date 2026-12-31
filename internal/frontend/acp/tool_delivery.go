@@ -7,7 +7,6 @@ import (
 
 	"reasonix/internal/contract/tooldelivery"
 	"reasonix/internal/session/control"
-	"reasonix/internal/state/sessionstore"
 )
 
 func formatACPDeliveryDesc(base string, est control.ToolDeliveryEstimate) string {
@@ -77,17 +76,6 @@ func (s *service) switchSessionToolDelivery(ctx context.Context, sess *acpSessio
 	}
 	sess.sink.send(configOptionUpdate{SessionUpdate: "config_option_update", ConfigOptions: cfgState.ConfigOptions})
 	return cfgState, nil
-}
-
-func restoreACPToolDelivery(ctrl acpController, path string) {
-	if ctrl == nil {
-		return
-	}
-	mode := ""
-	if meta, ok, err := sessionstore.LoadBranchMeta(path); err == nil && ok {
-		mode = meta.ToolDelivery
-	}
-	ctrl.RestoreToolDelivery(mode)
 }
 
 func (s *acpSession) swapToolDeliveryLocked(locked bool) (old bool) {

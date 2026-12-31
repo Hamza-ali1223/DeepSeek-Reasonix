@@ -330,6 +330,7 @@ func (c *Controller) SwitchBranch(ref string) (sessionstore.BranchInfo, error) {
 	c.sessionPath = match.Path
 	c.guardianPath = guardian.PathFor(match.Path)
 	c.mu.Unlock()
+	c.openToolDelivery(match.Path)
 	c.bindExecutorProjection(match.Path, true)
 	c.ResetPlannerSession()
 	c.setActiveJobSession(match.Path)
@@ -344,10 +345,10 @@ func (c *Controller) SwitchBranch(ref string) (sessionstore.BranchInfo, error) {
 	return match, nil
 }
 
-// resume is Resume with the cold-cache notice made optional: a rebuild
-// migration re-binds a session the user never left, so it records the cache
-// state without announcing an idle gap nobody just sat through.
-func (c *Controller) resume(s *sessionstore.Session, path string, announceColdResume bool) {
+// resume binds s at path. opening is false for a rebuild, which re-binds a
+// session the user never left: the live tool delivery mode outranks the saved
+// one, and there is no idle gap to announce.
+func (c *Controller) resume(s *sessionstore.Session, path string, opening bool) {
 	// See snapshotMu: the swap must not interleave with an in-flight save.
 	// recoverInterruptedTurn and maybeColdResumePrune snapshot on their own,
 	// so they stay outside the locked section (snapshotMu is not reentrant).
@@ -360,6 +361,9 @@ func (c *Controller) resume(s *sessionstore.Session, path string, announceColdRe
 	c.sessionPath = path
 	c.guardianPath = guardian.PathFor(path)
 	c.mu.Unlock()
+	if opening {
+		c.openToolDelivery(path)
+	}
 	c.bindExecutorProjection(path, true)
 	c.ResetPlannerSession()
 	c.setActiveJobSession(path)
@@ -378,7 +382,7 @@ func (c *Controller) resume(s *sessionstore.Session, path string, announceColdRe
 	c.rebindInbox()
 	c.recoverCheckpointTransactions()
 	c.recoverInterruptedTurn(path)
-	c.maybeColdResumePrune(path, announceColdResume)
+	c.maybeColdResumePrune(path, opening)
 	// session.load: Resume has no failure channel, so the session_policy
 	// strategy is advisory this stage — a required-class failure is surfaced
 	// as a warning and the load stands. The event still carries the final

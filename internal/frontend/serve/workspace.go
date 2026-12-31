@@ -249,7 +249,7 @@ func (s *Server) rebuildOptions(cur control.SessionAPI, ref string) boot.Options
 		return opts
 	}
 	opts.NativeSurfaces = cur.NativeSurfaces()
-	opts.AgentPreset = cur.AgentPreset()
+	opts.AgentPreset, opts.ToolDelivery = cur.AgentPreset(), cur.ToolDelivery()
 	opts.WorkspaceRoot, opts.SessionDir = cur.WorkspaceRoot(), cur.SessionDir()
 	// Keep the logical session's private temporary directory across the rebuild.
 	if ctrl, ok := cur.(*control.Controller); ok && ctrl != nil {

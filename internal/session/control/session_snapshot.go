@@ -222,7 +222,7 @@ func (c *Controller) updateSnapshotMeta(s *sessionstore.Session, path, modelRef 
 	if err := sessionstore.UpdateSessionMeta(path, modelRef, preview, turns, markActivity); err != nil {
 		return err
 	}
-	if mode := c.ToolDelivery(); mode != "" {
+	if mode := c.recordedToolDelivery(); mode != "" {
 		_ = sessionstore.SetBranchToolDelivery(path, mode)
 	}
 	s.RefreshDiskMetaStamp(path)

@@ -28,7 +28,7 @@ func (c *Controller) ForkSessionTail(sourcePath string) (string, int, error) {
 	meta := sessionstore.BranchMeta{
 		ParentID: sessionstore.BranchID(sourcePath), WorkspaceRoot: c.workspaceRoot,
 		Preview: preview, Turns: turns, SchemaVersion: sessionstore.BranchMetaCountsVersion,
-		Model: c.ModelRef(), AgentPreset: c.AgentPreset(), ToolDelivery: c.ToolDelivery(), Mode: "agent",
+		Model: c.ModelRef(), AgentPreset: c.AgentPreset(), ToolDelivery: c.recordedToolDelivery(), Mode: "agent",
 	}
 	if src, ok, err := sessionstore.LoadBranchMeta(sourcePath); err == nil && ok {
 		meta.Name, meta.WorkspaceRoot = src.Name, src.WorkspaceRoot

@@ -157,8 +157,6 @@ type Goals interface {
 	ToolDeliveryLocked() bool
 	// SetToolDelivery switches tool delivery mode before Turn 1.
 	SetToolDelivery(mode string) error
-	// RestoreToolDelivery restores a persisted session's delivery mode on resume.
-	RestoreToolDelivery(mode string)
 	// ToolDeliveryEstimates returns Turn-1 System + Tools token estimates for both modes.
 	ToolDeliveryEstimates() ToolDeliveryEstimates
 }

@@ -683,6 +683,13 @@ func SetBranchModelPreserveUpdated(sessionPath, model string) error {
 	return saveBranchMeta(sessionPath, meta, false)
 }
 
+// LoadSessionToolDelivery returns the mode recorded for a session, empty when
+// none was. An unreadable sidecar is an error, never an unrecorded mode.
+func LoadSessionToolDelivery(sessionPath string) (string, error) {
+	meta, _, err := loadBranchMetaRetry(sessionPath)
+	return meta.ToolDelivery, err
+}
+
 // SetBranchToolDelivery stores the session-locked tool delivery mode without
 // changing the session activity timestamp.
 func SetBranchToolDelivery(sessionPath, mode string) error {

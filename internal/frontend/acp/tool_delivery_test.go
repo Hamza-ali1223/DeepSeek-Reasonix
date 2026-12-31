@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	"reasonix/internal/base/testenv"
+	"reasonix/internal/contract/event"
+	"reasonix/internal/contract/provider"
+	"reasonix/internal/runtime/agent"
 	"reasonix/internal/session/control"
 	"reasonix/internal/state/sessionstore"
 )
@@ -88,15 +91,41 @@ func TestACPToolDeliverySwitchRebuildDriftAndRestore(t *testing.T) {
 	if afterSecond != afterFirst {
 		t.Fatal("expected no duplicate config_option_update when lock state did not change")
 	}
+}
 
-	// restoreACPToolDelivery loads persisted BranchMeta.ToolDelivery.
-	sessionPath := filepath.Join(testenv.TempDir(t), "sess.jsonl")
-	if err := sessionstore.SetBranchToolDelivery(sessionPath, "full"); err != nil {
-		t.Fatalf("SetBranchToolDelivery: %v", err)
+// Loading a session whose last turn was cut short saves it before the load
+// returns, so the mode has to be back by then.
+func TestACPLoadKeepsToolDeliveryThroughCrashRecovery(t *testing.T) {
+	path := filepath.Join(testenv.TempDir(t), "sess.jsonl")
+	saved := sessionstore.NewSession("sys")
+	saved.Add(provider.Message{Role: provider.RoleUser, Content: "hello"})
+	saved.Add(provider.Message{Role: provider.RoleAssistant, Content: "partial"})
+	if err := saved.Save(path); err != nil {
+		t.Fatal(err)
 	}
-	fresh := control.New(control.Options{})
-	restoreACPToolDelivery(fresh, sessionPath)
-	if got := fresh.ToolDelivery(); got != "full" {
-		t.Fatalf("restoreACPToolDelivery = %q, want full", got)
+	if err := sessionstore.SetBranchToolDelivery(path, "full"); err != nil {
+		t.Fatal(err)
+	}
+	if err := sessionstore.MarkSessionInFlightTurn(path, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := sessionstore.LoadSession(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := sessionstore.TryAcquireSessionLease(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	exec := agent.New(nil, nil, sessionstore.NewSession("sys"), agent.Options{}, event.Discard)
+	ctrl := control.New(control.Options{Executor: exec})
+	defer ctrl.Close()
+	if err := resumeACPControllerForWrite(ctrl, loaded, path, lease); err != nil {
+		t.Fatal(err)
+	}
+	meta, ok, err := sessionstore.LoadBranchMeta(path)
+	if err != nil || !ok || meta.ToolDelivery != "full" || ctrl.ToolDelivery() != "full" {
+		t.Fatalf("live %q, saved %q (ok=%v err=%v), want full", ctrl.ToolDelivery(), meta.ToolDelivery, ok, err)
 	}
 }

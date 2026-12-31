@@ -109,7 +109,7 @@ func (c *Controller) createBranchPrefix(src []provider.Message, name string) (*s
 	meta := sessionstore.BranchMeta{
 		Name: name, ParentID: sessionstore.BranchID(c.SessionPath()), WorkspaceRoot: c.workspaceRoot,
 		Preview: preview, Turns: turns, SchemaVersion: sessionstore.BranchMetaCountsVersion,
-		Model: c.ModelRef(), AgentPreset: c.AgentPreset(), ToolDelivery: c.ToolDelivery(), Mode: "agent",
+		Model: c.ModelRef(), AgentPreset: c.AgentPreset(), ToolDelivery: c.recordedToolDelivery(), Mode: "agent",
 	}
 	if c.PlanMode() {
 		meta.Mode = "plan"

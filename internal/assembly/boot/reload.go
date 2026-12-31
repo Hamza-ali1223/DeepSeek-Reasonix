@@ -157,7 +157,6 @@ type RuntimeMigration struct {
 	goal             string
 	goalRunning      bool
 	modelMode        string
-	toolDelivery     string
 }
 
 // CaptureRuntimeMigration reads the outgoing runtime's state. Capture it
@@ -173,7 +172,6 @@ func CaptureRuntimeMigration(old control.SessionAPI) RuntimeMigration {
 		planMode:         old.PlanMode(),
 		goal:             old.Goal(),
 		goalRunning:      old.GoalStatus() == control.GoalStatusRunning,
-		toolDelivery:     old.ToolDelivery(),
 	}
 	if ctrl, ok := old.(*control.Controller); ok {
 		m.authorizations = ctrl.SessionAuthorizations()
@@ -205,9 +203,6 @@ func ApplyRuntimeMigration(ctrl, old *control.Controller, m RuntimeMigration) er
 		ctrl.SetToolApprovalMode(m.toolApprovalMode)
 	}
 	ctrl.SetPlanMode(m.planMode)
-	if strings.TrimSpace(m.toolDelivery) != "" {
-		ctrl.RestoreToolDelivery(m.toolDelivery)
-	}
 	if m.goalRunning && strings.TrimSpace(m.goal) != "" && strings.TrimSpace(ctrl.Goal()) == "" {
 		ctrl.SetGoal(m.goal)
 	}

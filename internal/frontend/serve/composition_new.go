@@ -29,6 +29,7 @@ func (s *Server) newCompositionSession(ctx context.Context, cur *control.Control
 	opts := s.rebuildOptions(cur, currentModelRef(cur))
 	opts.Composition, opts.AgentComposition = nil, ""
 	opts.SessionTemp, opts.BrowserSession = nil, nil
+	opts.ToolDelivery = "" // locked per conversation, and this one is new
 	opts.RuntimeReload = boot.RuntimeReload{}
 	result, err := s.buildComposition(ctx, opts)
 	if err != nil {
