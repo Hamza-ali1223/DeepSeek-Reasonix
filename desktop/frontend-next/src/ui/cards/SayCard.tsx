@@ -39,9 +39,41 @@ function ThoughtLabel({ item }: { item: Extract<Item, { t: "say" }> }) {
 // The newest line of a thought still arriving, and the one before it. count
 // changes only when a new line of content starts, so the preview rolls then
 // rather than on every character.
+function isWs(c: number): boolean {
+  return c === 32 || (c >= 9 && c <= 13) || (c >= 128 && (
+    c === 0x00a0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
+    c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f ||
+    c === 0x3000 || c === 0xfeff
+  ));
+}
+
 function newestLines(text: string): { line: string; before: string; count: number } {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== "");
-  return { line: lines[lines.length - 1] ?? "", before: lines[lines.length - 2] ?? "", count: lines.length };
+  let lineL = 0, lineR = 0, beforeL = 0, beforeR = 0;
+  let count = 0;
+  let start = 0;
+  const n = text.length;
+  while (start <= n) {
+    let end = text.indexOf("\n", start);
+    if (end < 0) end = n;
+    let l = start;
+    let r = end;
+    while (l < r && isWs(text.charCodeAt(l))) l++;
+    while (r > l && isWs(text.charCodeAt(r - 1))) r--;
+    if (r > l) {
+      beforeL = lineL;
+      beforeR = lineR;
+      lineL = l;
+      lineR = r;
+      count++;
+    }
+    if (end === n) break;
+    start = end + 1;
+  }
+  return {
+    line: lineR > lineL ? text.slice(lineL, lineR) : "",
+    before: beforeR > beforeL ? text.slice(beforeL, beforeR) : "",
+    count,
+  };
 }
 
 // The folded preview while a thought streams: each new line rolls the one

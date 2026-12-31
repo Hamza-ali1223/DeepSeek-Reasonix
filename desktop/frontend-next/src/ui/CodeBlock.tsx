@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { t } from "../i18n";
 import { CopyButton } from "./CopyButton";
 import { StudioIcon } from "./StudioIcon";
@@ -42,8 +42,12 @@ export function CodeBlock({ lang, source, live, children }: { lang: string; sour
   const foldable = !live && lines > FOLD_OVER;
   const [open, setOpen] = useState(false);
   const folded = foldable && !open;
-  const rows = splitLines(children);
-  while (rows.length > lines && rows[rows.length - 1].length === 0) rows.pop();
+  const rows = useMemo(() => {
+    const out = splitLines(children);
+    while (out.length > lines && out[out.length - 1].length === 0) out.pop();
+    return out;
+  }, [children, lines]);
+  const visible = folded ? rows.slice(0, FOLDED_LINES + 1) : rows;
   return (
     <div className="code-wrap" data-lang={lang || undefined} data-folded={folded ? "" : undefined}>
       <div className="code-hd">
@@ -60,7 +64,7 @@ export function CodeBlock({ lang, source, live, children }: { lang: string; sour
       </div>
       <div className="code-body" style={{ "--ln-w": `${String(lines).length + 1}ch` } as CSSProperties}>
         <pre className="term">
-          {rows.map((row, i) => (
+          {visible.map((row, i) => (
             <span className="code-ln" key={i}>
               <i className="code-no" aria-hidden="true">{i + 1}</i>
               <span className="code-tx">{row.length ? row : "\n"}</span>
