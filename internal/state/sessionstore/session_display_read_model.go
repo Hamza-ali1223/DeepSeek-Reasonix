@@ -89,33 +89,33 @@ func RepairSessionDisplayReadModel(path string) error {
 // when the previous display index proves it is exactly the authoritative
 // prefix. false,nil asks the caller to leave the old model/index untouched and
 // let background repair rebuild them; it never guesses from file size alone.
-func appendSessionDisplayReadModel(path string, msgs []provider.Message, appendFrom int, baseRevision int64) (bool, error) {
+func appendSessionDisplayReadModel(path string, msgs []provider.Message, appendFrom int, baseRevision int64) (*SessionDisplayIndex, bool, error) {
 	if appendFrom <= 0 || appendFrom > len(msgs) {
-		return false, nil
+		return nil, false, nil
 	}
 	indexPath := store.SessionDisplayIndex(path)
 	idx, err := LoadSessionDisplayIndex(indexPath)
 	if err != nil || idx.MessageCount != appendFrom || !idx.RevisionKnown || idx.Revision != baseRevision {
-		return false, nil
+		return nil, false, nil
 	}
 	info, err := os.Stat(path)
 	if err != nil || info.IsDir() || idx.TranscriptSize != info.Size() {
-		return false, nil
+		return nil, false, nil
 	}
 	indexInfo, err := os.Stat(indexPath)
 	if err != nil || indexInfo.IsDir() || indexInfo.ModTime().Before(info.ModTime()) {
-		return false, nil
+		return nil, false, nil
 	}
 
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	originalSize := info.Size()
-	rollback := func(cause error) (bool, error) {
+	rollback := func(cause error) (*SessionDisplayIndex, bool, error) {
 		closeErr := f.Close()
 		truncateErr := os.Truncate(path, originalSize)
-		return false, errors.Join(cause, closeErr, truncateErr)
+		return nil, false, errors.Join(cause, closeErr, truncateErr)
 	}
 	enc := json.NewEncoder(f)
 	for i := appendFrom; i < len(msgs); i++ {
@@ -128,12 +128,12 @@ func appendSessionDisplayReadModel(path string, msgs []provider.Message, appendF
 	}
 	if err := f.Close(); err != nil {
 		if truncateErr := os.Truncate(path, originalSize); truncateErr != nil {
-			return false, errors.Join(err, truncateErr)
+			return nil, false, errors.Join(err, truncateErr)
 		}
-		return false, err
+		return nil, false, err
 	}
 	// Some filesystems expose coarse mtimes. Ensure the subsequently-published
 	// index cannot appear older than this append generation.
 	_ = os.Chtimes(path, time.Now(), time.Now())
-	return true, nil
+	return idx, true, nil
 }

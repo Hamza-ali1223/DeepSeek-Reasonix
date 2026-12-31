@@ -341,13 +341,13 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 	}
 	if decision.appendOnly && probe.native && mode != sessionSaveRewriteCompact {
 		logSize := sessionEventLogSize(path)
-		displayModelCurrent := false
+		displayModelCurrent, prevDisplayIdx := false, (*SessionDisplayIndex)(nil)
 		switch {
 		case logSize == 0:
 			if err := appendSessionReplaceEvent(path, msgs, digest, decision.revision, "snapshot"); err != nil {
 				return err
 			}
-			displayModelCurrent, err = appendSessionDisplayReadModel(path, msgs, decision.appendFrom, decision.revision)
+			prevDisplayIdx, displayModelCurrent, err = appendSessionDisplayReadModel(path, msgs, decision.appendFrom, decision.revision)
 		case sessionEventLogOversized(logSize, contentBytes, msgs):
 			// Fold history into one replace event and refresh the random-read
 			// model atomically. Normal appends keep it current below too.
@@ -362,7 +362,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 			if err := appendSessionAppendEvent(path, decision.appendFrom, msgs[decision.appendFrom:], digest, decision.revision); err != nil {
 				return err
 			}
-			displayModelCurrent, err = appendSessionDisplayReadModel(path, msgs, decision.appendFrom, decision.revision)
+			prevDisplayIdx, displayModelCurrent, err = appendSessionDisplayReadModel(path, msgs, decision.appendFrom, decision.revision)
 		}
 		if err != nil {
 			slog.Warn("session: keeping save after display read-model append failure", "path", path, "err", err)
@@ -384,7 +384,7 @@ func (s *Session) saveLocked(path string, mode sessionSaveMode) error {
 			slog.Warn("session: keeping save after event index write failure", "path", path, "err", err)
 		}
 		if displayModelCurrent {
-			if err := refreshSessionDisplayIndex(path, msgs, digest, revision, indexFrom); err != nil {
+			if err := refreshSessionDisplayIndexWithBase(path, msgs, digest, revision, indexFrom, prevDisplayIdx); err != nil {
 				// The append boundary lets the refresh extend the previous index
 				// instead of re-encoding the whole transcript.
 				slog.Warn("session: keeping save after display index write failure", "path", path, "err", err)
@@ -1359,6 +1359,7 @@ func loadSessionUnlocked(path string) (*Session, error) {
 }
 
 func loadSessionUnlockedContext(ctx context.Context, path string) (*Session, error) {
+	beforeStamp := stampBaseline(path)
 	limits := defaultSessionReplayLimits
 	limits.ctx = ctx
 	msgs, _, damaged, err := loadSessionMessagesWithLimits(path, limits)
@@ -1390,7 +1391,7 @@ func loadSessionUnlockedContext(ctx context.Context, path string) (*Session, err
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if digest, _, err := digestAndSizeSessionMessagesContext(ctx, s.Messages); err == nil {
+	if digest, contentBytes, _, hashState, err := digestSizeAndPrefixWithState(ctx, s.Messages, -1); err == nil {
 		if meta, ok, metaErr := loadBranchMetaRetry(path); metaErr != nil {
 			// The sidecar exists but is unreadable even after retries (torn or
 			// corrupt). The session must still open, but revision 0 must not
@@ -1405,7 +1406,11 @@ func loadSessionUnlockedContext(ctx context.Context, path string) (*Session, err
 				revision = meta.Revision
 			}
 			if loadAgreesWithLedger(s, ok, meta, digest) {
-				s.markPersisted(path, digest, s.version, revision, s.rewriteVersion)
+				if stampBaseline(path) == beforeStamp {
+					s.markPersistedWithBaseline(path, digest, s.version, revision, s.rewriteVersion, s.Messages, hashState, contentBytes)
+				} else {
+					s.markPersisted(path, digest, s.version, revision, s.rewriteVersion)
+				}
 			} else {
 				s.markPersistedFromLoad(path, digest, s.version, revision, s.rewriteVersion)
 			}

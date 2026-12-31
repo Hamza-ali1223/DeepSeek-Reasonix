@@ -109,7 +109,7 @@ func blobStampsMatch(path string, blobs []blobStamp) bool {
 	}
 	defer root.Close()
 	for _, b := range blobs {
-		if !sessionImageBlobName.MatchString(b.name) || filepath.Base(b.name) != b.name {
+		if !b.stamp.here || !sessionImageBlobName.MatchString(b.name) || filepath.Base(b.name) != b.name {
 			return false
 		}
 		info, statErr := root.Stat(b.name)
@@ -159,6 +159,39 @@ func (s *Session) armDiskBaseline(path string, digest [sha256.Size]byte, msgs []
 		bytes:          contentBytes,
 		armed:          true,
 	}
+}
+
+// RefreshDiskMetaStamp updates the meta-file slot of an armed disk baseline
+// after a listing-only sidecar write when the on-disk meta still proves the
+// same revision and content digest this session persisted.
+func (s *Session) RefreshDiskMetaStamp(path string) {
+	if s == nil || strings.TrimSpace(path) == "" {
+		return
+	}
+	unlock, err := LockSessionMetaPath(path)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	meta, ok, err := loadBranchMetaRetry(path)
+	if err != nil || !ok {
+		return
+	}
+	info, err := os.Stat(store.SessionMeta(path))
+	if err != nil {
+		return
+	}
+	metaStamp := stampFromFileInfo(info, nil)
+	key := canonicalSessionSavePath(path)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.persisted.ok || !s.persisted.saveVerified || !s.persisted.revisionKnown || !s.persisted.disk.armed {
+		return
+	}
+	if s.persisted.path != key || s.persisted.revision != meta.Revision || strings.TrimSpace(meta.ContentDigest) != digestString(s.persisted.digest) {
+		return
+	}
+	s.persisted.disk.stamp[2] = metaStamp
 }
 
 // diskPrefixLen is how many leading messages the next save must account for to
