@@ -177,10 +177,14 @@ func TestFoldedProgressNamesChangedFilesAndPassedChecks(t *testing.T) {
 			t.Fatalf("progress record lacks %q:\n%s", want, got)
 		}
 	}
-	for _, not := range []string{"only_read.go", "go vet"} {
-		if strings.Contains(got, not) {
-			t.Fatalf("progress record lists %q, which is neither a change nor a pass:\n%s", not, got)
-		}
+	if strings.Contains(got, "only_read.go") {
+		t.Fatalf("progress record lists a file that was only read:\n%s", got)
+	}
+	if failing := noteSection(got, failingHeading); failing != "  - go vet ./... (changes after it ran)" {
+		t.Fatalf("failing checks = %q, want the vet run alone:\n%s", failing, got)
+	}
+	if strings.Contains(noteSection(got, passedHeading), "go vet") {
+		t.Fatalf("a failed check is listed as passed:\n%s", got)
 	}
 }
 
@@ -336,10 +340,16 @@ func TestFoldedProgressTrustsTheHostsVerificationVerdict(t *testing.T) {
 			t.Fatalf("progress record lacks %q:\n%s", want, got)
 		}
 	}
-	for _, not := range []string{"go test ./a", "go vet ./b", "go test ./failed"} {
+	for _, not := range []string{"go test ./a", "go vet ./b"} {
 		if strings.Contains(got, not) {
-			t.Fatalf("progress record tells the model %q passed against the host's verdict:\n%s", not, got)
+			t.Fatalf("progress record gives %q an outcome the host never reached:\n%s", not, got)
 		}
+	}
+	if failing := noteSection(got, failingHeading); failing != "  - go test ./failed" {
+		t.Fatalf("failing checks = %q, want the host's one failure:\n%s", failing, got)
+	}
+	if strings.Contains(noteSection(got, passedHeading), "go test ./failed") {
+		t.Fatalf("a failed check is listed as passed:\n%s", got)
 	}
 }
 

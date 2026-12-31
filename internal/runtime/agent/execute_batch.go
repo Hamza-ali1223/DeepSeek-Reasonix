@@ -213,7 +213,7 @@ func (a *Agent) executeBatch(ctx context.Context, turn *turnRuntime, calls []pro
 	}
 	cancelled := false
 	markCancelled := func(start int) {
-		markCancelledFrom(ctx, start, calls, results, outcomes)
+		markCancelledFrom(ctx, start, calls, results, outcomes, a.svc.tools)
 		cancelled = true
 	}
 
@@ -588,7 +588,7 @@ func markDeferredAfterDecision(start int, calls []provider.ToolCall, results []s
 }
 
 // markCancelledFrom closes out the calls a cancellation reached before they ran.
-func markCancelledFrom(ctx context.Context, start int, calls []provider.ToolCall, results []string, outcomes []toolOutcome) {
+func markCancelledFrom(ctx context.Context, start int, calls []provider.ToolCall, results []string, outcomes []toolOutcome, tools *tool.Registry) {
 	errMsg := context.Canceled.Error()
 	if err := ctx.Err(); err != nil {
 		errMsg = err.Error()
@@ -597,6 +597,18 @@ func markCancelledFrom(ctx context.Context, start int, calls []provider.ToolCall
 	for j := start; j < len(calls); j++ {
 		results[j] = output
 		outcomes[j] = toolOutcome{output: output, errMsg: errMsg}
+		if tool.IsShellTool(calls[j].Name) {
+			args := json.RawMessage(calls[j].ExecutionArguments())
+			var resolved tool.Tool
+			if tools != nil {
+				resolved, _, _ = tools.ResolveCall(calls[j].Name)
+			}
+			ex := refusedShellExecution(resolved, args, tool.ShellPhaseCancellation)
+			if bashDeclaredCheck(args) != "" || evidence.CommandRunsVerification(bashCommandFromArgs(args)) {
+				ex.Verification = tool.ShellVerificationNotRun
+			}
+			outcomes[j].execution = ex
+		}
 	}
 }
 
