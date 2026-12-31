@@ -36,10 +36,60 @@ func shortHash(v any) string {
 	return fmt.Sprintf("%x", h[:8])
 }
 
+type captureShapeEntry struct {
+	systemHash [sha256.Size]byte
+	schemas    []provider.ToolSchema
+	shape      PrefixShape
+}
+
+const maxCaptureShapeCache = 4
+
+var (
+	captureShapeMu    sync.Mutex
+	captureShapeCache []captureShapeEntry
+)
+
+func toolSchemasEqual(a, b []provider.ToolSchema) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Name != b[i].Name || a[i].Description != b[i].Description || string(a[i].Parameters) != string(b[i].Parameters) {
+			return false
+		}
+	}
+	return true
+}
+
+func cloneToolSchemas(schemas []provider.ToolSchema) []provider.ToolSchema {
+	out := make([]provider.ToolSchema, len(schemas))
+	for i, s := range schemas {
+		out[i] = provider.ToolSchema{
+			Name:        s.Name,
+			Description: s.Description,
+			Parameters:  append(json.RawMessage(nil), s.Parameters...),
+		}
+	}
+	return out
+}
+
 // CaptureShape takes a snapshot of the current prefix state.
 func CaptureShape(systemPrompt string, schemas []provider.ToolSchema, rewriteVersion int) PrefixShape {
-	toolsJSON := NormalizedToolSchemas(schemas)
-	return PrefixShape{
+	sysSum := sha256.Sum256([]byte(systemPrompt))
+	captureShapeMu.Lock()
+	for i := range captureShapeCache {
+		if captureShapeCache[i].systemHash == sysSum && toolSchemasEqual(captureShapeCache[i].schemas, schemas) {
+			cached := captureShapeCache[i].shape
+			captureShapeMu.Unlock()
+			cached.LogRewriteVersion = rewriteVersion
+			return cached
+		}
+	}
+	captureShapeMu.Unlock()
+
+	cloned := cloneToolSchemas(schemas)
+	toolsJSON := NormalizedToolSchemas(cloned)
+	shape := PrefixShape{
 		SystemHash: shortHash(systemPrompt),
 		ToolsHash:  shortHash(string(toolsJSON)),
 		PrefixHash: shortHash(map[string]any{
@@ -49,6 +99,23 @@ func CaptureShape(systemPrompt string, schemas []provider.ToolSchema, rewriteVer
 		LogRewriteVersion: rewriteVersion,
 		ToolSchemaTokens:  tokencount.Text(string(toolsJSON)),
 	}
+	captureShapeMu.Lock()
+	if len(captureShapeCache) >= maxCaptureShapeCache {
+		copy(captureShapeCache, captureShapeCache[1:])
+		captureShapeCache[len(captureShapeCache)-1] = captureShapeEntry{
+			systemHash: sysSum,
+			schemas:    cloned,
+			shape:      shape,
+		}
+	} else {
+		captureShapeCache = append(captureShapeCache, captureShapeEntry{
+			systemHash: sysSum,
+			schemas:    cloned,
+			shape:      shape,
+		})
+	}
+	captureShapeMu.Unlock()
+	return shape
 }
 
 // NormalizedToolSchemas returns the exact JSON ToolsHash covers, so a recorder
@@ -115,7 +182,8 @@ func (c *bodyChainCache) Compute(msgs []provider.Message) []string {
 		chain[i] = acc
 	}
 	stored := make([]provider.Message, n)
-	for i := range n {
+	copy(stored, c.msgs[:matched])
+	for i := matched; i < n; i++ {
 		stored[i] = cloneMessageForBodyChain(msgs[i])
 	}
 	c.msgs = stored

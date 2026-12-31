@@ -1,7 +1,10 @@
 package boot
 
 import (
+	"crypto/sha256"
 	"slices"
+	"strings"
+	"sync"
 
 	"reasonix/internal/base/tokencount"
 	"reasonix/internal/contract/ablation"
@@ -165,6 +168,35 @@ func ApplyProviderToolSurface(reg *tool.Registry, mode tooldelivery.Mode, spec T
 	reg.SetProviderVisibleTools(allow)
 }
 
+type surfaceEstimateKey struct {
+	reg                  *tool.Registry
+	schemaRev            uint64
+	systemHash           [sha256.Size]byte
+	mode                 tooldelivery.Mode
+	goalTurnsUnreachable bool
+	evidenceOff          bool
+	pinnedKey            string
+}
+
+var (
+	surfaceEstimateMu    sync.Mutex
+	surfaceEstimateCache = make(map[surfaceEstimateKey]ToolSurfaceEstimate, 8)
+)
+
+func pinnedMCPKey(pinned map[string]bool) string {
+	if len(pinned) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(pinned))
+	for k, ok := range pinned {
+		if ok {
+			names = append(names, k)
+		}
+	}
+	slices.Sort(names)
+	return strings.Join(names, "\x00")
+}
+
 // EstimateProviderSurfaceTokens computes the Turn-1 System + Tools token count
 // and visible tool count for mode without mutating reg.
 func EstimateProviderSurfaceTokens(reg *tool.Registry, systemPrompt string, mode tooldelivery.Mode, spec ToolSurfaceSpec) ToolSurfaceEstimate {
@@ -173,15 +205,40 @@ func EstimateProviderSurfaceTokens(reg *tool.Registry, systemPrompt string, mode
 		sys := tokencount.Text(systemPrompt)
 		return ToolSurfaceEstimate{Mode: norm, TotalTokens: sys}
 	}
+	key := surfaceEstimateKey{
+		reg:                  reg,
+		schemaRev:            reg.SchemaRevision(),
+		systemHash:           sha256.Sum256([]byte(systemPrompt)),
+		mode:                 norm,
+		goalTurnsUnreachable: spec.GoalTurnsUnreachable,
+		evidenceOff:          spec.Ablation.Off(ablation.Evidence),
+		pinnedKey:            pinnedMCPKey(spec.PinnedMCP),
+	}
+	surfaceEstimateMu.Lock()
+	if cached, ok := surfaceEstimateCache[key]; ok {
+		surfaceEstimateMu.Unlock()
+		return cached
+	}
+	surfaceEstimateMu.Unlock()
+
 	allow := ComputeProviderToolSurface(reg, norm, spec)
 	schemas := reg.SchemasFor(allow)
 	toolsJSON := agent.NormalizedToolSchemas(schemas)
 	toolTokens := tokencount.Text(string(toolsJSON))
 	sysTokens := tokencount.Text(systemPrompt)
-	return ToolSurfaceEstimate{
+	est := ToolSurfaceEstimate{
 		Mode:        norm,
 		TotalTokens: sysTokens + toolTokens,
 		ToolTokens:  toolTokens,
 		ToolCount:   len(schemas),
 	}
+	if reg.SchemaRevision() == key.schemaRev {
+		surfaceEstimateMu.Lock()
+		if len(surfaceEstimateCache) >= 32 {
+			clear(surfaceEstimateCache)
+		}
+		surfaceEstimateCache[key] = est
+		surfaceEstimateMu.Unlock()
+	}
+	return est
 }
