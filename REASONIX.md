@@ -321,6 +321,14 @@ Use `go test ./path/to/target/` to detect cycles **before** pushing. A `[setup f
 - **One force-push per round of review feedback.** Multiple force-pushes destroy review history and confuse reviewers.
 - **Keep the PR diff minimal.** Only the files relevant to the PR's purpose — no stray changes from other branches.
 - **Amend, don't add commits, for review feedback** — keeps the commit history clean.
+- **Every PR into `studio` carries a release-note card**: add
+  `release-notes/studio/unreleased/<number>-<topic>.md` with one line per
+  language (`- 修复：… (#123)。` then `- Fixed: … (#123).`), written for a user.
+  If users would notice nothing, apply the `no-release-note` label instead.
+- **The release-note card is checked on the PR** by
+  `scripts/check-pr-release-note.mjs`; `.github/pull_request_template.md` lists
+  the prefixes. `gh pr create --body` skips that template, so follow its
+  sections by hand.
 
 ## Change discipline
 

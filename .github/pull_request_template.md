@@ -39,6 +39,21 @@ or the website pages.
 - Hiding or removing a visible control needs a linked issue and a release-notes line naming it. Do not retire UI with `display: none !important` or a feature flag.
 - If a row of `docs/STUDIO_PARITY.md` changes, update it here.
 
+## Release note
+
+<!--
+A pull request into `studio` adds a card at
+`release-notes/studio/unreleased/<number>-<topic>.md`, one line per language:
+
+- 修复：… (#123)。
+- Fixed: … (#123).
+
+Prefixes: 新增/Added, 改进/Improved, 修复/Fixed, 移除/Removed. If users would
+notice nothing, apply the `no-release-note` label instead.
+-->
+
+- Card: `release-notes/studio/unreleased/` / `no-release-note`
+
 ## Issues
 
 <!--
