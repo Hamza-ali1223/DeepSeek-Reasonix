@@ -1,2 +1,0 @@
-- 修复：打开、关闭右侧工作台（文件树、浏览器、终端）或按 Ctrl+3 / Ctrl+1 切换时不再出现闪烁与重排跳动 (#136)。
-- Fixed: eliminated flicker and layout snap-back when closing the right-side Workbench (Explorer, Browser, Terminals) or toggling with Ctrl+3 / Ctrl+1 (#136).

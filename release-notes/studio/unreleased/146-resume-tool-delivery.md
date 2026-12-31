@@ -1,2 +1,0 @@
-- 修复：恢复使用完整工具模式的会话时，不再被静默改成精简模式；切换分支、命令行恢复、复制会话和跨项目移动会话同样保留原模式 (#146)。
-- Fixed: reopening a chat that uses full tool delivery no longer silently turns it into a minimal one; switching branches, resuming from the command line, copying a session and moving it between projects keep the mode too (#146).

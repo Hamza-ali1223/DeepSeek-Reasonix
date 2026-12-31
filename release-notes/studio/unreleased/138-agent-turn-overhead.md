@@ -1,2 +1,0 @@
-- 优化：缓存提示词前缀形状与工具 Token 估算，并复用对话体哈希前缀，显著降低长对话每轮 CPU 与内存开销 (#138)。
-- Performance: memoized prefix-shape and tool-surface token estimates and reused matched prefixes in `bodyChainCache`, cutting repeated per-turn and `/status` polling overhead (#138).

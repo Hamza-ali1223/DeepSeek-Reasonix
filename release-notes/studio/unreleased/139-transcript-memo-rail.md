@@ -1,2 +1,0 @@
-- 改进：大幅减少中长对话流式输出时的界面重绘与右侧导览条重复布局计算，滚动和输入更跟手 (#139)。
-- Improved: significantly reduced UI re-renders and sidebar minimap layout recalculations while streaming in medium-to-long conversations (#139).

@@ -1,2 +1,0 @@
-- 改进：长代码块在流式输出期间更流畅，折叠状态仅渲染预览行，减少大段代码和推理内容造成的卡顿 (#140)。
-- Improved: smoother streaming for long code blocks and reasoning traces, and collapsed code blocks now render only the preview lines until expanded (#140).

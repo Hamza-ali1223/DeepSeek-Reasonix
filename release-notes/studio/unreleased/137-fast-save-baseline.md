@@ -1,2 +1,0 @@
-- 优化：修复会话保存的快速路径基线被元数据更新失效的问题，并在恢复会话后启用快速保存，长对话保存速度提升 2 倍以上且内存分配减少超过 80% (#137)。
-- Performance: restored the fast-save disk baseline across listing metadata updates and clean session loads, making long-chat saves 2x+ faster with over 80% fewer allocations (#137).

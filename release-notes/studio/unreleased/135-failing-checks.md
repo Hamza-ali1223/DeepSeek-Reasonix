@@ -1,2 +1,0 @@
-- 修复：长对话被压缩后，AI 仍会记得哪些检查还没有通过；检查之后通过了，就会从列表中移除。只是在后台启动、尚无结果的检查不再被当作已通过 (#135)。
-- Fixed: after a long chat is summarized, the AI still knows which checks were failing, and a check leaves that list once it passes. A check that was only started in the background is no longer counted as passed (#135).
