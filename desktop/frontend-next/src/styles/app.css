@@ -4019,7 +4019,7 @@
   .pane[data-off] .glowring i,
   .pane[data-off] :is(.await i, .caret) { animation-play-state: paused !important }
 
-  .pane:not([data-off]) { view-transition-name: pane }
+  [data-vt="pane"] .pane:not([data-off]) { view-transition-name: pane }
   [data-vt="tab"] .pane:not([data-off]) .scroll[data-pane]:not([hidden]) { view-transition-name: tabbody }
   [data-vt="tab"] .pane:has(> .pbody[data-dock]) > .scroll[data-pane="browser"] { view-transition-name: none }
   [data-vt="tab"]::view-transition-old(tabbody) { animation: m-exit var(--t-line) var(--ease-in) both }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { listenAction } from "./listen";
 
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32,7 +32,7 @@ export function leave(el: Element | null, then: () => void) {
 /** Fades the canvas in when the selected tab changes, never when it is first drawn. */
 export function useSwitchFade(ref: RefObject<HTMLElement | null>, key: string) {
   const last = useRef(key);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (last.current === key) return;
     last.current = key;
     const el = ref.current;
@@ -64,22 +64,56 @@ export function useOverflowTabs(keys: string[]): [RefObject<HTMLDivElement | nul
   return [strip, hidden];
 }
 
+const leaving = new WeakMap<HTMLElement, Animation>();
+
+/** Cancels any in-flight slideAway animation so its dismiss callback will not fire. */
+export function cancelSlideAway(el: HTMLElement | null) {
+  if (!el) return;
+  const active = leaving.get(el);
+  if (active) {
+    leaving.delete(el);
+    active.cancel();
+  }
+}
+
 /** Slides the workbench in from the right when it is brought out, never when it is
  *  drawn already out, so a window that opens with it open does not move. */
 export function useOpenSlide(ref: RefObject<HTMLElement | null>, shown: boolean) {
   const was = useRef(shown);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const opened = !was.current && shown;
     was.current = shown;
     const el = ref.current;
-    if (opened && el && typeof el.animate === "function" && !still()) {
-      el.animate([{ transform: "translateX(24px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "cubic-bezier(.2,0,0,1)" });
+    if (!el) return;
+    if (opened) {
+      cancelSlideAway(el);
+      if (typeof el.getAnimations === "function") {
+        for (const a of el.getAnimations()) a.cancel();
+      }
+      if (typeof el.animate === "function" && !still()) {
+        el.animate([{ transform: "translateX(24px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "cubic-bezier(.2,0,0,1)" });
+      }
     }
+    return () => {
+      cancelSlideAway(el);
+    };
   }, [ref, shown]);
 }
 
 /** Slides the workbench back out before it is put away; at once when motion is reduced. */
 export function slideAway(el: HTMLElement | null, then: () => void) {
   if (!el || typeof el.animate !== "function" || still()) return then();
-  el.animate([{ transform: "none", opacity: 1 }, { transform: "translateX(24px)", opacity: 0 }], { duration: 160, easing: "ease-in" }).finished.then(then, then);
+  if (leaving.has(el)) return;
+  const anim = el.animate([{ transform: "none", opacity: 1 }, { transform: "translateX(24px)", opacity: 0 }], { duration: 160, easing: "ease-in", fill: "forwards" });
+  leaving.set(el, anim);
+  anim.finished.then(
+    () => {
+      if (leaving.get(el) !== anim) return;
+      leaving.delete(el);
+      then();
+    },
+    () => {
+      if (leaving.get(el) === anim) leaving.delete(el);
+    },
+  );
 }

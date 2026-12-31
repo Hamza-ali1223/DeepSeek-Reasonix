@@ -50,8 +50,9 @@ export function TerminalView({ port, info, shown, scheme, shells, onLoadShells, 
   const [failure, setFailure] = useState("");
   const [size, setSize] = useState(terminalSize);
   const [round, setRound] = useState(0);
-  const latest = useRef({ onCommand, onOpenPage });
-  latest.current = { onCommand, onOpenPage };
+  const latest = useRef({ onCommand, onOpenPage, shown });
+  latest.current = { onCommand, onOpenPage, shown };
+  const fitFrame = useRef(0);
 
   const ended = exit ?? (info.running ? null : info.exitCode ?? 0);
 
@@ -75,7 +76,7 @@ export function TerminalView({ port, info, shown, scheme, shells, onLoadShells, 
     xterm.open(host);
     term.current = xterm;
     fit.current = fitter;
-    fitter.fit();
+    if (host.offsetParent && host.clientWidth > 0 && host.clientHeight > 0) fitter.fit();
     void port.resizeTerminal(info.id, xterm.cols, xterm.rows).catch(() => {});
     xterm.onData((data) => {
       void port.terminalInput(info.id, data).catch(() => {});
@@ -98,11 +99,19 @@ export function TerminalView({ port, info, shown, scheme, shells, onLoadShells, 
       }
       return true;
     });
-    watch.current = new ResizeObserver(() => { if (host.offsetParent) fitter.fit(); });
+    watch.current = new ResizeObserver(() => {
+      if (!latest.current.shown || !host.offsetParent) return;
+      if (fitFrame.current) cancelAnimationFrame(fitFrame.current);
+      fitFrame.current = requestAnimationFrame(() => {
+        fitFrame.current = 0;
+        if (latest.current.shown && host.offsetParent && host.clientWidth > 0 && host.clientHeight > 0) fitter.fit();
+      });
+    });
     watch.current.observe(host);
   }, [shown, port, info.id]);
 
   useEffect(() => () => {
+    if (fitFrame.current) cancelAnimationFrame(fitFrame.current);
     stream.current?.close();
     watch.current?.disconnect();
     term.current?.dispose();
@@ -116,10 +125,15 @@ export function TerminalView({ port, info, shown, scheme, shells, onLoadShells, 
   }, [scheme]);
 
   useEffect(() => {
+    if (!shown && fitFrame.current) {
+      cancelAnimationFrame(fitFrame.current);
+      fitFrame.current = 0;
+    }
     const xterm = term.current;
+    const host = screen.current;
     if (!xterm) return;
     xterm.options.fontSize = size;
-    fit.current?.fit();
+    if (shown && host && host.offsetParent && host.clientWidth > 0 && host.clientHeight > 0) fit.current?.fit();
   }, [size, shown]);
 
   // Reading starts when the tab is in front and stops when it is not, so a
