@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="docs/logo-ghost-wave-effect.svg" alt="Reasonix" width="360"/>
+  <img src="docs/logo-orbital-lens.svg" alt="Reasonix orbital lens logo" width="140"/>
 </p>
+
+<h1 align="center">Reasonix</h1>
 
 > [!NOTE]
 > **This is a community-maintained fork of Reasonix.** Upstream
