@@ -5,7 +5,9 @@
 <h1 align="center">Reasonix</h1>
 
 > [!NOTE]
-> **本仓库是 Reasonix 的社区维护分支。** 上游（[esengine/DeepSeek-Reasonix](https://github.com/esengine/DeepSeek-Reasonix)）已于 2026-11-12 以 v2.61.0 停止维护，因此本分支继续为个人与社区维护该项目。目前仅提供 Windows 预编译版本；macOS 与 Linux 请从源码构建，详见下方[本仓库说明](#本仓库说明)。
+> **本仓库是 Reasonix 的社区维护分支。** 上游（[esengine/DeepSeek-Reasonix](https://github.com/esengine/DeepSeek-Reasonix)）已于 2026-11-12 以 v2.61.0 停止维护，因此本分支继续为个人与社区维护该项目。
+>
+> 目前提供 Windows 与 Linux 预编译版本；macOS 请从源码构建。详见下方[本仓库说明](#本仓库说明)和[本分支新增了什么](#本分支新增了什么)。
 
 <p align="center">
   <a href="./README.md">English</a>
@@ -44,7 +46,7 @@
 <p align="center"><strong>开源 · MIT · 程序跑在你电脑上，模型自选</strong></p>
 <h3 align="center">终端、桌面、浏览器、编辑器里都能用的 AI 编程助手。</h3>
 <p align="center">它会读你的项目、改文件、跑命令和测试。每一步先问你，或在你划定的范围内自己做，由你选；它用编辑工具改过的文件可以退回去。第一次用，从桌面应用 Studio 开始。</p>
-<p align="center">维护者：<strong>Huahui Yu</strong>。</p>
+<p align="center">维护者：<a href="https://github.com/Hamza-ali1223"><strong>@Hamza-ali1223</strong></a> · 原作者：<strong>Huahui Yu</strong>。</p>
 
 ## 它是什么
 
@@ -56,14 +58,59 @@ Reasonix 是一个开源的 AI 编程助手。程序跑在你的电脑上；AI �
 
 本仓库由 [@Hamza-ali1223](https://github.com/Hamza-ali1223) 维护，是 Reasonix 的延续，供个人使用，也供社区中仍需要该项目的人使用。上游作者已于 2026-11-12 在 v2.61.0 之后突然停止维护；上游 Issue 不再处理，也不会再有上游版本发布。
 
-- **代码沿用上游原样。** 这里的改动是在其之上做修复与新增，而非重写，因此现有指南与文档仍适用于你运行的程序——第一项改动是在 Studio 中渲染 `svg` 围栏。
-- **目前提供 Windows 版本。** 每次合并到 `studio` 都会发布一个 [`fork-v*` 版本](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases)，包含 CLI（`windows/amd64` 与 `windows/arm64`）、Studio 安装包与便携版 zip，并附带 `SHA256SUMS`。
-- **macOS 与 Linux 请从源码构建。** 这两个平台暂无预编译版本，步骤见[从源码构建](#从源码构建)；Linux 的 webview 依赖与构建标签见 [Studio 构建指南](./desktop/README.md#prerequisites)。
+- **建立在上游代码之上。** 这里的改动是修复与新增，而非重写，因此现有指南与文档仍适用于你运行的程序。具体改动见[本分支新增了什么](#本分支新增了什么)。
+- **目前提供 Windows 与 Linux 版本。** 每个 [`fork-v*` 版本](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases)都包含两个平台的 CLI 与 Studio，并附带 `SHA256SUMS`。安装包种类见[安装](#安装)。
+- **发布由标签决定。** 没有发布标签的 Pull Request 合并后不会单独发版，而是随下一个版本一起发布。需要发版时，请在合并前加上 `release:patch`、`release:minor` 或 `release:major`。
+- **macOS 请从源码构建。** 该平台暂无预编译版本，步骤见[从源码构建](#从源码构建)；Linux 的 webview 依赖与构建标签见 [Studio 构建指南](./desktop/README.md#prerequisites)。
 - **版本号独立。** 分支版本为 `fork-vX.Y.Z`，不会与上游的 `studio-v*` 冲突；较大的版本跳跃会在合并前的 Pull Request 中标注。
-- **贡献者分开记录。** 致谢表中的名字组成并塑造了上游的 Reasonix；本分支产生的工作单独列在其下方。
 - **欢迎提交 Issue 与 Pull Request，** 但不承诺响应时间。
 
 Reasonix 采用 MIT 协议，本分支继续沿用该协议。
+
+## 本分支新增了什么
+
+以下是上游停止维护后在本仓库落地的主要工作，截至 `fork-v4.3.2`。各版本的改动见[发布页](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases)。
+
+### 规划与委派
+
+- **Agent + Planner**：一个模型负责调研和写方案，另一个负责执行。两个模型和调研预算都由你定，批准后可以切换到 Agent。在 Agent 模式下也可以向规划器征求建议。
+- **后台子智能体**：子智能体可以跨轮次继续工作。运行中可以给它补充指示，它也能提前汇报；已完成的还能接着用。
+- **方案不丢**：已批准方案的限制在重启后仍然有效，清单步骤在编辑和回放后仍保持同一标识。
+
+### Studio
+
+- **对话里直接看图**：Mermaid 图和 SVG 动画直接显示在回复中，支持缩放、拖动和全屏。
+- **实时 HTML 画布**：AI 可以在沙箱里画出可交互的页面，显示在对话中或侧栏里。
+- **更清爽的工作台**：资源管理器把更改、历史和文件分成标签页，更改列表也能使用文件菜单。Office 预览中选中的内容可以引用到对话里。
+- **自己的外观**：轨道透镜标志会显示 AI 正在做什么；上下文用量改为进度条，有 17 种样式可选。
+
+### 速度与长对话
+
+- **用起来更流畅**：输入、流式输出、长代码块和工作台开关时的重绘更少。
+- **底层更轻**：保存长对话、计算 token 和推送实时更新时，重复工作更少。
+- **记得更牢**：长对话被摘要后，AI 仍然知道哪些检查没有通过。恢复较早的大型会话时，会提示你先压缩。
+
+### 安全与控制
+
+- **先问，而不是直接拒绝**：在工作区之外写入或递归删除时，会弹出审批卡片。允许写入某个文件夹，不等于允许删除它。
+- **更谨慎的电脑操作**：有多个窗口匹配时，AI 会拿到候选列表，而不是去猜。它也可以在后台拖动。
+
+### 模型、工具与 mod
+
+- **Claude 提示词缓存**：缓存点放在长期不变的内容上，缓存有效期可以设置。
+- **工具加载**：新对话可以只带精简工具、其余按需加载，也可以一开始就带上全部工具。这个选择会跟随该对话。
+- **决策对比**：AI 可以根据有来源的数字比较选项，保存对比结果，并用它核对自己的回答。
+- **Claude Code mod**：Studio 可以运行这类 mod。此功能默认关闭，因为 mod 以完全信任的方式在沙箱外运行。
+
+### 终端
+
+- **1.x 命令回来了**：终端补齐了 1.x 的命令，包括在 `/mcp` 中添加 MCP server。
+- **导出与升级**：`/export` 可保存为 Markdown 或 JSON；`reasonix upgrade` 读取本分支的发布。
+
+### 发布
+
+- **带签名的 Studio 更新**：Studio 从本分支的发布获取更新、显示更新说明，也可以退回较早的版本。
+- **Windows CLI 自带网页**：下载的是 zip 包，无需另外构建即可使用浏览器界面。
 
 ## 你能得到什么
 
@@ -147,18 +194,18 @@ Reasonix 分为两条版本线，调整的原因见[版本路线公告](https://
 从最新的 [分支发布](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases) 下载对应平台的安装包（标签为 `fork-v*`）：
 
 > [!NOTE]
-> **本分支只提供 Windows 安装包。** macOS 与 Linux 请[从源码构建](#从源码构建)；表格列出同一份代码可产出的平台。
+> **本分支不提供 macOS 安装包。** macOS 请[从源码构建](#从源码构建)；表格列出同一份代码可产出的平台。
 
 | 平台 | 安装包 | 架构 |
 | --- | --- | --- |
 | macOS | 从源码构建 | Apple Silicon（`arm64`）/ Intel（`amd64`） |
 | Windows | 安装器 `-installer.exe` 或便携 `.zip` | x64 |
-| Linux | 从源码构建 | x64（`amd64`）/ ARM64（`arm64`，aarch64） |
+| Linux | `.deb`、`.rpm` 或 `.AppImage` | x64（`amd64`）/ ARM64（`arm64`，aarch64） |
 
-分支发布包未签名，附有 `SHA256SUMS`。应用内更新仍指向上游的更新源，因此不会提供分支版本：
-请手动下载下一个 `fork-v*` 版本安装。
+分支安装包没有代码签名证书，附有 `SHA256SUMS`。通过 Windows 安装器或 `amd64` 的 `.deb` 安装的 Studio
+可以在应用内更新，安装前会校验本分支的签名；其他安装包请手动更新。早于 `fork-v4.1.0` 的版本需要先手动安装一次新版本。
 
-分支发布同时提供 2.x 的 `reasonix` CLI，仅限 `windows × amd64|arm64`。
+分支发布同时提供 2.x 的 `reasonix` CLI，支持 `windows|linux × amd64|arm64`。
 
 ### Reasonix 1.x（稳定版）
 
@@ -284,7 +331,13 @@ CLI 进阶用法和详细配置见 **[CLI 命令参考](./docs/CLI.zh-CN.md)**�
 | [**par73e**](https://github.com/par73e) | [**Bernardxu123**](https://github.com/Bernardxu123) | [**lancy69**](https://github.com/lancy69) | [**Guan0923**](https://github.com/Guan0923) |
 <!-- reasonix-top-contributors:end -->
 
-特别感谢 [**Bernardxu123**](https://github.com/Bernardxu123) 设计的项目 logo和开场视频。
+特别感谢 [**Bernardxu123**](https://github.com/Bernardxu123) 设计的原项目 logo 和开场视频。
+
+**本分支的工作也离不开其他人：**
+
+- [**FuchaZ**](https://github.com/FuchaZ)：移植到这里的修复与性能改进。
+- [**lancy69**](https://github.com/lancy69)：Mermaid 渲染。
+- [**maqsoodmaka0-dotcom**](https://github.com/maqsoodmaka0-dotcom)：资源管理器标签页和上下文进度条。
 
 <p align="center">
   <a href="https://github.com/Hamza-ali1223/DeepSeek-Reasonix/graphs/contributors">
