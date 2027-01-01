@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="160" height="160" fill="none" role="img" aria-label="Orbital lens">
+  <style>
+    .a,.b,.c{transform-origin:32px 32px}
+    .a{animation:s 16s linear infinite}
+    .b{animation:s 22s linear infinite reverse}
+    .c{animation:p 4s ease-in-out infinite}
+    @keyframes s{to{transform:rotate(360deg)}}
+    @keyframes p{50%{opacity:.78}}
+    @media (prefers-reduced-motion:reduce){.a,.b,.c{animation:none}}
+  </style>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1B2D4B"/><stop offset=".52" stop-color="#101B2F"/><stop offset="1" stop-color="#090F1B"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="4" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E2EFFF" stop-opacity=".64"/><stop offset=".45" stop-color="#E2EFFF" stop-opacity=".1"/><stop offset="1" stop-color="#60A5FA" stop-opacity=".52"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#7DD3FC" stop-opacity=".72"/><stop offset=".52" stop-color="#3B82F6" stop-opacity=".28"/><stop offset="1" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)"/>
+  <rect x="2.65" y="2.65" width="58.7" height="58.7" rx="14.35" stroke="url(#rim)" stroke-width="1.3"/>
+  <circle cx="32" cy="32" r="22.5" stroke="#fff" stroke-opacity=".06" stroke-width=".8"/>
+  <g class="a"><path transform="rotate(-34 32 32)" d="M11.5 32A20.5 8.2 0 0 1 52.5 32" stroke="#9AC0FA" stroke-opacity=".52" stroke-width="2.6" stroke-linecap="round"/></g>
+  <g class="b"><path transform="rotate(34 32 32)" d="M11.5 32A20.5 8.2 0 0 1 52.5 32" stroke="#7DD3FC" stroke-opacity=".5" stroke-width="2.6" stroke-linecap="round"/></g>
+  <g class="c">
+    <circle cx="32" cy="32" r="17" fill="url(#glow)" opacity=".88"/>
+    <path d="M32 19L35.6 28.4 32 32 28.4 28.4Z" fill="#fff"/>
+    <path d="M45 32L35.6 28.4 32 32 35.6 35.6Z" fill="#7DD3FC"/>
+    <path d="M32 45L35.6 35.6 32 32 28.4 35.6Z" fill="#60A5FA"/>
+    <path d="M19 32L28.4 28.4 32 32 28.4 35.6Z" fill="#D8E8FF"/>
+  </g>
+  <g class="b">
+    <g transform="rotate(34 32 32)" stroke-linecap="round">
+      <path d="M52.5 32A20.5 8.2 0 0 1 11.5 32" stroke="#D8E8FF" stroke-width="3.3"/>
+      <path d="M48.6 34.5A19.4 7.3 0 0 1 15.8 34.7" stroke="#fff" stroke-opacity=".58" stroke-width=".95"/>
+    </g>
+  </g>
+  <g class="a">
+    <g transform="rotate(-34 32 32)" stroke-linecap="round">
+      <path d="M52.5 32A20.5 8.2 0 0 1 11.5 32" stroke="#7DD3FC" stroke-width="3.6"/>
+      <path d="M48.8 34.6A19.4 7.3 0 0 1 16 34.8" stroke="#fff" stroke-opacity=".78" stroke-width="1"/>
+    </g>
+    <circle cx="46.2" cy="22.4" r="2.3" fill="#fff"/>
+  </g>
+</svg>

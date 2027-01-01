@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="docs/logo-ghost-wave-effect.svg" alt="Reasonix" width="360"/>
+  <img src="docs/logo-orbital-lens.svg" alt="Reasonix 轨道透镜标志" width="140"/>
 </p>
+
+<h1 align="center">Reasonix</h1>
 
 > [!NOTE]
 > **本仓库是 Reasonix 的社区维护分支。** 上游（[esengine/DeepSeek-Reasonix](https://github.com/esengine/DeepSeek-Reasonix)）已于 2026-11-12 以 v2.61.0 停止维护，因此本分支继续为个人与社区维护该项目。目前仅提供 Windows 预编译版本；macOS 与 Linux 请从源码构建，详见下方[本仓库说明](#本仓库说明)。
