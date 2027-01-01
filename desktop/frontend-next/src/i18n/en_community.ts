@@ -16,5 +16,4 @@ export const EN_COMMUNITY: Record<string, string> = {
   "显示二维码": "Show QR code",
   "收起二维码": "Hide QR code",
   "抖音二维码": "Douyin QR code",
-  "作者与维护者": "Author and maintainer",
 };

@@ -80,14 +80,17 @@ describe("community and contributors", () => {
     expect(container.innerHTML).not.toMatch(/douyin\.com/);
   });
 
-  it("links the author to their GitHub profile through the host", async () => {
+  it.each([
+    ["维护者", "Hamza-ali1223"],
+    ["原作者", "esengine"],
+  ])("names the %s and links %s to their GitHub profile through the host", async (role, login) => {
     const openExternal = vi.fn(async () => {});
     render(<AuthorLine port={portWith(openExternal)} />);
-    expect(screen.getByText("作者与维护者")).toBeTruthy();
-    const link = screen.getByRole("link", { name: "esengine" });
-    expect(link.getAttribute("href")).toBe("https://github.com/esengine");
+    const link = screen.getByRole("link", { name: login });
+    expect(screen.getByText(role).nextElementSibling).toBe(link);
+    expect(link.getAttribute("href")).toBe(`https://github.com/${login}`);
     await userEvent.click(link);
-    expect(openExternal).toHaveBeenCalledWith("https://github.com/esengine");
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(`https://github.com/${login}`);
   });
 
   it("lists contributors as links to their exact profiles", async () => {

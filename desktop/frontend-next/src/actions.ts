@@ -309,7 +309,6 @@ export const ACTIONS: UIAction[] = [
   { id: "community.contributors", kind: "shell-native", target: "none", proof: "interaction" },
   { id: "community.profile", kind: "shell-native", target: "entity", proof: "interaction" },
   { id: "community.douyin-qr", kind: "view", target: "none", proof: "interaction" },
-  { id: "community.author", kind: "shell-native", target: "none", proof: "interaction" },
   { id: "community.more", kind: "view", target: "none", proof: "interaction" },
   { id: "sponsor.paypal", kind: "shell-native", target: "none", proof: "interaction" },
   { id: "sponsor.qr", kind: "view", target: "none", proof: "interaction" },
