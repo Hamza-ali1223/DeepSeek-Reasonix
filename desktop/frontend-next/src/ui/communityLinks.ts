@@ -6,6 +6,8 @@ export const COMMUNITY = {
   qqJoin: "https://qm.qq.com/q/i59b0z2R8s",
   douyinName: "做游戏的小鱼",
   douyinId: "22703872788",
+  maintainer: "Hamza-ali1223",
+  maintainerUrl: "https://github.com/Hamza-ali1223",
   author: "esengine",
   authorUrl: "https://github.com/esengine",
   discord: "https://discord.gg/XF78rEME2D",
