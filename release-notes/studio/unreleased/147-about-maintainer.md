@@ -1,0 +1,2 @@
+- 改进：「关于」页现在分别列出本分支的维护者和 Reasonix 的原作者 (#147)。
+- Improved: the About page now lists this fork's maintainer and Reasonix's original author separately (#147).
