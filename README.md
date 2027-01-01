@@ -10,8 +10,8 @@
 > stopped maintenance on 2026-11-12 with v2.61.0, so this fork carries the project
 > forward for personal and community use.
 >
-> Prebuilt releases are Windows-only for now; macOS and Linux builds come from
-> source — see [This fork](#this-fork) below.
+> Prebuilt releases cover Windows and Linux; macOS builds come from source. See
+> [This fork](#this-fork) and [What this fork adds](#what-this-fork-adds) below.
 
 <p align="center">
   <strong>English</strong>
@@ -50,7 +50,7 @@
 <p align="center"><strong>Open source · MIT · runs on your computer, model of your choice</strong></p>
 <h3 align="center">An open-source coding agent for your terminal, desktop, browser and editor.</h3>
 <p align="center">It reads your project, edits files and runs commands and tests. Have it ask before each step, or work on its own within limits you set. Files its edit tools changed can be rewound. New here? Start with the Studio desktop app.</p>
-<p align="center">Maintained by <strong>Huahui Yu</strong>.</p>
+<p align="center">Maintained by <a href="https://github.com/Hamza-ali1223"><strong>@Hamza-ali1223</strong></a> · originally created by <strong>Huahui Yu</strong>.</p>
 
 <br/>
 
@@ -69,20 +69,20 @@ the community who still wants the project.
 Upstream was discontinued abruptly by its author on 2026-11-12 after v2.61.0; its
 issues are no longer triaged and no further upstream releases will be made.
 
-- **The code is upstream's, as written.** Changes here are fixes and additions on top
-  of it rather than a rewrite, so the guides and docs still describe what you run —
-  the first such change is rendering `svg` fences in Studio.
-- **Windows builds ship today.** Opt-in releases from `studio` publish a
+- **Built on upstream's code.** Changes here are fixes and additions on top of it
+  rather than a rewrite, so the guides and docs still describe what you run.
+  [What this fork adds](#what-this-fork-adds) lists them.
+- **Windows and Linux builds ship today.** Each
   [`fork-v*` release](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases)
-  with the CLI (`windows/amd64` and `windows/arm64`), plus the Studio installer and
-  portable zip, with `SHA256SUMS`.
+  carries the CLI and Studio for both, with `SHA256SUMS`. See [Install](#install)
+  for the packages.
 - **Releases are opt-in by label.** Pull requests merged without a release label
   cut no release of their own — they accumulate and ship in the next release's
   changelog. Add `release:patch`, `release:minor`, or `release:major` before
   merging when you want that merge to cut a release.
-- **macOS and Linux come from source.** No prebuilt fork packages for those platforms
-  yet. Build them with the steps under [Build from source](#build-from-source); the
-  same code produces Studio there too.
+- **macOS comes from source.** There are no prebuilt fork packages for it yet. Build
+  it with the steps under [Build from source](#build-from-source); the same code
+  produces Studio there too.
 - **Linux webview dependencies and build tags** are covered in the
   [Studio build guide](./desktop/README.md#prerequisites).
 - **Versioning is separate.** Fork releases are `fork-vX.Y.Z`, never upstream's
@@ -95,6 +95,74 @@ issues are no longer triaged and no further upstream releases will be made.
 - **Issues and pull requests are welcome,** though there is no promised response time.
 
 Reasonix is MIT-licensed, and this fork keeps that licence.
+
+## What this fork adds
+
+The main work that has landed here since upstream stopped, up to `fork-v4.3.2`. The
+[releases page](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases) has the
+changes in each version.
+
+### Planning and delegation
+
+- **Agent + Planner.** One model researches and writes the plan, another carries it
+  out. You choose both, set the research budget, and can switch to Agent once you
+  approve. In Agent mode the planner can also be asked for advice.
+- **Background subagents.** Subagents keep working across turns. You can send one
+  guidance while it runs, it can report back early, and a finished one can be resumed.
+- **Plans that hold.** An approved plan's limits survive a restart, and checklist steps
+  keep a stable identity across edits and replays.
+
+### Studio
+
+- **Pictures in the chat.** Mermaid diagrams and animated SVG render in the reply, with
+  zoom, pan and full screen.
+- **Live HTML canvas.** The agent can draw an interactive page in a sandbox, shown
+  inline or in the side pane.
+- **A tidier Workbench.** The Explorer shows Changes, History and Files as tabs, and
+  changed files share the file menu. You can quote a selection from an Office preview.
+- **A look of its own.** The orbital lens shows what the agent is doing, and the context
+  reading is a bar with 17 designs to choose from.
+
+### Speed and long chats
+
+- **Smoother to use.** Typing, streaming, long code blocks and the Workbench toggle do
+  less redrawing.
+- **Lighter underneath.** Saving a long chat, counting tokens and sending live updates
+  repeat less work.
+- **Better memory.** After a long chat is summarized, the agent still knows which checks
+  were failing. Resuming an old, large session offers to compact it first.
+
+### Safety and control
+
+- **Ask, not refuse.** A write or recursive delete outside the workspace brings up an
+  approval card. Approving writes to a folder does not approve deleting it.
+- **Careful computer use.** When several windows match, the agent gets a list to choose
+  from instead of guessing. It can also drag in the background.
+
+### Models, tools and mods
+
+- **Claude prompt caching.** Cache points sit on content that lasts, and the cache
+  lifetime is a setting.
+- **Tool delivery.** Start a chat with a minimal tool set that loads more on demand, or
+  with the full set. The choice stays with that chat.
+- **Decision comparison.** The agent can compare options from sourced numbers, save the
+  comparison, and check its answer against it.
+- **Claude Code mods.** Studio can run them. This is off by default, because a mod runs
+  with full trust and outside the sandbox.
+
+### Terminal
+
+- **1.x commands are back.** The terminal covers the 1.x command set, including adding an
+  MCP server from `/mcp`.
+- **Export and upgrade.** `/export` saves Markdown or JSON, and `reasonix upgrade` reads
+  this fork's releases.
+
+### Releases
+
+- **Signed Studio updates.** Studio updates from this fork's releases, shows their notes,
+  and can go back to an earlier version.
+- **Windows CLI with the web page inside.** The download is a zip, so the browser
+  interface works without a separate build.
 
 ## What you get
 
@@ -186,20 +254,21 @@ Download the package for your platform from the latest
 (tagged `fork-v*`):
 
 > [!NOTE]
-> **Windows packages only in this fork.** macOS and Linux build from source
+> **No macOS packages in this fork.** macOS builds from source
 > ([below](#build-from-source)); the table lists what the same code produces.
 
 | Platform | Package | Architecture |
 | --- | --- | --- |
 | macOS | Build from source | Apple Silicon (`arm64`) / Intel (`amd64`) |
 | Windows | Installer `-installer.exe` or portable `.zip` | x64 |
-| Linux | Build from source | x64 (`amd64`) / ARM64 (`arm64`, aarch64) |
+| Linux | `.deb`, `.rpm` or `.AppImage` | x64 (`amd64`) / ARM64 (`arm64`, aarch64) |
 
-Fork packages are unsigned and ship with `SHA256SUMS`. The in-app updater still
-points at upstream's feed, so it will not offer fork releases: install the next
-`fork-v*` release by hand.
+Fork packages are not code-signed and ship with `SHA256SUMS`. Studio can install
+updates itself from the Windows installer and the `amd64` `.deb`, and checks this
+fork's signature first. Update any other package by hand. A build older than
+`fork-v4.1.0` needs one manual install before updates work.
 
-A fork release carries the 2.x `reasonix` CLI for `windows × amd64|arm64`.
+A fork release carries the 2.x `reasonix` CLI for `windows|linux × amd64|arm64`.
 
 ### Reasonix 1.x (stable)
 
@@ -334,7 +403,14 @@ contributor graph is on
 | [**par73e**](https://github.com/par73e) | [**Bernardxu123**](https://github.com/Bernardxu123) | [**lancy69**](https://github.com/lancy69) | [**Guan0923**](https://github.com/Guan0923) |
 <!-- reasonix-top-contributors:end -->
 
-Special thanks to [**Bernardxu123**](https://github.com/Bernardxu123) for designing the project logo and intro video.
+Special thanks to [**Bernardxu123**](https://github.com/Bernardxu123) for designing the original project logo and intro video.
+
+**Work on this fork also builds on others:**
+
+- [**FuchaZ**](https://github.com/FuchaZ): fixes and speedups ported here.
+- [**lancy69**](https://github.com/lancy69): the Mermaid rendering.
+- [**maqsoodmaka0-dotcom**](https://github.com/maqsoodmaka0-dotcom): the Explorer tabs
+  and the context bar.
 
 <p align="center">
   <a href="https://github.com/Hamza-ali1223/DeepSeek-Reasonix/graphs/contributors">
