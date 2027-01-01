@@ -2,7 +2,7 @@
 owner: @Hamza-ali1223
 backup: @SivanCola
 status: active
-reviewed: 2026-11-27
+reviewed: 2027-01-01
 ---
 
 # 1.x maintenance boundary
@@ -19,7 +19,7 @@ This contract defines which Reasonix version line this fork maintains and what a
 | V2 | This fork MUST NOT schedule or dispatch 1.x monitoring while it does not maintain a forked `main-v2` branch. |
 | V3 | Before 1.x monitoring is enabled, the fork MUST contain the `main-v2` branch and both target workflows, `app-memory.yml` and `diagnostic-overhead.yml`, on its default branch. |
 | V4 | A maintainer restoring 1.x monitoring MUST review each workflow's permissions, required secrets, and targets before enabling its schedule. |
-| V5 | The README MUST identify 1.x as upstream-maintained and link to this contract while this fork's support remains limited to 2.x. |
+| V5 | The README MUST state that 1.x is discontinued upstream and not maintained here, and link to this contract while this fork's support remains limited to 2.x. |
 
 ## Enforcement
 

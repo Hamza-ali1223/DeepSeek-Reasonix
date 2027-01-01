@@ -34,11 +34,6 @@
   <a href="https://github.com/Hamza-ali1223/DeepSeek-Reasonix/graphs/contributors"><img src="https://img.shields.io/github/contributors/Hamza-ali1223/DeepSeek-Reasonix.svg?style=flat-square&color=bc8cff&labelColor=161b22&logo=github&logoColor=white" alt="contributors"/></a>
 </p>
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/27020?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-27020" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/27020/monthly?language=Go" alt="esengine/DeepSeek-Reasonix | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/27020?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-27020" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/27020" alt="esengine/DeepSeek-Reasonix | Trendshift" width="250" height="55"/></a>
-</p>
-
 <br/>
 
 <p align="center"><strong>开源 · MIT · 程序跑在你电脑上，模型自选</strong></p>
@@ -59,8 +54,9 @@ Reasonix 是一个开源的 AI 编程助手。程序跑在你的电脑上；AI �
 - **建立在上游代码之上。** 这里的改动是修复与新增，而非重写，因此现有指南与文档仍适用于你运行的程序。具体改动见[本分支新增了什么](#本分支新增了什么)。
 - **目前提供 Windows 与 Linux 版本。** 每个 [`fork-v*` 版本](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases)都包含两个平台的 CLI 与 Studio，并附带 `SHA256SUMS`。安装包种类见[安装](#安装)。
 - **发布由标签决定。** 没有发布标签的 Pull Request 合并后不会单独发版，而是随下一个版本一起发布。需要发版时，请在合并前加上 `release:patch`、`release:minor` 或 `release:major`。
-- **macOS 请从源码构建。** 该平台暂无预编译版本，步骤见[从源码构建](#从源码构建)；Linux 的 webview 依赖与构建标签见 [Studio 构建指南](./desktop/README.md#prerequisites)。
-- **版本号独立。** 分支版本为 `fork-vX.Y.Z`，不会与上游的 `studio-v*` 冲突；较大的版本跳跃会在合并前的 Pull Request 中标注。
+- **macOS 请从源码构建。** 该平台暂无预编译版本，步骤见[从源码构建](#从源码构建)。
+- **版本号独立。** 分支版本为 `fork-vX.Y.Z`，不会与上游的 `studio-v*` 混淆。它延续 2.x 的代码，但单独编号，因此 `fork-v4.3.2` 比上游的 v2.61.0 更新。
+- **本分支只维护 2.x。** Reasonix 1.x 已被上游停止维护，本分支也不维护，详见[版本](#版本)。若要在本仓库恢复 1.x 支持，请先阅读[1.x 维护契约](./docs/fork_docs/V1_MAINTENANCE_CONTRACT.md)。
 - **欢迎提交 Issue 与 Pull Request，** 但不承诺响应时间。
 
 Reasonix 采用 MIT 协议，本分支继续沿用该协议。
@@ -140,7 +136,7 @@ Reasonix 采用 MIT 协议，本分支继续沿用该协议。
 
 DeepSeek Harness（`dsh`）可以通过 ACP 把任务交给 Reasonix 作为子智能体去做。本仓库为此发布了一个插件索引：
 
-1. 在运行 `dsh` 的机器上先运行 `reasonix setup`。在 DSH 网页界面打开“自定义插件市场”（插件，更多），再到 Discover 页添加这个索引：`https://raw.githubusercontent.com/esengine/DeepSeek-Reasonix/studio/integrations/dsh-plugin/market-index.json`
+1. 在运行 `dsh` 的机器上先运行 `reasonix setup`。在 DSH 网页界面打开“自定义插件市场”（插件，更多），再到 Discover 页添加这个索引：`https://raw.githubusercontent.com/Hamza-ali1223/DeepSeek-Reasonix/studio/integrations/dsh-plugin/market-index.json`
 2. 从中安装“Reasonix subagent”。
 3. 打开这个插件的页面，把它的开关打开。关着的时候模型没有 `reasonix` 工具，可能改在自己的 shell 里直接运行 `reasonix -p`，看起来像委派，其实不是。
 
@@ -148,24 +144,18 @@ DeepSeek Harness（`dsh`）可以通过 ACP 把任务交给 Reasonix 作为子�
 
 ## 版本
 
-Reasonix 分为两条版本线，调整的原因见[版本路线公告](https://github.com/esengine/DeepSeek-Reasonix/discussions/10748)。
+上游曾有 1.x 和 2.x 两条版本线，现已全部停止维护。本分支延续 2.x。
 
 | 版本线 | 分支 | 状态 | 获取方式 |
 | --- | --- | --- | --- |
-| **Reasonix 2.x** | `studio`（当前分支） | 活跃开发（本分支） | [分支发布页](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases) |
-| **Reasonix 1.x** | [`main-v2`](https://github.com/esengine/DeepSeek-Reasonix/tree/main-v2) | 由上游维护；本分支不维护 | `npm i -g reasonix` · [桌面端下载](https://reasonix.io/?download=desktop#start) |
+| **Reasonix 2.x** | `studio`（当前分支） | 由本分支维护 | [分支发布页](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases) |
+| **Reasonix 1.x** | 上游归档中的 [`main-v2`](https://github.com/esengine/DeepSeek-Reasonix/tree/main-v2) | 已停止维护；最后版本为 2026-11-02 的 1.39.11 | [见下文](#reasonix-1x已停止维护) |
 
-本分支仅维护 Studio 2.x，不维护 1.x，也不会运行其 nightly 监控。若要在本仓库恢复 1.x 支持，请先阅读[1.x 维护契约](./docs/fork_docs/V1_MAINTENANCE_CONTRACT.md)。
+- **第一次使用**：请使用本分支的 2.x 版本，只有它还会得到本项目的修复。
+- **还在用 1.x**：它不会再收到任何修复，包括安全修复，请计划迁移到 2.x。
+- **通过 npm 或 Homebrew 安装的**：两者都停在上游最后的 2.61.0。本分支不在那里发布，请改装分支版本以获得这里的改动。
 
-- **想要稳定**：继续使用 1.x。它会持续收到 Bug 修复、Provider / API 兼容、
-  更新器和安全修复，但不再扩展核心架构。
-- **想体验新架构**：使用 2.x Reasonix Studio。它仍在快速迭代，欢迎反馈问题。
-
-1.x 中有价值的修复、测试和行为会逐项 review，适合新架构的会迁移或重新实现到 2.x。
-
-- [从 1.x 迁移到 2.x](./docs/MIGRATING.md)（英文）：两条线共用哪些数据，以及如何在同一台
-  机器上同时使用而不丢会话。
-- [2.x 路线图](./docs/ROADMAP.md)（英文）：2.x 还要交付什么、如何发布、哪些决定尚未做出。
+[从 1.x 迁移到 2.x](./docs/MIGRATING.md)（英文）说明两条线共用哪些数据，以及如何在同一台机器上同时使用而不丢会话。
 
 ## 特性
 
@@ -180,7 +170,7 @@ Reasonix 分为两条版本线，调整的原因见[版本路线公告](https://
 - **缓存友好的上下文维护**：启动时注入稳定的环境摘要；旧工具输出会先 snip/prune，
   再进入摘要 compaction；内置工具 schema 合约有文档和回归测试保护。
 - **零摩擦分发**：`CGO_ENABLED=0` 单二进制；一条命令交叉编译到六个目标平台。
-  产物是完全自包含的静态二进制——目标机器上除二进制本身外无需安装任何东西。
+  产物是完全自包含的静态二进制。浏览器界面还需要分支发布包中附带的 `frontend-next/dist` 文件夹。
 
 ## 安装
 
@@ -205,22 +195,23 @@ Reasonix 分为两条版本线，调整的原因见[版本路线公告](https://
 
 分支发布同时提供 2.x 的 `reasonix` CLI，支持 `windows|linux × amd64|arm64`。
 
-### Reasonix 1.x（稳定版）
+### Reasonix 1.x（已停止维护）
 
-1.x CLI 在任意支持的平台上都可以通过 npm 安装，macOS 也可以使用 Homebrew：
+1.x 不会再有修复，只有仍然依赖它时才需要安装。最后版本是 1.39.11：
 
 ```sh
-npm i -g reasonix                  # 任意系统;自动拉取对应平台的原生二进制
-brew install esengine/reasonix/reasonix   # macOS
+npm i -g reasonix@legacy-v1        # 任意系统；最后的 1.x CLI
 ```
 
-1.x 桌面端请前往[官方下载页](https://reasonix.io/?download=desktop#start)。
-Windows 安装器使用 Certum 代码签名证书签名。
+不加 `@legacy-v1` 时，npm 安装的是上游最后的 2.x CLI。最后的 1.x [CLI](https://github.com/esengine/DeepSeek-Reasonix/releases/tag/v1.39.11)
+和[桌面端](https://github.com/esengine/DeepSeek-Reasonix/releases/tag/desktop-v1.39.11)也可以在上游归档的发布中找到。
 
 ### VS Code 扩展
 
 扩展不内置 CLI，而是启动本机的 `reasonix acp` 后端，并提供原生聊天、编辑器
-上下文、工具调用审批、模型选择和工作区会话。请先安装 1.x CLI。
+上下文、工具调用审批、模型选择和工作区会话。请先安装 `reasonix` CLI。
+
+扩展是独立项目，不由本分支维护。它是为 1.x CLI 编写的，其说明要求 Reasonix 1.0 或更高版本。
 
 - **VS Code：** [从 Visual Studio Marketplace 安装](https://marketplace.visualstudio.com/items?itemName=SivanLiu.reasonix-agent)
 - **VSCodium / Eclipse Theia：** [从 Open VSX Registry 安装](https://open-vsx.org/extension/SivanLiu/reasonix-agent)
@@ -228,7 +219,7 @@ Windows 安装器使用 Certum 代码签名证书签名。
 
 ### 从源码构建
 
-克隆仓库；`studio` 构建 2.x，`main-v2` 构建 1.x：
+克隆仓库，并在 `studio` 分支上构建：
 
 ```sh
 git clone https://github.com/Hamza-ali1223/DeepSeek-Reasonix.git
@@ -238,7 +229,7 @@ git switch studio
 
 #### CLI
 
-CLI 构建需要 **Go 1.25+**。模块固定了 `toolchain`，保持 `GOTOOLCHAIN=auto`
+CLI 构建需要 **Go 1.26+**。模块固定了 `toolchain`，保持 `GOTOOLCHAIN=auto`
 即可让 Go 自动下载对应工具链，也可以手动安装。
 
 ```sh
@@ -251,10 +242,10 @@ make cross      # -> dist/（darwin|linux|windows × amd64|arm64）
 Studio 的前端还需要 **Node 24+ 与 pnpm 10**（`npm install -g pnpm@10`）。
 
 ```sh
-make studio
+make studio     # 构建并打开 Studio
 ```
 
-各平台的 webview 依赖和 Linux 构建标签见 [Studio 构建指南](desktop/README.md#prerequisites)。
+开发 Studio 的说明见 [Studio 构建指南](desktop/README.md#prerequisites)。
 
 ## 快速开始
 
@@ -290,8 +281,7 @@ CLI 进阶用法和详细配置见 **[CLI 命令参考](./docs/CLI.zh-CN.md)**�
 - **工程与迁移：** [规格](./docs/SPEC.md) ·
   [任务合约与暂停策略](./docs/TASK_CONTRACT.md) ·
   [工具合约](./docs/TOOL_CONTRACT.md) ·
-  [从 1.x 迁移到 2.x](./docs/MIGRATING.md) ·
-  [2.x 路线图](./docs/ROADMAP.md)
+  [从 1.x 迁移到 2.x](./docs/MIGRATING.md)
 - **扩展开发：** [扩展概览](./docs/EXTENSIONS.md) ·
   [插件包与 Manifest v1](./docs/PLUGIN_PACKAGES.md) ·
   [Extension Protocol](./docs/EXTENSION_PROTOCOL.md) ·
