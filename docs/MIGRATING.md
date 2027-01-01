@@ -2,7 +2,7 @@
 owner: @esengine
 backup: @SivanCola
 status: active
-reviewed: 2026-10-04
+reviewed: 2027-01-01
 ---
 
 # Moving from Reasonix 1.x to 2.x
@@ -11,18 +11,16 @@ reviewed: 2026-10-04
 
 This guide is for people who run Reasonix 1.x and want to try or move to 2.x. It lists what the two lines share, what does not carry over, and the steps to run both on one machine.
 
-- Why there are two release lines: the [version roadmap announcement](https://github.com/esengine/DeepSeek-Reasonix/discussions/10748).
-- What 2.x still has to deliver: the [roadmap](./ROADMAP.md).
+Upstream stopped both lines on 2026-11-12. This fork continues 2.x; nobody maintains 1.x.
 
 ## Release lines
 
 | | Reasonix 1.x | Reasonix 2.x |
 | --- | --- | --- |
 | Branch | `main-v2` | `studio` (default) |
-| Status | Maintenance / stable | Active development |
-| Desktop app | 1.x desktop, from the [download page](https://reasonix.io/?download=desktop#start) | Reasonix Studio, from the [`studio-v2.*` releases](https://github.com/esengine/DeepSeek-Reasonix/releases?q=studio-v&expanded=true) |
-| CLI | `npm i -g reasonix`, or `brew install esengine/reasonix/reasonix` | Archives attached to each `studio-v2.*` release |
-| Issue label | `v2` | `v3` |
+| Status | Discontinued; last release 1.39.11 | Maintained by this fork |
+| Desktop app | [`desktop-v1.39.11`](https://github.com/esengine/DeepSeek-Reasonix/releases/tag/desktop-v1.39.11) | Reasonix Studio, from the [`fork-v*` releases](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases) |
+| CLI | `npm i -g reasonix@legacy-v1` | Archives attached to each `fork-v*` release |
 
 ## What the two lines share
 
@@ -108,7 +106,7 @@ To make a script behave as it did in 1.x, trust the folder once (`reasonix trust
 
 ## Steps: run 2.x beside 1.x
 
-1. Download Reasonix Studio for your platform from the latest [`studio-v2.*` release](https://github.com/esengine/DeepSeek-Reasonix/releases?q=studio-v&expanded=true) and install it. Studio updates itself after that.
+1. Download Reasonix Studio for your platform from the latest [`fork-v*` release](https://github.com/Hamza-ali1223/DeepSeek-Reasonix/releases) and install it. macOS has no package; [build it from source](../README.md#build-from-source).
 2. For the 2.x terminal UI, download the `reasonix` archive for your platform from the same release and unpack it into a directory of your choice.
 3. Start the 2.x terminal UI from the unpacked directory:
 
@@ -116,9 +114,9 @@ To make a script behave as it did in 1.x, trust the folder once (`reasonix trust
    ./reasonix tui
    ```
 
-4. Report 2.x problems with **Version line: 2.x** in the issue form, and the version from Studio's settings or `reasonix --version`.
+4. Report problems in this fork's issues, with the version from Studio's settings or `reasonix --version`.
 
 ## Steps: go back to 1.x
 
-1. Keep using the 1.x desktop app or `reasonix` from npm or Homebrew. Config, keys, skills and memory are the same files.
+1. Use the 1.x desktop app, or install the 1.x CLI with `npm i -g reasonix@legacy-v1`. Plain `npm i -g reasonix` and Homebrew install 2.61.0. Config, keys, skills and memory are the same files.
 2. Sessions 2.x saved open in 1.x. 1.x 1.38.8 or later copies them into `sessions-v4` first (rule S3).
