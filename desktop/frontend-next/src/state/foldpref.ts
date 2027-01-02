@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useRef, useSyncExternalStore } from "react";
 import type { Item } from "./session_types";
 import { foldModes, onFoldModesChange, receiptPrefOf, showsThinkingPreview, type Fold, type FoldMode, type FoldModes, type ReceiptPref, type ReceiptState } from "./prefs";
 
@@ -54,9 +54,11 @@ export function liveWork(items: readonly Item[], running: boolean): ReadonlySet<
 
 /** liveWork held by identity while its members stay the same, so a streamed
  *  token does not hand every activity group a new set to re-render on. */
-export function useLiveWork(items: readonly Item[], running: boolean): ReadonlySet<string> {
+export function useLiveWork(items: readonly Item[], running: boolean, revision?: number): ReadonlySet<string> {
   const held = useRef<ReadonlySet<string>>(NONE);
-  const next = liveWork(items, running);
+  /* eslint-disable react-hooks/exhaustive-deps */
+  const next = useMemo(() => liveWork(items, running), [revision !== undefined ? revision : items, running]);
+  /* eslint-enable react-hooks/exhaustive-deps */
   if (next.size !== held.current.size || [...next].some((id) => !held.current.has(id))) held.current = next;
   return held.current;
 }

@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from "react";
+import { memo, useId, type CSSProperties } from "react";
 import { t } from "../i18n";
 import type { AgentPort, WorkspaceGit } from "../port/port";
 import { Picker, type MenuItem } from "./Menu";
@@ -50,7 +50,7 @@ function fitCard(anchor: HTMLDivElement) {
 // The composer's branch chip: the workspace's branch as git itself names it,
 // and the menu that moves the session to another one. The reading lives in
 // the pane's tree refresh; this component owns only the choosing.
-export function BranchChip({ port, git, changeCount, countElsewhere = false, onChanged, onSwitched, onError }: Props) {
+export const BranchChip = memo(function BranchChip({ port, git, changeCount, countElsewhere = false, onChanged, onSwitched, onError }: Props) {
   const branchTipId = useId();
   const { locals, moving, loadBranches, switchTo } = useWorkspaceBranches(port, onChanged, onSwitched, onError);
   const busy = moving !== null;
@@ -126,4 +126,4 @@ export function BranchChip({ port, git, changeCount, countElsewhere = false, onC
       </div>
     </div>
   );
-}
+});

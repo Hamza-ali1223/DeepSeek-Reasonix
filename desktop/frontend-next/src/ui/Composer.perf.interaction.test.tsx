@@ -6,6 +6,7 @@ import "./testkit";
 import { Composer } from "./Composer";
 import { ChipMirror } from "./ChipMirror";
 import { useFitHeight } from "./fitHeight";
+import { sameComposerStatus } from "./composerStatus";
 import { MockPort } from "../port/mock";
 import * as modelmenu from "./modelmenu";
 import type { Completion, ModelEntry } from "../port/port";
@@ -216,5 +217,24 @@ describe("composer keystroke efficiency", () => {
     expect(created).toBe(1);
     expect(disconnected).toBe(0);
     vi.unstubAllGlobals();
+  });
+
+  it("ignores usage, cost, and job churn in sameComposerStatus while detecting composer-visible changes", async () => {
+    const port = new MockPort();
+    const base = await port.status();
+    const usageMoved = {
+      ...base,
+      used: base.used + 5000,
+      cacheHit: base.cacheHit + 4000,
+      cacheMiss: base.cacheMiss + 200,
+      sessionUsage: { requests: 3, promptTokens: 5000, completionTokens: 900, cacheHit: 4000, cacheMiss: 200, totalTokens: 5900, workMs: 0, sources: [] },
+      jobs: [{ id: "j1", kind: "bash", label: "test", status: "running", startedAt: 1 }],
+    };
+    expect(sameComposerStatus(base, usageMoved)).toBe(true);
+    expect(sameComposerStatus(base, { ...base, modelRef: "p/other" })).toBe(false);
+    expect(sameComposerStatus(base, { ...base, plan: !base.plan })).toBe(false);
+    expect(sameComposerStatus(base, { ...base, toolApprovalMode: "yolo" })).toBe(false);
+    expect(sameComposerStatus(base, { ...base, toolDeliveryLocked: true })).toBe(false);
+    expect(sameComposerStatus(base, { ...base, running: !base.running })).toBe(false);
   });
 });

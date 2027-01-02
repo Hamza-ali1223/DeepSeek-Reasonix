@@ -29,3 +29,6 @@ export function speedOf(rows: TrajRow[]): SpeedSummary {
     average: candidate > 0 && candidate <= 1000 ? candidate : 0,
   };
 }
+
+export const sameSpeed = (a: SpeedSummary, b: SpeedSummary): boolean =>
+  a.firstToken === b.firstToken && a.output === b.output && a.modelSeconds === b.modelSeconds && a.average === b.average;

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import type { Item } from "../state/session";
 
 /** newAnswerAnchor names the item the "new answers start here" line sits above:
@@ -22,16 +22,30 @@ export function newAnswerAnchor(items: Item[], since: number): string | null {
  *  this window: a message sent after looking must not pull it down to itself.
  *  The held value is idempotent for a given render, so a repeated render is safe. */
 export function useFrozenNewAnswerAnchor(items: Item[], since: number | undefined, running: boolean): string | null {
-  const live = useMemo(() => (since === undefined ? null : newAnswerAnchor(items, since)), [items, since]);
-  const held = useRef<{ since: number | undefined; id: string | null; frozen: boolean }>({ since: undefined, id: null, frozen: false });
+  const held = useRef<{ since: number | undefined; items: Item[] | null; id: string | null; frozen: boolean }>({ since: undefined, items: null, id: null, frozen: false });
   const h = held.current;
+  if (since === undefined) {
+    h.since = undefined;
+    h.items = null;
+    h.id = null;
+    h.frozen = false;
+    return null;
+  }
   if (h.since !== since) {
     h.since = since;
-    h.id = live;
+    h.items = items;
+    h.id = newAnswerAnchor(items, since);
     h.frozen = running;
-  } else if (!h.frozen) {
-    if (running) h.frozen = true;
-    else h.id = live;
+    return h.id;
   }
-  return since === undefined ? null : h.frozen ? h.id : live;
+  if (h.frozen) return h.id;
+  if (running) {
+    h.frozen = true;
+    return h.id;
+  }
+  if (h.items !== items) {
+    h.items = items;
+    h.id = newAnswerAnchor(items, since);
+  }
+  return h.id;
 }

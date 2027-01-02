@@ -29,8 +29,9 @@ const OPENS_A_PAGE = "browser_open";
 /** Opens the browser column when the agent starts opening a page in the pane
  *  being looked at. Only a call seen running counts, so a transcript read back
  *  from history never opens it. */
-export function useRevealBrowserOpen(items: readonly Item[], active: boolean, reveal: () => void) {
+export function useRevealBrowserOpen(items: readonly Item[], active: boolean, reveal: () => void, revision?: number) {
   const seen = useRef(new Set<string>());
+  /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     for (const it of items) {
       if (it.t !== "tool" || !it.running) continue;
@@ -38,5 +39,6 @@ export function useRevealBrowserOpen(items: readonly Item[], active: boolean, re
       seen.current.add(it.id);
       if (active) reveal();
     }
-  }, [items, active, reveal]);
+  }, [revision !== undefined ? revision : items, active, reveal]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 }

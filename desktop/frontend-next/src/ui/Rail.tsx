@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { t } from "../i18n";
 import { renderedBox } from "./findland";
 import { StudioIcon } from "./StudioIcon";
@@ -108,7 +108,7 @@ const StarGlyph = () => (
   <StudioIcon name="sparkle" className="srail-star" />
 );
 
-export function Rail({ marks, total, scroll, flow, onJump, bound, scope, earlier = 0, onLoadEarlier }: Props) {
+export const Rail = memo(function Rail({ marks, total, scroll, flow, onJump, bound, scope, earlier = 0, onLoadEarlier }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [tops, setTops] = useState<number[]>([]);
   const [band, setBand] = useState<{ top: number; height: number } | null>(null);
@@ -386,4 +386,4 @@ export function Rail({ marks, total, scroll, flow, onJump, bound, scope, earlier
       )}
     </div>
   );
-}
+});

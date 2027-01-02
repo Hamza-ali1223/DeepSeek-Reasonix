@@ -48,6 +48,7 @@ import { glide, landingBox, renderedBox, useFindLanding, useFindPaint } from "./
 import { ScrollJump } from "./ScrollJump";
 import { landing as landingOf, type Direction } from "./jumpreach";
 import { chunkText, heldBlocks, type Held } from "./chunk_text";
+import { LiveToolProgressContext, useSyncLiveToolProgress } from "./liveToolProgress";
 
 interface Props {
   historyPaging?: HistoryPaging;
@@ -108,6 +109,7 @@ interface Props {
 }
 
 const NO_TAKEOVERS: Record<string, ExtensionSurface> = {};
+const NO_OWED = new Set<string>();
 export const Transcript = memo(function Transcript({ items: every, port, historyPaging, entering, onEntered, brought, revision, waiting, scroll, hidden, focus, find, query, onApprove, onFullAccess, onPlan, onAnswer, onForget, onSettings, onExtInvoke, onExtSubmit, reply, onResend, onWithdraw, takeovers = NO_TAKEOVERS, checkpoints, onPrepareRewind, onCommitRewind, onPrepareFileRevert, onCommitFileRevert, needsProject, onOpenProject, onKeepHere, onSuggest, foldWork = false, foldUserMessages = false, turnRunning = false, orbital, scope = "" }: Props) {
   // A block the selection touches must not leave the DOM. Unmounting the node a
   // selection is anchored to makes the browser remap that selection onto
@@ -116,7 +118,7 @@ export const Transcript = memo(function Transcript({ items: every, port, history
   // neither end inside it, is held as plain text from the data: mounting its
   // cards in one synchronous render is what made a long drag freeze.
   const [held, setHeld] = useState<Map<number, Held>>(new Map());
-  const { items, bar: earlierBar } = useEarlierFold(every);
+  const { items, bar: earlierBar } = useEarlierFold(every, revision);
 
   // Stick to the bottom only while the reader is already there; scrolling up
   // must not be yanked back by incoming frames.
@@ -308,6 +310,8 @@ export const Transcript = memo(function Transcript({ items: every, port, history
     if (at.current) follow();
   }, [hidden, follow]);
 
+  const liveProgress = useSyncLiveToolProgress(items, revision);
+
   // Before paint: the reader must never see a frame where new text landed and
   // the view had not caught up.
   useLayoutEffect(() => {
@@ -468,7 +472,7 @@ export const Transcript = memo(function Transcript({ items: every, port, history
   useEffect(() => {
     if (entering.length > 0) onEntered(entering);
   }, [entering, onEntered]);
-  const owed = useMemo(() => new Set(entering), [entering]);
+  const owed = useMemo(() => (entering.length ? new Set(entering) : NO_OWED), [entering]);
   const kept = useRef<Set<string>>(new Set());
   const echoes = useMemo(() => {
     const next = repeatedSpeakers(items);
@@ -484,13 +488,8 @@ export const Transcript = memo(function Transcript({ items: every, port, history
   const pendingSteers = useMemo(() => every.filter((it) => it.t === "user" && it.pending && it.queued === "steer"), [revision, every.length]);
 
   return (
-    <div
-      className="scroll"
-      id={scrollId}
-      data-pane="flow"
-      ref={scroll}
-      hidden={hidden}
-    >
+    <LiveToolProgressContext.Provider value={liveProgress}>
+    <div className="scroll" id={scrollId} data-pane="flow" ref={scroll} hidden={hidden}>
       <Rail marks={marks} total={items.length} scroll={scroll} flow={flow} onJump={jumpTo} bound={!hidden} scope={scope} earlier={historyPaging?.earlier ?? 0} onLoadEarlier={historyPaging?.hasMore ? loadOlder : undefined} />
       <div className="flow-edge" aria-hidden="true" />
       {/* 空转录是「窗口的空白」，壁纸该在那儿；一有内容它就是内容了。 */}
@@ -502,18 +501,14 @@ export const Transcript = memo(function Transcript({ items: every, port, history
         )}
         {blocks.map((block, i) => (
           <Block
-            key={blockKeys[i]}
-            items={block}
-            checkpoints={checkpoints}
-            watch={watch}
+            key={blockKeys[i]} items={block} checkpoints={checkpoints} watch={watch}
             // The block a new card lands in has no measured height yet, so it
             // mounts without waiting for the observer's first callback.
-            eager={i === blocks.length - 1}
-            keep={held.get(i)}
-            foldWork={foldWork}
+            eager={i === blocks.length - 1} keep={held.get(i)} foldWork={foldWork}
             tail={turnRunning && i === blocks.length - 1}
             orbital={i === blocks.length - 1 ? orbital : undefined}
             {...rowProps}
+            owed={owed.size > 0 && block.some((it) => owed.has(it.id)) ? owed : NO_OWED}
           />
         ))}
         {live && <Row it={live} {...rowProps} cp={checkpoints.get(live.id)} orbState={orbital && orbital.state !== "idle" ? orbital.state : "thinking"} />}
@@ -524,6 +519,7 @@ export const Transcript = memo(function Transcript({ items: every, port, history
       </div>
       <ScrollJump scroll={scroll} flow={flow} active={!hidden} onJump={jumpToward} />
     </div>
+    </LiveToolProgressContext.Provider>
   );
 });
 

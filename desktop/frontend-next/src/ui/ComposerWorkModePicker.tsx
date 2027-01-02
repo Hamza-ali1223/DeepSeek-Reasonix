@@ -1,8 +1,9 @@
+import { memo } from "react";
 import { t } from "../i18n";
 import { Picker } from "./Menu";
 import { StudioIcon } from "./StudioIcon";
 
-export function ComposerWorkModePicker({ mode, pending, onPick }: {
+export const ComposerWorkModePicker = memo(function ComposerWorkModePicker({ mode, pending, onPick }: {
   mode: "agent" | "plan" | "agent_planner";
   pending?: boolean;
   onPick: (value: string) => void;
@@ -30,4 +31,4 @@ export function ComposerWorkModePicker({ mode, pending, onPick }: {
       />
     </div>
   );
-}
+});

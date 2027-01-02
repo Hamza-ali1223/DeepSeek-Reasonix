@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
 import type { AgentPort, SessionStatus } from "../port/port";
@@ -34,7 +34,7 @@ function markUnconfinedSeen() {
   }
 }
 
-export function PostureNote({ port, status, onChanged }: {
+export const PostureNote = memo(function PostureNote({ port, status, onChanged }: {
   port: AgentPort;
   status: SessionStatus | null;
   onChanged: () => void;
@@ -70,4 +70,4 @@ export function PostureNote({ port, status, onChanged }: {
       <button data-action="posture-note.dismiss" onClick={() => { markUnconfinedSeen(); setHidden(true); }}>{t("common.got_it")}</button>
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n";
 import { currentStep, stepDone, stepLabel, type PlanStep } from "../state/session";
 import { onPlanProgressChange, showsPlanProgress } from "../state/prefs";
@@ -30,7 +30,7 @@ interface Props {
  *  question waiting on a person is read at the transcript's end, so the strip
  *  gives way to it. Mounted whether or not it is shown, so the fold survives a
  *  visit to another view. */
-export function PlanFold({ plan, planUpdated, goal, goalStatus, goalRuntime, shown, running, paused, cardInView, onJump, onGoal }: Props) {
+export const PlanFold = memo(function PlanFold({ plan, planUpdated, goal, goalStatus, goalRuntime, shown, running, paused, cardInView, onJump, onGoal }: Props) {
   const [open, setOpen] = useState(false);
   const progress = useSyncExternalStore(onPlanProgressChange, showsPlanProgress, showsPlanProgress);
   const bar = useRef<HTMLButtonElement>(null);
@@ -161,4 +161,4 @@ export function PlanFold({ plan, planUpdated, goal, goalStatus, goalRuntime, sho
       )}
     </div>
   );
-}
+});

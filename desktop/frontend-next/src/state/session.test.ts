@@ -865,6 +865,23 @@ describe("a running call's live output", () => {
     const s = run([full("c1"), chunk("step 1\n"), { kind: "tool_result", tool: { id: "c1", name: "bash", output: "all done" } } as SessionEvent]);
     expect(tools(s)[0].tool.output).toBe("all done");
   });
+
+  it("does not bump revision on plain in-place progress while bumping on orphan or subagent updates", () => {
+    const opened = run([full("c1")]);
+    const rev = opened.revision;
+    const mid = reduce(reduce(opened, chunk("a\n")), chunk("b\n"));
+    expect(mid.revision).toBe(rev);
+    expect(tools(mid)[0].tool.output).toBe("a\nb\n");
+
+    const orphan = reduce(initialState, chunk("orphan\n"));
+    expect(orphan.revision).toBe(1);
+
+    const sub = reduce(opened, {
+      kind: "tool_progress",
+      tool: { id: "c1", name: "reasonix.subagent.status", output: "running", profile: { model: "p/m", effort: "high" } },
+    } as SessionEvent);
+    expect(sub.revision).toBe(rev + 1);
+  });
 });
 
 // An error a read raised goes away when the same read next succeeds; one a

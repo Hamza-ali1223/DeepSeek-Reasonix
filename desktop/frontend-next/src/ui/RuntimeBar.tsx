@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { t } from "../i18n";
 import { EXTENSION_SKIPPED } from "../i18n/extension_skipped";
 import { leftoverDetail, noticeWording } from "../i18n/notice_wording";
@@ -12,7 +13,7 @@ import { StallBar, type StallAction } from "./StallBar";
 // dismissible, because reading it is the whole of the response it needs. The
 // headline is the kernel's code said in this window's language, and the kernel's
 // own English stands in for a code nothing here maps.
-export function RuntimeBar({ notices, onSeen, watch, onStall, onSettings }: {
+export const RuntimeBar = memo(function RuntimeBar({ notices, onSeen, watch, onStall, onSettings }: {
   notices: RuntimeNotice[];
   onSeen: (id: string) => void;
   watch?: Pick<SessionState, "stall" | "stallMuted">;
@@ -40,4 +41,4 @@ export function RuntimeBar({ notices, onSeen, watch, onStall, onSettings }: {
       })}
     </>
   );
-}
+});

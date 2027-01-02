@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { t } from "../i18n";
 import { StudioIcon } from "./StudioIcon";
 import { reason } from "../i18n/kernel";
@@ -15,7 +15,7 @@ interface Props {
   onBoundary?: () => void;
 }
 
-export function Policy({ port, status, onChanged, onBoundary }: Props) {
+export const Policy = memo(function Policy({ port, status, onChanged, onBoundary }: Props) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState("");
   const [refused, setRefused] = useState("");
@@ -90,4 +90,4 @@ export function Policy({ port, status, onChanged, onBoundary }: Props) {
       </div>
     </div>
   );
-}
+});

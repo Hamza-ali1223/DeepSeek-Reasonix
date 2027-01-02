@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { useFolded } from "./usefold";
 import { StopButton } from "./StopButton";
@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
 import { keepPasteAsFile, type PasteChip } from "./pastekeep";
-import type { AgentPort, ChipCall, SessionStatus, WorkMode, WorkspaceGit, WorkspaceInfo } from "../port/port";
+import type { AgentPort, ChipCall, SessionStatus, ToolDeliveryMode, WorkMode, WorkspaceGit, WorkspaceInfo } from "../port/port";
 import { ComposerWorkModePicker } from "./ComposerWorkModePicker";
 import { ToolDeliveryPicker } from "./ToolDeliveryPicker";
 import { BranchChip } from "./BranchChip";
@@ -266,7 +266,7 @@ export const Composer = memo(function Composer({ port, status, running, queued =
   // the CLI — the host saved the bytes, the turn parser resolves the token. A
   // held-back paste follows the typed text, which is where it reads as the
   // material the message is about rather than as part of the sentence.
-  const keepPaste = (chip: PasteChip) => keepPasteAsFile(port, chip, setShots);
+  const keepPaste = useCallback((chip: PasteChip) => keepPasteAsFile(port, chip, setShots), [port]);
 
   const send = () => {
     if (submittingRef.current || shots.some((c) => c.k === "attachment" && c.state !== "ready")) return;
@@ -450,6 +450,29 @@ export const Composer = memo(function Composer({ port, status, running, queued =
   const handleSelectModel = useCallback((ref: string) => change("model", () => port.setModel(ref)), [change, port]);
   const handleSelectEffort = useCallback((level: string) => change("effort", () => port.setEffort(level)), [change, port]);
   const handleSelectMode = useCallback((mode: Parameters<AgentPort["setModelMode"]>[0]) => change("mode", () => port.setModelMode(mode)), [change, port]);
+  const handleBoundary = useCallback(() => onSettings("tools:sandbox"), [onSettings]);
+  const handleRetryAttach = useCallback((c: Extract<Chip, { k: "attachment" }>) => {
+    if (!c.blob) return;
+    setShots((prev) => prev.map((x) => (x === c ? { ...x, state: "adding", error: "" } : x)));
+    upload(c.id, c.blob);
+  }, [upload]);
+  const handleUpdateQuote = useCallback((id: string, patch: Partial<Extract<Chip, { k: "quote" }>>) => {
+    setShots((prev) => prev.map((x) => (x.k === "quote" && x.id === id ? { ...x, ...patch } : x)));
+  }, []);
+  const handlePickWorkMode = useCallback((value: string) => {
+    if (value === "agent_planner") {
+      const choice = { port, id: crypto.getRandomValues(new Uint32Array(4)).join("-") };
+      if (status?.plan) change("plan", async () => { await port.setPlanMode(false); setPlannerChoice(choice); });
+      else setPlannerChoice(choice);
+    } else {
+      change("plan", async () => { setPlannerChoice(undefined); await port.setPlanMode(value === "plan"); });
+    }
+  }, [port, status?.plan, change]);
+  const handlePickDelivery = useCallback((mode: ToolDeliveryMode) => change("delivery", async () => {
+    try { await port.setToolDelivery(mode); }
+    catch (err) { void Promise.resolve(onChanged()); throw err; }
+  }), [change, port, onChanged]);
+  const fallbackSources = useMemo(() => ({ available: false, sourceRoot: status?.workspaceRoot ?? "", sources: [] }), [status?.workspaceRoot]);
 
   const adding = shots.some((c) => c.k === "attachment" && c.state === "adding");
   const failed = shots.some((c) => c.k === "attachment" && c.state === "failed");
@@ -501,14 +524,10 @@ export const Composer = memo(function Composer({ port, status, running, queued =
       <ComposerTray
         shots={shots}
         onDiscard={discard}
-        onRetry={(c) => {
-          if (!c.blob) return;
-          setShots((prev) => prev.map((x) => (x === c ? { ...x, state: "adding", error: "" } : x)));
-          upload(c.id, c.blob);
-        }}
+        onRetry={handleRetryAttach}
         onInsert={insert}
         onKeepPaste={keepPaste}
-        onUpdateQuote={(id, patch) => setShots((prev) => prev.map((x) => (x.k === "quote" && x.id === id ? { ...x, ...patch } : x)))}
+        onUpdateQuote={handleUpdateQuote}
         onJumpToTurn={onJumpToTurn}
       />
       {/* A warning cannot be the last horizontally scrolling attachment: that
@@ -677,20 +696,8 @@ export const Composer = memo(function Composer({ port, status, running, queued =
           </button>
           {onSide && <SideAskButton open={side} onToggle={onSide} panel={sidePanel} />}
           {refine.button}
-        <ComposerWorkModePicker mode={workMode ?? (status?.plan ? "plan" : "agent")} pending={busy["plan"]}
-          onPick={(value) => {
-            if (value === "agent_planner") {
-              const choice = { port, id: crypto.getRandomValues(new Uint32Array(4)).join("-") };
-              if (status?.plan) {
-                change("plan", async () => { await port.setPlanMode(false); setPlannerChoice(choice); });
-              } else {
-                setPlannerChoice(choice);
-              }
-            } else {
-              change("plan", async () => { setPlannerChoice(undefined); await port.setPlanMode(value === "plan"); });
-            }
-          }} />
-        {git?.repo && (worktree.sources || status?.workspaceRoot) ? <WorktreeChip port={port} workspace={workspace} onChanged={onChanged} onSwitched={onTreeChanged} onError={onError} changeCount={countElsewhere ? 0 : changeCount} sources={worktree.sources ?? { available: false, sourceRoot: status?.workspaceRoot ?? "", sources: [] }} canCreate={fresh && !!worktree.sources?.available} selection={worktree.selection} branch={git.branch} busy={submitting || running} onSelect={worktree.setSelection} refresh={worktree.refresh} /> : <BranchChip port={port} git={git} changeCount={changeCount} countElsewhere={countElsewhere} onChanged={onChanged} onSwitched={onTreeChanged} onError={onError} />}
+        <ComposerWorkModePicker mode={workMode ?? (status?.plan ? "plan" : "agent")} pending={busy["plan"]} onPick={handlePickWorkMode} />
+        {git?.repo && (worktree.sources || status?.workspaceRoot) ? <WorktreeChip port={port} workspace={workspace} onChanged={onChanged} onSwitched={onTreeChanged} onError={onError} changeCount={countElsewhere ? 0 : changeCount} sources={worktree.sources ?? fallbackSources} canCreate={fresh && !!worktree.sources?.available} selection={worktree.selection} branch={git.branch} busy={submitting || running} onSelect={worktree.setSelection} refresh={worktree.refresh} /> : <BranchChip port={port} git={git} changeCount={changeCount} countElsewhere={countElsewhere} onChanged={onChanged} onSwitched={onTreeChanged} onError={onError} />}
         {/* The toggle keeps its legacy meaning: it follows `plan`, which the
             kernel turns off the moment a plan is approved. The lifecycle is a
             separate reading — an approved plan is still running, and saying so
@@ -700,7 +707,7 @@ export const Composer = memo(function Composer({ port, status, running, queued =
             <span className="lb">{t("composer.executing_plan")}</span>
           </span>
         )}
-        <Policy port={port} status={status} onChanged={onChanged} onBoundary={() => onSettings("tools:sandbox")} />
+        <Policy port={port} status={status} onChanged={onChanged} onBoundary={handleBoundary} />
         <ToolDeliveryPicker
           mode={status?.toolDelivery === "full" ? "full" : "minimal"}
           locked={Boolean(status?.toolDeliveryLocked)}
@@ -708,14 +715,7 @@ export const Composer = memo(function Composer({ port, status, running, queued =
           sessionKey={status?.sessionPath}
           estimates={status?.toolDeliveryEstimates}
           pending={Boolean(busy["delivery"])}
-          onPick={(mode) => change("delivery", async () => {
-            try {
-              await port.setToolDelivery(mode);
-            } catch (err) {
-              void Promise.resolve(onChanged());
-              throw err;
-            }
-          })}
+          onPick={handlePickDelivery}
         />
         <ComposerModelPicker
           models={models}

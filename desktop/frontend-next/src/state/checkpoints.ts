@@ -24,3 +24,10 @@ export function pairCheckpoints(items: Item[], checkpoints: Checkpoint[]): Map<s
   }
   return pairs;
 }
+
+export function sameCheckpointMap(a: Map<string, Checkpoint>, b: Map<string, Checkpoint>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v) return false;
+  return true;
+}

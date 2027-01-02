@@ -26,6 +26,7 @@ import { registerNest } from "./nestreveal";
 import { useFullOutput, type ReadOutput } from "./useFullOutput";
 import type { StateTool } from "../../state/outputcap";
 import { ImagePreview } from "../ImagePreview";
+import { useLiveToolProgress } from "../liveToolProgress";
 
 // The spec pops a symbol as it settles — colour arriving is the finish signal.
 // Only the transition may fire it: a restored transcript is all settled cards,
@@ -94,7 +95,7 @@ function useSettling(running: boolean): { pop: boolean; swap: boolean } {
 }
 
 export function ToolCard({
-  tool, running, children = [], readOutput, omitted = 0, takeover, onExtInvoke, onPrepareFileRevert, onCommitFileRevert, onStop, onBring, pinned = false, activity = false,
+  tool: baseTool, running, children = [], readOutput, omitted: baseOmitted = 0, takeover, onExtInvoke, onPrepareFileRevert, onCommitFileRevert, onStop, onBring, pinned = false, activity = false,
 }: {
   tool: StateTool;
   running: boolean;
@@ -120,6 +121,9 @@ export function ToolCard({
   takeover?: ExtensionSurface;
   onExtInvoke?: (actionId: string) => void;
 }) {
+  const liveProgress = useLiveToolProgress(running ? baseTool.id : undefined);
+  const tool = liveProgress && liveProgress.output !== baseTool.output ? { ...baseTool, output: liveProgress.output } : baseTool;
+  const omitted = liveProgress?.omitted ?? baseOmitted;
   // use_capability is the proxy most tools are reached through — the provider
   // sees thirteen names and everything else routes via it — so it says nothing
   // about who answered. Name the resolved tool; only a target that really is an

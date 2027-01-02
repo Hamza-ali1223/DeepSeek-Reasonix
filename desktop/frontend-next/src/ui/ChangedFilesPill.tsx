@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { plural, t } from "../i18n";
 import { tokens } from "../i18n/format";
 import type { WorkspaceChange } from "../port/workspace";
@@ -29,7 +30,7 @@ export function totalsOf(changes: readonly WorkspaceChange[]): ChangeTotals {
 // The workspace's differing files as git counts them, in one place above the
 // input box. It reads the same list as the workbench's change section and
 // opens it; nothing here is the turn's own edits.
-export function ChangedFilesPill({ changes, onOpen }: { changes: readonly WorkspaceChange[]; onOpen: () => void }) {
+export const ChangedFilesPill = memo(function ChangedFilesPill({ changes, onOpen }: { changes: readonly WorkspaceChange[]; onOpen: () => void }) {
   if (changes.length === 0) return null;
   const sum = totalsOf(changes);
   const label = plural(sum.files, "composer.n_1_file_changed", "composer.n_files_changed", { n: tokens(sum.files) });
@@ -49,4 +50,4 @@ export function ChangedFilesPill({ changes, onOpen }: { changes: readonly Worksp
       </button>
     </div>
   );
-}
+});

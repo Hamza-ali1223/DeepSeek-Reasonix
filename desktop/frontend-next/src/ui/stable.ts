@@ -26,6 +26,14 @@ export function useStableFor<A extends unknown[], R>(fn: (key: string, ...args: 
   }, []);
 }
 
+/** Keeps the prior value reference across renders whenever `same` holds so
+ *  memoized children do not invalidate on freshly allocated equal maps or sets. */
+export function useStableValue<T>(value: T, same: (a: T, b: T) => boolean): T {
+  const ref = useRef(value);
+  if (ref.current !== value && !same(ref.current, value)) ref.current = value;
+  return ref.current;
+}
+
 /** A reload that found the same panes must hand back the objects it already had:
  *  each pane is memoized on its runtime, and a new object per reload redraws every
  *  transcript for nothing. */

@@ -261,6 +261,8 @@ function record(ev: WireEvent): Made | null {
   }
 }
 
+const GROW_STEP_S = 1;
+
 export function reduceTraj(
   s: TrajState,
   ev:
@@ -291,6 +293,10 @@ export function reduceTraj(
     const i = r.round !== undefined ? s.rounds[key] : s.open[key];
     if (i !== undefined && s.rows[i]) {
       const row = s.rows[i];
+      if (r.grow && !r.close && !r.payload.length && !r.subs?.length && !r.out && !r.ttft) {
+        const dur = at - row.at;
+        if (row.dur !== undefined && dur - row.dur < GROW_STEP_S) return s;
+      }
       const rows = s.rows.slice();
       rows[i] = {
         ...row,

@@ -1,5 +1,5 @@
 import { StudioIcon } from "./StudioIcon";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { t } from "../i18n";
 import type { FindScope } from "../state/find";
 import type { Finding } from "./usefind";
@@ -11,7 +11,7 @@ const SCOPES: [FindScope, string][] = [
   ["tool", "chat.find_scope_tool"],
 ];
 
-export function Find({
+export const Find = memo(function Find({
   find,
   pending = false,
   failed = false,
@@ -25,7 +25,7 @@ export function Find({
       {find.open && <Bar find={find} pending={pending} failed={failed} />}
     </div>
   );
-}
+});
 
 function Bar({
   find,

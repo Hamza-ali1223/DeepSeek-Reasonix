@@ -6,10 +6,12 @@ import { StudioIcon } from "./StudioIcon";
 
 /** What the transcript shows once earlier compactions fold what they replaced,
  *  and the divider line that opens and closes that fold. */
-export function useEarlierFold(every: Item[]): { items: Item[]; bar: ReactNode } {
+export function useEarlierFold(every: Item[], revision?: number): { items: Item[]; bar: ReactNode } {
   const [unfolded, setUnfolded] = useState(false);
-  const earlier = useMemo(() => compactionFold(every), [every]);
-  const items = useMemo(() => (unfolded ? every : every.slice(earlier.cut)), [every, earlier.cut, unfolded]);
+  /* eslint-disable react-hooks/exhaustive-deps */
+  const earlier = useMemo(() => compactionFold(every), [revision !== undefined ? revision : every]);
+  /* eslint-enable react-hooks/exhaustive-deps */
+  const items = useMemo(() => (unfolded || earlier.cut === 0 ? every : every.slice(earlier.cut)), [every, earlier.cut, unfolded]);
   const bar = earlier.cut > 0 && (
     <button type="button" className="fold-earlier" data-action="transcript.unfold-compacted" aria-expanded={unfolded} onClick={() => setUnfolded((on) => !on)}>
       <i aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { memo, useContext, useEffect, useState } from "react";
 import { CompositionNewContext } from "./CompositionNewContext";
 import type { AgentPort } from "../port/port";
 import type { AgentPresetCatalog, CompositionSummary } from "../port/composition";
@@ -18,7 +18,7 @@ function compositionSource(id: string): string {
   return t(id.startsWith("builtin:") ? "common.built_in" : id.startsWith("project:") ? "common.project" : "persona.personal");
 }
 
-export function AgentCompositionPicker({ port, binding, locked: statusLocked, running, onChanged, onSettings, onError }: {
+export const AgentCompositionPicker = memo(function AgentCompositionPicker({ port, binding, locked: statusLocked, running, onChanged, onSettings, onError }: {
   port: AgentPort;
   binding?: CompositionSummary | null;
   locked?: boolean;
@@ -85,4 +85,4 @@ export function AgentCompositionPicker({ port, binding, locked: statusLocked, ru
     />
     {current?.unavailable && <span role="alert" title={current.unavailable}>{t("persona.composition_resources_are_unavailable_this")}</span>}
   </span>;
-}
+});

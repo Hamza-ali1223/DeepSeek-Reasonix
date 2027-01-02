@@ -1,4 +1,4 @@
-import { createElement, useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { createElement, memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { StudioIcon } from "./StudioIcon";
@@ -183,7 +183,7 @@ function QuoteCard({
   );
 }
 
-export function ComposerTray({
+export const ComposerTray = memo(function ComposerTray({
   shots,
   onDiscard,
   onRetry,
@@ -274,4 +274,4 @@ export function ComposerTray({
       ))}
     </ul>
   );
-}
+});

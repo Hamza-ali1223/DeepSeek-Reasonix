@@ -169,6 +169,16 @@ const holdsWait = new Set<string>([
   "extension_status",
 ]);
 
+function inPlaceProgress(prev: SessionState, next: SessionState, ev: SessionEvent): boolean {
+  if (ev.kind !== "tool_progress" || !ev.tool?.id || isSubagentProgress(ev.tool.name)) return false;
+  if (next.items.length !== prev.items.length || next.executions !== prev.executions) return false;
+  for (let i = prev.items.length - 1; i >= 0; i--) {
+    const it = prev.items[i];
+    if (it.t === "tool" && it.tool.id === ev.tool.id) return it.running;
+  }
+  return false;
+}
+
 // A streamed chunk lands on the card being written and touches nothing else, so
 // it leaves the revision alone; every other event that moves the transcript
 // bumps it. Wrapping the switch keeps that rule in one place instead of on each
@@ -176,7 +186,7 @@ const holdsWait = new Set<string>([
 export function reduce(s: SessionState, ev: SessionEvent): SessionState {
   const next = foldStall(apply(measureInteractions(s, ev), ev), ev);
   if (next.items === s.items) return next;
-  const streamed = ev.kind === "text" || ev.kind === "reasoning";
+  const streamed = ev.kind === "text" || ev.kind === "reasoning" || inPlaceProgress(s, next, ev);
   const bumped = streamed ? next : { ...next, revision: next.revision + 1 };
   if (streamed && bumped.items.length === s.items.length) return bumped;
   return { ...bumped, ...entering(s, bumped, ev) };

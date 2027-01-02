@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
 import type { AgentPort } from "../port/port";
@@ -10,7 +10,7 @@ const SCOPE: Record<string, string> = { project: "chat.remember_scope_project", 
 // The facts the model proposed to keep, one line each above the composer.
 // The kernel holds them until the user decides; the list is read again each
 // time a turn ends, which is the only moment a new one can have appeared.
-export function MemorySuggestRow({ port, running, onError }: { port: AgentPort; running: boolean; onError: (e: unknown) => void }) {
+export const MemorySuggestRow = memo(function MemorySuggestRow({ port, running, onError }: { port: AgentPort; running: boolean; onError: (e: unknown) => void }) {
   const [items, setItems] = useState<MemorySuggestion[]>([]);
   const [editing, setEditing] = useState("");
   const [draft, setDraft] = useState("");
@@ -69,4 +69,4 @@ export function MemorySuggestRow({ port, running, onError }: { port: AgentPort; 
       ))}
     </div>
   );
-}
+});

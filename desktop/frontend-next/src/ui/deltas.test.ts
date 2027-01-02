@@ -129,4 +129,38 @@ describe("frame-coalesced visible pane", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("coalesces plain tool_progress per tool id while flushing rich and subagent progress immediately", () => {
+    const seen: WireEvent[] = [];
+    const p = createPacer((e) => seen.push(e), BACKGROUND_FLUSH_MS, true);
+    p.show(true);
+    const plain = (id: string, output: string): WireEvent =>
+      ({ kind: "tool_progress", tool: { id, name: "", output, readOnly: false } }) as WireEvent;
+    const subagent = (id: string, output: string): WireEvent =>
+      ({ kind: "tool_progress", tool: { id, name: "reasonix.subagent.status", output, readOnly: false, profile: { model: "p/m" } } }) as WireEvent;
+
+    p.push(plain("c1", "line 1\n"));
+    expect(seen).toHaveLength(1);
+    p.push(plain("c1", "line 2\n"));
+    p.push(plain("c1", "line 3\n"));
+    expect(seen).toHaveLength(1);
+    vi.advanceTimersByTime(20);
+    expect(seen).toHaveLength(2);
+    expect(seen[1].tool?.output).toBe("line 2\nline 3\n");
+
+    // Different tool ids preserve FIFO order in the frame batch without merging across calls.
+    p.push(plain("c1", "a"));
+    p.push(plain("c2", "b"));
+    p.push(plain("c2", "c"));
+    expect(seen).toHaveLength(2);
+    // Rich/subagent progress flushes held plain chunks first and delivers immediately.
+    p.push(subagent("sub-1", "running"));
+    expect(seen.map((e) => [e.tool?.id, e.tool?.name, e.tool?.output])).toEqual([
+      ["c1", "", "line 1\n"],
+      ["c1", "", "line 2\nline 3\n"],
+      ["c1", "", "a"],
+      ["c2", "", "bc"],
+      ["sub-1", "reasonix.subagent.status", "running"],
+    ]);
+  });
 });

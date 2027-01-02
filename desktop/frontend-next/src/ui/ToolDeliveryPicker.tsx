@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import type { ToolDeliveryEstimate, ToolDeliveryEstimates, ToolDeliveryMode } from "../port/port";
 import { Picker } from "./Menu";
@@ -29,7 +29,7 @@ function formatEstimate(est?: ToolDeliveryEstimate): string | undefined {
   return est.toolCount > 0 ? `${tok} tok · ${est.toolCount}` : `${tok} tok`;
 }
 
-export function ToolDeliveryPicker({ mode, locked, ready = true, sessionKey, estimates, pending, onPick }: {
+export const ToolDeliveryPicker = memo(function ToolDeliveryPicker({ mode, locked, ready = true, sessionKey, estimates, pending, onPick }: {
   mode: ToolDeliveryMode;
   locked: boolean;
   ready?: boolean;
@@ -121,4 +121,4 @@ export function ToolDeliveryPicker({ mode, locked, ready = true, sessionKey, est
       />
     </div>
   );
-}
+});

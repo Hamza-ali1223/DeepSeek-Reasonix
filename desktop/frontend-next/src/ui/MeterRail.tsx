@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { money } from "../i18n/format";
 import type { ContextBreakdown, JobEntry, JobOutput, McpEntry, SessionUsage } from "../port/port";
@@ -53,8 +53,10 @@ export function fitMeterRail(el: HTMLElement): number {
   return Math.min(tier, MAX_FIT_TIER);
 }
 
+const NO_TURN_COST: CurrencyAmount[] = [];
+
 /** The numbers about this turn, in one row under the composer. */
-export function MeterRail({ tps, trail, running, speed, metrics, ctx, folds = 0, mcp, compact, cost, turnCost = [], wallet, hideAmounts, tasks, runs, jobs, onSettings, onCancelJob, onReadJob, onReadProcesses, onOpenRun, onOpenRunRef, onStopCall, onClearJobs, onOpenJob, usage, quote, tariff, onTariffFlip }: {
+export const MeterRail = memo(function MeterRail({ tps, trail, running, speed, metrics, ctx, folds = 0, mcp, compact, cost, turnCost = NO_TURN_COST, wallet, hideAmounts, tasks, runs, jobs, onSettings, onCancelJob, onReadJob, onReadProcesses, onOpenRun, onOpenRunRef, onStopCall, onClearJobs, onOpenJob, usage, quote, tariff, onTariffFlip }: {
   tps: number;
   trail: number[];
   running: boolean;
@@ -176,4 +178,4 @@ export function MeterRail({ tps, trail, running, speed, metrics, ctx, folds = 0,
       <DeckChips tasks={tasks} runs={runs} jobs={jobs} open={deck} onOpen={setDeck} onCancelJob={onCancelJob} onReadJob={onReadJob} onReadProcesses={onReadProcesses} onOpenRun={onOpenRun} onOpenRunRef={onOpenRunRef} onStopCall={onStopCall} onClearJobs={onClearJobs} onOpenJob={onOpenJob} />
     </div>
   );
-}
+});
