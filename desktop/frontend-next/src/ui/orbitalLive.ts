@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { Item } from "../state/session";
 import { categoryOf } from "./icons";
 
@@ -31,8 +31,10 @@ export function deriveOrbitalLive(items: readonly Item[], running: boolean, bloc
 
 // Keep the previous object identity while state and activeSayId match so
 // streamed token deltas do not re-render unaffected blocks or cards.
-export function useOrbitalLive(items: readonly Item[], running: boolean, blocked: boolean): OrbitalLive {
-  const next = deriveOrbitalLive(items, running, blocked);
+export function useOrbitalLive(items: readonly Item[], running: boolean, blocked: boolean, revision?: number): OrbitalLive {
+  /* eslint-disable react-hooks/exhaustive-deps */
+  const next = useMemo(() => deriveOrbitalLive(items, running, blocked), [revision !== undefined ? revision : items, items.length, running, blocked]);
+  /* eslint-enable react-hooks/exhaustive-deps */
   const kept = useRef<OrbitalLive>(IDLE);
   if (kept.current.state !== next.state || kept.current.activeSayId !== next.activeSayId) {
     kept.current = next;

@@ -47,32 +47,43 @@ function isWs(c: number): boolean {
   ));
 }
 
-function newestLines(text: string): { line: string; before: string; count: number } {
+function hasVisible(text: string): boolean {
+  for (let i = 0; i < text.length; i++) if (!isWs(text.charCodeAt(i))) return true;
+  return false;
+}
+
+// Scans backwards so rolling previews inspect only the last two non-blank lines.
+function newestLines(text: string): { line: string; before: string; key: number } {
   let lineL = 0, lineR = 0, beforeL = 0, beforeR = 0;
-  let count = 0;
-  let start = 0;
-  const n = text.length;
-  while (start <= n) {
-    let end = text.indexOf("\n", start);
-    if (end < 0) end = n;
+  let key = -1;
+  let found = 0;
+  let end = text.length;
+  while (end >= 0) {
+    const nl = end > 0 ? text.lastIndexOf("\n", end - 1) : -1;
+    const start = nl + 1;
     let l = start;
     let r = end;
     while (l < r && isWs(text.charCodeAt(l))) l++;
     while (r > l && isWs(text.charCodeAt(r - 1))) r--;
     if (r > l) {
-      beforeL = lineL;
-      beforeR = lineR;
-      lineL = l;
-      lineR = r;
-      count++;
+      if (found === 0) {
+        lineL = l;
+        lineR = r;
+        key = start;
+        found = 1;
+      } else {
+        beforeL = l;
+        beforeR = r;
+        break;
+      }
     }
-    if (end === n) break;
-    start = end + 1;
+    if (nl < 0) break;
+    end = nl;
   }
   return {
     line: lineR > lineL ? text.slice(lineL, lineR) : "",
     before: beforeR > beforeL ? text.slice(beforeL, beforeR) : "",
-    count,
+    key,
   };
 }
 
@@ -80,9 +91,9 @@ function newestLines(text: string): { line: string; before: string; count: numbe
 // before it up out of a one-line window. Arriving on screen does not roll,
 // and once the thought settles the caller shows the opening again.
 function LivePeek({ text }: { text: string }) {
-  const { line, before, count } = newestLines(text);
-  const [rolled, setRolled] = useState({ count, from: "", era: 0 });
-  if (rolled.count !== count) setRolled({ count, from: before, era: rolled.era + 1 });
+  const { line, before, key } = newestLines(text);
+  const [rolled, setRolled] = useState({ key, from: "", era: 0 });
+  if (rolled.key !== key) setRolled({ key, from: before, era: rolled.era + 1 });
   const rolling = rolled.from !== "";
   return (
     <span className="thinking-preview" data-roll={rolling ? "" : undefined}>
@@ -223,7 +234,8 @@ export function SayCard({ item, afterAnswer, settled = true, reply, quiet, orbSt
   // same pace as the open one rather than following the wire's batches. It
   // follows the newest line while the thought runs, and its opening once it ends.
   const peekText = useRevealed(item.reasoning ?? "", !item.done && peeks);
-  const peek = peeks ? peekText.trimStart() : "";
+  const peekShown = peeks && hasVisible(peekText);
+  const peek = peekShown && !thinking ? peekText.trimStart() : "";
   const liveState: OrbitalState = !item.done ? (orbState !== "idle" ? orbState : "thinking") : orbState;
   return (
     <div className="call" data-k="say" data-done={item.done ? "" : undefined} data-quiet={quiet ? "" : undefined}>
@@ -262,7 +274,7 @@ export function SayCard({ item, afterAnswer, settled = true, reply, quiet, orbSt
                   </span>
                 </span>
                 {item.cut && !open && <span className="think-note">{t(item.cut === "stopped" ? "chat.thought_stopped_note" : "chat.thought_failed_note")}</span>}
-                {peek && !item.cut && (thinking ? <LivePeek text={peekText} /> : <span className="thinking-preview">{peek}</span>)}
+                {peekShown && !item.cut && (thinking ? <LivePeek text={peekText} /> : <span className="thinking-preview">{peek}</span>)}
               </summary>
               <div className="tk">
                 <div className="tk-in">

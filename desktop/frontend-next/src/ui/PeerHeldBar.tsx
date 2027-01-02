@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { t } from "../i18n";
 import type { AgentPort, PeerProject } from "../port/port";
 import { HeldPeerMessage } from "./HeldPeerMessage";
@@ -5,7 +6,7 @@ import { usePeers } from "./usePeers";
 
 const POLL_MS = 3000;
 
-export function PeerHeldBar({ port, project }: { port: AgentPort; project?: PeerProject }) {
+export const PeerHeldBar = memo(function PeerHeldBar({ port, project }: { port: AgentPort; project?: PeerProject }) {
   const { state, refresh } = usePeers(port, POLL_MS);
   if (!state.enabled || state.held.length === 0) return null;
   return (
@@ -16,4 +17,4 @@ export function PeerHeldBar({ port, project }: { port: AgentPort; project?: Peer
       {state.held.length > 1 && <div className="peerhead">{t("composer.n_more_waiting_for_your", { n: state.held.length - 1 })}</div>}
     </section>
   );
-}
+});

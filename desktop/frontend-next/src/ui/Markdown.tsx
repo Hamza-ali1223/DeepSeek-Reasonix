@@ -53,6 +53,7 @@ const CODE = /(```[\s\S]*?```|`[^`\n]*`)/g;
 const ALONE = /^[ \t]*\$\$([^$\n]+)\$\$[ \t]*$/gm;
 
 function normalizeMath(md: string) {
+  if (!md.includes("\\[") && !md.includes("\\(") && !md.includes("$$")) return md;
   return md
     .split(CODE)
     .map((part, i) =>
@@ -109,6 +110,7 @@ function usePlugin(needed: boolean, slot: Slot): Plugin | null {
 // whole tail into a code block for as long as it stays open. Close it for the
 // render only; the source string is untouched.
 function balanceFences(md: string) {
+  if (!md.includes("```")) return md;
   const fences = md.match(/^```/gm)?.length ?? 0;
   return fences % 2 === 0 ? md : md + "\n```";
 }

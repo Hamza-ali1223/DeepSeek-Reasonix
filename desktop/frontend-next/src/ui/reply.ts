@@ -8,6 +8,8 @@ import type { Quote, ReplyActions } from "./cards/SayCard";
 interface Inputs {
   port: AgentPort;
   items: Item[];
+  revision?: number;
+  paired?: Map<string, Checkpoint>;
   checkpoints: Checkpoint[];
   running: boolean;
   model?: string;
@@ -39,7 +41,7 @@ function sameTurns(a: Map<string, ReplyTurn>, b: Map<string, ReplyTurn>) {
 /** What a finished reply can be acted on with, and the draft signal a quote
  *  travels to the composer on. The transcript owns neither: the pane holds the
  *  session these read from, and the composer is where a quote has to land. */
-export function useReplyActions({ port, items, checkpoints, running, model, submit, reloadSession, onSettings, onRunDetail, onError, branchName, onBranched }: Inputs) {
+export function useReplyActions({ port, items, revision, paired: prePaired, checkpoints, running, model, submit, reloadSession, onSettings, onRunDetail, onError, branchName, onBranched }: Inputs) {
   const [quote, setQuote] = useState<Quote>({ text: "", n: 0 });
 
   // Re-running a turn is a conversation rewind and then the same words again:
@@ -61,8 +63,9 @@ export function useReplyActions({ port, items, checkpoints, running, model, subm
   // A reply belongs to the most recent user turn, including when that turn
   // produced several replies. A turn without a paired checkpoint must not
   // inherit the preceding turn's rewind target.
+  /* eslint-disable react-hooks/exhaustive-deps */
   const derived = useMemo(() => {
-    const paired = pairCheckpoints(items, checkpoints);
+    const paired = prePaired ?? pairCheckpoints(items, checkpoints);
     const turns = new Map<string, ReplyTurn>();
     let ask: ReplyTurn | undefined;
     for (const item of items) {
@@ -75,7 +78,8 @@ export function useReplyActions({ port, items, checkpoints, running, model, subm
       }
     }
     return { paired, turns };
-  }, [items, checkpoints]);
+  }, [revision !== undefined ? revision : items, items.length, checkpoints, prePaired]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   // A streamed delta makes a new items array without moving this answer; the
   // previous map is kept while equal so settled rows holding `reply` do not

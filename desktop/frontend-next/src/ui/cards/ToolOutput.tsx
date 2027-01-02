@@ -191,6 +191,7 @@ function overstrike(text: string): string {
   return text
     .split("\n")
     .map((line) => {
+      if (!line.includes("\r")) return line;
       const frames = (line.endsWith("\r") ? line.slice(0, -1) : line).split("\r");
       return frames.reduce((shown, frame) => frame + shown.slice(frame.length));
     })

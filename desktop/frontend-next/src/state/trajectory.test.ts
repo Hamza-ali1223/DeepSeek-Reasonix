@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialTraj, reduceTraj, type Span, type TrajState } from "./trajectory";
 import type { WireEvent } from "../port/wire";
 import { boot, STORAGE } from "../i18n";
@@ -164,6 +164,37 @@ describe("a round's time to first token", () => {
   it("belongs to the round that settled, not to the next one", () => {
     const s = run([begin("a"), committed("a", 800), begin("b"), commit("b")]);
     expect(s.rows.map((row) => row.ttft)).toEqual([0.8, undefined]);
+  });
+});
+
+describe("tool_progress throttling", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("reuses state within one second of the previous progress bar stretch and settles with exact tool duration", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    let s = reduceTraj(initialTraj, { kind: "tool_dispatch", tool: { id: "t1", name: "bash", readOnly: false } } as WireEvent);
+    const prog = { kind: "tool_progress", tool: { id: "t1", name: "", output: "tick\n", readOnly: false } } as WireEvent;
+
+    vi.setSystemTime(10_100);
+    s = reduceTraj(s, prog);
+    const firstDur = s.rows[0].dur;
+    expect(firstDur).toBeCloseTo(0.1, 3);
+
+    vi.setSystemTime(10_500);
+    const same = reduceTraj(s, prog);
+    expect(same).toBe(s);
+
+    vi.setSystemTime(11_200);
+    const stretched = reduceTraj(same, prog);
+    expect(stretched).not.toBe(same);
+    expect(stretched.rows[0].dur).toBeCloseTo(1.2, 3);
+
+    const settled = reduceTraj(stretched, {
+      kind: "tool_result",
+      tool: { id: "t1", name: "bash", durationMs: 1234, readOnly: false },
+    } as WireEvent);
+    expect(settled.rows[0].dur).toBeCloseTo(1.234, 3);
   });
 });
 

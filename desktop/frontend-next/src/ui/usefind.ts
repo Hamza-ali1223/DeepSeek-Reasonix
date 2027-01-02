@@ -123,20 +123,17 @@ export function useFind(items: Item[], pulse: number, active: boolean, onOpen: (
     [at?.id, nth, nonce, held?.re, held?.cs, held?.sc],
   );
 
-  return {
-    open: held !== null,
-    query: held?.q ?? "",
-    index: held?.i ?? 0,
-    focus: held?.focus ?? 0,
-    total,
-    capped: total >= MAX,
-    at: atHit,
-    ask,
-    step,
-    close,
-    regex: held?.re ?? false,
-    caseSensitive: held?.cs ?? false,
-    scope: held?.sc ?? "all",
-    setMode,
-  };
+  const open = held !== null;
+  const query = held?.q ?? "";
+  const index = held?.i ?? 0;
+  const focus = held?.focus ?? 0;
+  const capped = total >= MAX;
+  const regex = held?.re ?? false;
+  const caseSensitive = held?.cs ?? false;
+  const scope = held?.sc ?? "all";
+
+  return useMemo(
+    () => ({ open, query, index, focus, total, capped, at: atHit, ask, step, close, regex, caseSensitive, scope, setMode }),
+    [open, query, index, focus, total, capped, atHit, ask, step, close, regex, caseSensitive, scope, setMode],
+  );
 }

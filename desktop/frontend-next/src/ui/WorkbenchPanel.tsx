@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
 import { host } from "../port/host";
@@ -60,7 +60,7 @@ import { JobRunView } from "./JobRunView";
 import { useAgentTabs, type AgentRequest } from "./useAgentTabs"; import { useHtmlTabs, type HtmlRequest } from "./html/useHtmlTabs"; import { HtmlCanvasCard } from "./html/HtmlCanvasCard";
 import { readRecentFiles, rememberFile } from "./recentFiles";
 
-export function WorkbenchPanel({
+export const WorkbenchPanel = memo(function WorkbenchPanel({
   port,
   tabs: allTabs,
   manual,
@@ -780,4 +780,4 @@ export function WorkbenchPanel({
       }} />}
     </section>
   );
-}
+});

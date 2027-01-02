@@ -2020,9 +2020,11 @@
   [data-fold~="scene"] .app[data-browser="on"] .pane:has(> .pbody[data-dock]) > :is(.pbody, .compose) { display: none }
   [data-fold~="scene"] .app[data-browser="on"] .pane:has(> .pbody[data-dock]) > .scroll[data-pane="browser"] { border-left: 0 }
   [data-fold~="scene"] .app[data-rail="on"] .railveil {
-    display: block; position: fixed; inset: 0; z-index: 11; padding: 0; border: 0;
+    display: block; position: fixed; inset: 0; z-index: 20; padding: 0; border: 0;
     background: color-mix(in srgb, #000 34%, transparent); cursor: default;
   }
+  /* Stay above the browser/workbench panes (z-index: 13–14) and below .studio-menu (39). */
+  [data-fold~="scene"] .app[data-rail="on"] .rail { z-index: 21 }
   [data-fold~="short"] .compose { --aux-budget: min(calc(24vh / var(--zoom, 1)), 176px); --notes-floor: 0px }
   [data-fold~="short"] .compose textarea { max-height: min(calc(var(--read, 15px) * 9.6), calc(24vh / var(--zoom, 1))) }
   [data-fold~="short"] .slashmenu { max-height: min(calc(38vh / var(--zoom, 1)), 220px) }

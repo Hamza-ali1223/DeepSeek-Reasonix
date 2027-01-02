@@ -980,7 +980,8 @@ body { background: var(--page) !important; }
 .composenotes { width: min(var(--column), calc(100% - var(--srail-w) - 42px)); margin-inline: auto; }
 .composenotes { color: var(--ghost); }
 .studio-meterrail {
-  position: absolute; z-index: 12; left: 16px; right: 16px; bottom: -32px; min-height: 27px;
+  /* Stay above composer controls (z-index: 8) and below the mobile rail scrim (11) and drawer (12). */
+  position: absolute; z-index: 10; left: 16px; right: 16px; bottom: -32px; min-height: 27px;
   display: flex; align-items: center; gap: 1px; color: var(--faint); font: var(--w-reg) var(--fs-micro)/1 var(--ui);
   font-variant-numeric: tabular-nums;
 }

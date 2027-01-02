@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { reason } from "../i18n/kernel";
 import type { RewindUndo } from "../port/port";
 import { StudioIcon } from "./StudioIcon";
 import { dismissRewindNotice, useRewindNoticeDismissed } from "../state/rewind_notice";
 
-export function RewindNotice({ readUndo, onUndo, refreshKey, moved = 0, busy = false, running, shown }: {
+export const RewindNotice = memo(function RewindNotice({ readUndo, onUndo, refreshKey, moved = 0, busy = false, running, shown }: {
   readUndo: () => Promise<RewindUndo | null>;
   onUndo: (transactionId: string) => Promise<void>;
   refreshKey: unknown;
@@ -77,4 +77,4 @@ export function RewindNotice({ readUndo, onUndo, refreshKey, moved = 0, busy = f
       </button>
     </div>
   );
-}
+});

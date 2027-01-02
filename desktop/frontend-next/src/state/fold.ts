@@ -91,7 +91,13 @@ export const PROGRESS_TAIL = 64 * 1024;
 // on it describes the call, so it lands on the card as more output, and only the
 // last PROGRESS_TAIL of it stays.
 export function foldProgress(items: Item[], tool: Tool): Item[] {
-  const at = tool.id ? items.findIndex((i) => i.t === "tool" && i.tool.id === tool.id) : -1;
+  let at = -1;
+  if (tool.id) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (it.t === "tool" && it.tool.id === tool.id) { at = i; break; }
+    }
+  }
   if (at < 0) return foldTool(items, tool, true);
   const prev = items[at] as Extract<Item, { t: "tool" }>;
   const joined = (prev.tool.output ?? "") + (tool.output ?? "");

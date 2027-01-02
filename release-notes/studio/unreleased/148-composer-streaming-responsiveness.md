@@ -1,0 +1,2 @@
+- 改进：长会话实时流式输出命令结果或模型回复时，输入框打字不再卡顿 (#148)。
+- Improved: typing in the composer stays responsive while a long session streams live command output or model replies (#148).
